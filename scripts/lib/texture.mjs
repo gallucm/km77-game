@@ -1,5 +1,5 @@
 // Recorte de magenta y atlas PNG indexado, compartido por los generadores de vegetación.
-/* global createImageBitmap, document -- usados dentro de page.evaluate */
+/* global createImageBitmap, document, ImageData -- usados dentro de page.evaluate */
 import { deflateSync } from 'node:zlib';
 
 export const clamp = (value, low = 0, high = 1) => Math.max(low, Math.min(high, value));
@@ -215,4 +215,65 @@ export async function decodeImage(page, bytes) {
         return { width: canvas.width, height: canvas.height, pixels: btoa(binary) };
     }, bytes.toString('base64'));
     return { width: result.width, height: result.height, pixels: Buffer.from(result.pixels, 'base64') };
+}
+
+// Costuras de las texturas tileables cuadradas en RGBA.
+const BAND = 48; // px a cada lado en los que se reparte la corrección
+const SMOOTH = 4; // radio del promedio a lo largo del borde, para no estirar el grano en rayas
+
+// Índice del píxel "line" a lo ancho del eje y "along" a lo largo del borde.
+export const at = (size, axis, line, along) => (axis === 'x' ? along * size + line : line * size + along) * 4;
+
+function step(pixels, size, axis, from, to) {
+    let sum = 0;
+    for (let along = 0; along < size; along++) {
+        const a = at(size, axis, from, along);
+        const b = at(size, axis, to, along);
+        for (let c = 0; c < 3; c++) sum += Math.abs(pixels[a + c] - pixels[b + c]);
+    }
+    return sum / (size * 3);
+}
+
+export function discontinuity(pixels, size, axis) {
+    const inner = Array.from({ length: size - 1 }, (_, line) => step(pixels, size, axis, line, line + 1));
+    inner.sort((a, b) => a - b);
+    return step(pixels, size, axis, size - 1, 0) / inner[Math.floor(inner.length * 0.95)];
+}
+
+// Reparte la diferencia entre lados opuestos en una rampa: corrige el salto sin duplicar detalle.
+export function blendSeam(pixels, size, axis) {
+    const original = pixels.slice();
+    for (let c = 0; c < 3; c++) {
+        const gap = Array.from(
+            { length: size },
+            (_, along) => original[at(size, axis, size - 1, along) + c] - original[at(size, axis, 0, along) + c]
+        );
+        for (let along = 0; along < size; along++) {
+            let delta = 0;
+            for (let k = -SMOOTH; k <= SMOOTH; k++) delta += gap[(along + k + size) % size];
+            delta /= SMOOTH * 2 + 1;
+            for (let line = 0; line < BAND; line++) {
+                const weight = (delta / 2) * (1 - line / BAND) ** 2;
+                const first = at(size, axis, line, along) + c;
+                const last = at(size, axis, size - 1 - line, along) + c;
+                pixels[first] = original[first] + weight;
+                pixels[last] = original[last] - weight;
+            }
+        }
+    }
+}
+
+export async function encodeWebp(page, pixels, size, quality) {
+    const data = await page.evaluate(
+        ([base64, size, quality]) => {
+            const bytes = Uint8ClampedArray.from(atob(base64), (char) => char.charCodeAt(0));
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            canvas.getContext('2d').putImageData(new ImageData(bytes, size, size), 0, 0);
+            return canvas.toDataURL('image/webp', quality).split(',')[1];
+        },
+        [Buffer.from(pixels.buffer).toString('base64'), size, quality]
+    );
+    return Buffer.from(data, 'base64');
 }

@@ -299,6 +299,7 @@ async function boot() {
             showInspection('Mochila y pistas', inventoryText(progress));
         } else if (event.code === 'KeyF') {
             setFlashlight(!flashlightOn);
+            audio?.flashlight();
         } else if (event.code === 'KeyE') {
             const target = game.getTarget();
             if (target) handleInteraction(target);

@@ -98,6 +98,13 @@ export function createAmbience() {
         noise(520, 0.8, 0.045, context.destination, 0.018, effectsBuffer);
     }
 
+    function flashlight() {
+        if (context.state !== 'running') return;
+        // Clic seco del interruptor: golpe y rebote.
+        noise(2300, 0.9, 0.025, context.destination, 0, effectsBuffer);
+        noise(900, 0.5, 0.03, context.destination, 0.03, effectsBuffer);
+    }
+
     function returnSound() {
         if (context.state !== 'running') return;
         const now = context.currentTime;
@@ -152,6 +159,7 @@ export function createAmbience() {
         context,
         button,
         door,
+        flashlight,
         pickup,
         returnSound,
         update,

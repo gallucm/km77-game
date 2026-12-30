@@ -158,10 +158,28 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 ### K17-GLB-016 — Brazos del jugador
 
 - **Archivo**: `public/assets/player/brazos.glb`.
-- **Formato**: GLB 2.0, 484.160 bytes y 27.708 triángulos, con color por vértice y textura de lona incrustada.
-- **Origen y licencia**: original del proyecto, generado con `scripts/generate-arms.py`.
-- **Uso**: vista en primera persona, con las manos levantadas, la derecha un poco más adelante y balanceo procedural por brazo.
-- **Estado**: geometría y jerarquía inspeccionadas.
+- **Formato**: GLB 2.0, 286.832 bytes y 10.752 triángulos, con color por vértice y UV a escala real.
+- **Origen y licencia**: original del proyecto, generado con `scripts/generate-arms.mjs` (y optimizado con `scripts/optimize-glb.mjs`).
+- **Uso**: vista en primera persona, puños con guantes de trabajo y mangas de campera. Los brazos cuelgan fuera de cuadro en reposo, braceando al caminar y bombeando al correr (animación procedural).
+- **Estado**: geometría revisada con un render propio; pendiente de verificar en el juego.
+
+### K17-GLB-017 — Mano enguantada con linterna
+
+- **Archivo**: `public/assets/player/linterna.glb`.
+- **Formato**: GLB 2.0, 221.656 bytes y 7.940 triángulos, con color por vértice y UV a escala real.
+- **Origen y licencia**: original del proyecto, generado con `scripts/generate-arms.mjs` (y optimizado con `scripts/optimize-glb.mjs`).
+- **Uso**: mano derecha con la linterna encendida (tecla F). Sin él, la linterna funciona sin modelo en la mano.
+- **Estado**: geometría y jerarquía inspeccionadas; pendiente de verificar en el juego.
+
+### K17-TEX-012 a K17-TEX-014 — Brazos y linterna
+
+- **Archivos**: `public/assets/player/cuero-guante.webp`, `tela-campera.webp` y `metal-linterna.webp`, más `cuero-guante-normal.webp` y `tela-campera-normal.webp`.
+- **Formato**: WebP opaco de 512 × 512 px, tileable (cuero 12 cm, tela 15 cm, metal 10 cm); color 61.272, 32.698, 6.442 bytes; normales 119.718 y 122.650 bytes.
+- **Origen**: derivadas con `scripts/generate-arm-textures.mjs` de imágenes generadas con Google Gemini por el usuario (`assets/source/player/`). El script atenúa la iluminación pintada, funde las costuras y deriva los normales.
+- **Licencia**: no hay una licencia declarada para las imágenes fuente. Pendiente revisar los términos de Google Gemini antes del lanzamiento.
+- **Fecha de incorporación**: 30/12/2026.
+- **Uso**: guantes, mangas, puños y cuerpo de la linterna. Sin ellas queda el color por vértice.
+- **Estado**: pendiente de verificar en el juego.
 
 ### K17-TEX-004 a K17-TEX-006 — Puertas de la cabaña y del cobertizo
 
