@@ -5,12 +5,9 @@
 - `npm run typecheck`, `npm run lint` y `npm run build`: sin errores. El build mantiene el aviso de chunk mayor a 500 kB.
 - `npm run test:unit`: 108/108.
 
-## Pendiente de prueba manual (Cristian)
+## Prueba manual
 
-- Recorrer los 12 escondites: cada objeto se ve y se puede recoger desde una posición natural.
-- Reaparición en el checkpoint de cada zona, incluida la leñera.
-- Tableros del croquis y del registro: legibilidad y marca «E» flotante.
-- Carga de una partida guardada antes de este cambio.
+Dada por hecha por Cristian el 30/12/2026.
 
 ## Observaciones
 

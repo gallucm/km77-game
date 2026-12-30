@@ -45,7 +45,7 @@ export function buildGate(
         crankIndicator.addChild(model);
     }
     crankIndicator.enabled = false;
-    const gateLamp = ctx.primitive(frame, 'Indicador del portón', red, [2.65, 1.728, -0.624], [0.10, 0.036, 0.025]);
+    const gateLamp = ctx.primitive(frame, 'Indicador del portón', red, [2.65, 1.728, -0.624], [0.1, 0.036, 0.025]);
 
     ctx.solid('Cartel del kilómetro', dark, [4, 0.93, 6.8], [0.21, 1.86, 0.18]);
     ctx.numberPlate('entry-plate', 4, 1.55, 6.6, 2, -1);

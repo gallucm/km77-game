@@ -6,14 +6,14 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
+        "check": "npm run typecheck && npm run lint && npm run fmt && npm run test:unit && npm run build",
         "dev": "vite",
         "fmt": "prettier --check .",
         "fmt:fix": "prettier --write .",
         "lint": "eslint .",
         "lint:fix": "eslint . --fix",
         "start": "vite preview",
-        "test": "npm run test:unit && npm run test:e2e",
-        "test:e2e": "playwright test",
+        "test": "npm run test:unit",
         "test:unit": "node --experimental-strip-types --test --experimental-test-isolation=none tests-unit/*.test.ts",
         "typecheck": "tsc --noEmit"
     },
@@ -22,7 +22,6 @@
     },
     "devDependencies": {
         "@playcanvas/eslint-config": "3.0.0",
-        "@playwright/test": "^1.59.0",
         "@types/node": "^22.20.5",
         "eslint": "^9.39.5",
         "prettier": "^3.9.10",

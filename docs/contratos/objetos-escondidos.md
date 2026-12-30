@@ -22,13 +22,13 @@
 
 ## Textos
 
-| Dónde | Texto | Dueño |
-| --- | --- | --- |
+| Dónde                                                 | Texto                                                                                             | Dueño        |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------ |
 | Registro de guardia (reemplaza «Generador: revisar…») | La máquina del cobertizo anda caprichosa: con el tanque seco y el tablero incompleto no hay caso. | `pantallita` |
-| Cartel del seguro (reemplaza «ACOPLE DE MANIVELA») | SI NO HAY LUZ, A PULSO | `pantallita` |
-| Generador, faltan las dos cosas | No arranca. El tanque suena hueco y en el tablero falta una pieza. | `backencito` |
-| Generador, falta combustible | No arranca. El tanque suena hueco. | `backencito` |
-| Generador, falta el fusible | No arranca. En el tablero falta una pieza. | `backencito` |
-| Seguro sin manivela | El seguro no cede con la mano. Hace falta algo para hacer palanca. | `backencito` |
+| Cartel del seguro (reemplaza «ACOPLE DE MANIVELA»)    | SI NO HAY LUZ, A PULSO                                                                            | `pantallita` |
+| Generador, faltan las dos cosas                       | No arranca. El tanque suena hueco y en el tablero falta una pieza.                                | `backencito` |
+| Generador, falta combustible                          | No arranca. El tanque suena hueco.                                                                | `backencito` |
+| Generador, falta el fusible                           | No arranca. En el tablero falta una pieza.                                                        | `backencito` |
+| Seguro sin manivela                                   | El seguro no cede con la mano. Hace falta algo para hacer palanca.                                | `backencito` |
 
 El resto de las líneas del registro (orden del código) no cambia.
