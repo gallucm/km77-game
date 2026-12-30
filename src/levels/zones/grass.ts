@@ -11,8 +11,7 @@ export interface GroundStrip {
     depth: number;
 }
 
-const varieties = ['pasto_rastrero', 'pasto_mixto', 'pasto_espigado'] as const;
-type Variety = (typeof varieties)[number];
+type Variety = 'pasto_rastrero' | 'pasto_mixto' | 'pasto_espigado';
 
 interface GrassBatch {
     source: GrassSource;
@@ -97,7 +96,7 @@ export function buildGrass(ctx: LevelContext, resource: ContainerResource, roads
             if (batch) {
                 batch.bounds.add(transformedBounds);
             } else {
-                batch = { source: source.instance, bounds: transformedBounds.clone(), matrices: [] };
+                batch = { source, bounds: transformedBounds.clone(), matrices: [] };
                 batches.set(key, batch);
             }
             batch.matrices.push(...transform.data);

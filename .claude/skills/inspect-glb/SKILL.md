@@ -21,10 +21,10 @@ node <skill-directory>/scripts/inspect.mjs public/models/*.glb
   `boundsNotes` gives the cause.
 - `boundsPose`: `static` and `default-morph` are the authored pose; `bind` is the skinned rest pose.
 - `requiresRuntimeCheck` flags morphs, skins, or partial decoding; confirm extents in the app.
-- `nodePaths`, `clips`, `joints`, and `animationTargets` feed `configure-animation`.
+- `nodePaths`, `clips`, `joints`, and `animationTargets` describe what can be animated.
 
-Bounds cannot prove facing. Confirm it in the running app and record the yaw with
-`calibrate-model`. Runtime `meshInstance.aabb` expands conservatively for morphs, so place static
+Bounds cannot prove facing. Confirm it in the running app and record the yaw next to the
+code that places the model. Runtime `meshInstance.aabb` expands conservatively for morphs, so place static
 models from inspected bounds.
 
 ## Compressed files

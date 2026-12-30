@@ -18,7 +18,7 @@ screenshots, one class of value at a time.
 - Shadows are off. Enable `castShadows` on the key light. Directional `shadowDistance` is 40 m, so
   use cascades for large scenes, and `SHADOWUPDATE_THISFRAME` for static shadows. Size resolution to
   the framed subject.
-- Lights shine along local -Y (`apply-conventions`).
+- Lights shine along local -Y.
 
 ## Use what ships
 
@@ -29,9 +29,9 @@ screenshots, one class of value at a time.
   elevation and azimuth on the sky, not the light.
 - The `ShadowCatcher` script grounds subjects that have no lit floor.
 - Clustered lighting is on by default, so many point and spot lights are cheap.
-- Bake static lights with `bake-lighting`; stylize shading with `override-shader-chunks`.
+- Bake static lights into lightmaps.
 
-Find each integration's example with `find-examples`.
+Find each integration's example in the Engine repository at the installed tag.
 
 ## Warning signs
 

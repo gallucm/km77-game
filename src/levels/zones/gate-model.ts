@@ -1,7 +1,8 @@
-import { Entity, Geometry, Mesh, MeshInstance, Vec3 } from 'playcanvas';
-import type { AppBase, StandardMaterial } from 'playcanvas';
+import { Geometry, Mesh, MeshInstance, Vec3 } from 'playcanvas';
+import type { AppBase, StandardMaterial, Entity } from 'playcanvas';
 
 import type { Point } from '../common';
+
 import { gatePlates, gateSurfaces } from './gate-surfaces';
 
 type UV = [number, number];

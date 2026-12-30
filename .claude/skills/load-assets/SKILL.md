@@ -25,7 +25,7 @@ and `EXT_mesh_gpu_instancing`; do not rebuild these by hand. Preload asset sets 
 ## Set up decoders
 
 The npm package ships no Draco or Basis wasm. Copy `draco/` and `basis/` from the Engine's
-`examples/assets/wasm` at the installed tag (`find-examples`), and configure them before loading:
+`examples/assets/wasm` at the installed tag, and configure them before loading:
 
 ```js
 import { WasmModule, basisInitialize } from 'playcanvas';
