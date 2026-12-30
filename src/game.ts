@@ -20,7 +20,7 @@ import {
 import type { ContainerResource, Texture } from 'playcanvas';
 
 import { CAMERA_HEIGHT, buildLevel, checkpoints, getZone } from './levels';
-import type { DoorTextures } from './levels';
+import type { DoorTextures, PhotoMaps } from './levels';
 import { createPlayerArms } from './player-arms';
 import type { Checkpoint, Progress, TargetId } from './progress';
 
@@ -80,6 +80,21 @@ function loadTexture(app: AppBase, path: string): Promise<Texture | undefined> {
     });
 }
 
+async function loadPhotoMaps(app: AppBase): Promise<PhotoMaps> {
+    const [forestFloor, road, siding, roof, trim, stone, floor] = await Promise.all(
+        [
+            'ground/suelo-bosque',
+            'ground/suelo-camino',
+            'surfaces/pared-tablas',
+            'surfaces/techo-chapa',
+            'surfaces/madera-marcos',
+            'surfaces/piedra',
+            'surfaces/piso-tablas'
+        ].map((name) => loadTexture(app, `${name}.webp`))
+    );
+    return { forestFloor, road, siding, roof, trim, stone, floor };
+}
+
 // Recortes de una misma imagen: sin repetición, para que los bordes no tomen el lado opuesto.
 async function loadDoorTextures(app: AppBase): Promise<DoorTextures> {
     const [cabin, shed, interior] = await Promise.all(
@@ -93,13 +108,6 @@ async function loadDoorTextures(app: AppBase): Promise<DoorTextures> {
         })
     );
     return { cabin, shed, interior };
-}
-
-function addCabin(app: AppBase, resource: ContainerResource): void {
-    const cabin = new Entity('Referencia GLB fuera del recorrido');
-    cabin.setLocalPosition(-20, 0, -13);
-    cabin.addChild(resource.instantiateRenderEntity());
-    app.root.addChild(cabin);
 }
 
 function constrain(value: number, low: number, high: number): number {
@@ -166,10 +174,7 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
         console.warn('Se usará el suelo exterior sin pasto 3D.', error);
         return undefined;
     });
-    const groundMaps = Promise.all([
-        loadTexture(app, 'ground/suelo-bosque.webp'),
-        loadTexture(app, 'ground/suelo-camino.webp')
-    ]).then(([forestFloor, road]) => ({ forestFloor, road }));
+    const photoMaps = loadPhotoMaps(app);
     const doorMaps = loadDoorTextures(app);
     const fuelAsset = loadModel(app, 'props/bidon-fuel.glb').catch((error: unknown) => {
         console.warn('Se usará el indicador de combustible de respaldo.', error);
@@ -189,20 +194,18 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
     let arms: ReturnType<typeof createPlayerArms> | undefined;
     let level: ReturnType<typeof buildLevel>;
     try {
-        const [cabin, forest, keyModels, grass, fuel, equipment, armsModel, ground, doors] = await Promise.all([
-            loadModel(app, 'cabana-g0.glb'),
+        const [forest, keyModels, grass, fuel, equipment, armsModel, photos, doors] = await Promise.all([
             trees,
             keyAssets,
             grassAsset,
             fuelAsset,
             equipmentAssets,
             armsAsset,
-            groundMaps,
+            photoMaps,
             doorMaps
         ]);
-        level = buildLevel(app, NIGHT_SKY, forest, keyModels, grass, fuel, equipment, ground, doors);
+        level = buildLevel(app, NIGHT_SKY, forest, keyModels, grass, fuel, equipment, photos, doors);
         if (armsModel) arms = createPlayerArms(app, camera, armsModel);
-        addCabin(app, cabin);
     } catch (error) {
         app.destroy();
         throw error;

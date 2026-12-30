@@ -24,17 +24,6 @@
     ],
     "assets": [
         {
-            "id": "K17-GLB-001",
-            "type": "model",
-            "path": "public/assets/cabana-g0.glb",
-            "zone": "cabin-exterior",
-            "sizeBytes": 4860,
-            "license": "propio del proyecto",
-            "origin": "generado por el equipo del proyecto como placeholder geométrico (generator: \"Kilómetro 17 G0\")",
-            "status": "placeholder",
-            "dependencies": ["webgl2"]
-        },
-        {
             "id": "K17-MAT-001",
             "type": "material",
             "path": "generated:client (src/level-decoration.ts, función tile)",
@@ -317,6 +306,61 @@
             "sizeBytes": 110114,
             "license": "sin licencia declarada: ver origen",
             "origin": "Derivada con scripts/generate-doors.mjs de una imagen generada con Google Gemini por el usuario (assets/source/doors/), 30/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-007",
+            "type": "texture",
+            "path": "public/assets/surfaces/pared-tablas.webp",
+            "zone": "cabin-exterior",
+            "sizeBytes": 184246,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-surfaces.mjs de una imagen generada con Google Gemini por el usuario (assets/source/surfaces/), 30/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-008",
+            "type": "texture",
+            "path": "public/assets/surfaces/techo-chapa.webp",
+            "zone": "global",
+            "sizeBytes": 183870,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-surfaces.mjs de una imagen generada con Google Gemini por el usuario (assets/source/surfaces/), 30/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-009",
+            "type": "texture",
+            "path": "public/assets/surfaces/madera-marcos.webp",
+            "zone": "global",
+            "sizeBytes": 156268,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-surfaces.mjs de una imagen generada con Google Gemini por el usuario (assets/source/surfaces/), 30/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-010",
+            "type": "texture",
+            "path": "public/assets/surfaces/piedra.webp",
+            "zone": "cabin-exterior",
+            "sizeBytes": 221530,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-surfaces.mjs de una imagen generada con Google Gemini por el usuario (assets/source/surfaces/), 30/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-011",
+            "type": "texture",
+            "path": "public/assets/surfaces/piso-tablas.webp",
+            "zone": "global",
+            "sizeBytes": 186272,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-surfaces.mjs de una imagen generada con Google Gemini por el usuario (assets/source/surfaces/), 30/12/2026",
             "status": "pendiente de verificar",
             "dependencies": ["webgl2"]
         },
