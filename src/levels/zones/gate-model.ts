@@ -67,8 +67,16 @@ class GateMesh {
             const b = -h + edge;
             const t = h - edge;
             const corner = inset * (edge ? 0.5 : 1);
-            const outline = [[l + corner, b], [r - corner, b], [r, b + corner], [r, t - corner],
-                [r - corner, t], [l + corner, t], [l, t - corner], [l, b + corner]];
+            const outline = [
+                [l + corner, b],
+                [r - corner, b],
+                [r, b + corner],
+                [r, t - corner],
+                [r - corner, t],
+                [l + corner, t],
+                [l, t - corner],
+                [l, b + corner]
+            ];
             return outline.map<Point>(([u, v]) => [x + u * cos - v * sin, y + u * sin + v * cos, z + depth]);
         });
         this.shell(surface, rings);
@@ -77,8 +85,13 @@ class GateMesh {
     bar(surface: StandardMaterial, start: Point, end: Point, width: number, depth: number): void {
         const [x, y, z] = start;
         const [tx, ty] = end;
-        this.box(surface, [(x + tx) / 2, (y + ty) / 2, z], [Math.hypot(tx - x, ty - y), width, depth],
-            Math.min(width, depth) / 6, Math.atan2(ty - y, tx - x));
+        this.box(
+            surface,
+            [(x + tx) / 2, (y + ty) / 2, z],
+            [Math.hypot(tx - x, ty - y), width, depth],
+            Math.min(width, depth) / 6,
+            Math.atan2(ty - y, tx - x)
+        );
     }
 
     pin(surface: StandardMaterial, [x, y, z]: Point, radius: number, depth: number, sides = 12, alongX = false): void {
@@ -87,12 +100,14 @@ class GateMesh {
             [-depth * 0.36, radius],
             [depth * 0.36, radius],
             [depth * 0.5, radius * 0.82]
-        ].map(([offset, r]) => Array.from({ length: sides }, (_, index): Point => {
-            const angle = index * 2 * Math.PI / sides;
-            const u = Math.cos(angle) * r;
-            const v = Math.sin(angle) * r;
-            return alongX ? [x + offset, y + u, z + v] : [x + u, y + v, z + offset];
-        }));
+        ].map(([offset, r]) =>
+            Array.from({ length: sides }, (_, index): Point => {
+                const angle = (index * 2 * Math.PI) / sides;
+                const u = Math.cos(angle) * r;
+                const v = Math.sin(angle) * r;
+                return alongX ? [x + offset, y + u, z + v] : [x + u, y + v, z + offset];
+            })
+        );
         this.shell(surface, rings);
     }
 
@@ -100,14 +115,27 @@ class GateMesh {
         const pitch = 4.48 / 22;
         for (let i = 0; i < 22; i += 1) {
             const x = -2.24 + i * pitch;
-            const profile = [[x, 0.043], [x + pitch * 0.20, -0.036],
-                [x + pitch * 0.80, -0.036], [x + pitch, 0.043]];
+            const profile = [
+                [x, 0.043],
+                [x + pitch * 0.2, -0.036],
+                [x + pitch * 0.8, -0.036],
+                [x + pitch, 0.043]
+            ];
             for (let j = 1; j < profile.length; j += 1) {
                 const [left, a] = profile[j - 1];
                 const [right, b] = profile[j];
-                this.face(surface, [[right, -1.15, b], [left, -1.15, a], [left, 1.15, a], [right, 1.15, b]]);
-                this.face(surface, [[left, -1.15, a + 0.018], [right, -1.15, b + 0.018],
-                    [right, 1.15, b + 0.018], [left, 1.15, a + 0.018]]);
+                this.face(surface, [
+                    [right, -1.15, b],
+                    [left, -1.15, a],
+                    [left, 1.15, a],
+                    [right, 1.15, b]
+                ]);
+                this.face(surface, [
+                    [left, -1.15, a + 0.018],
+                    [right, -1.15, b + 0.018],
+                    [right, 1.15, b + 0.018],
+                    [left, 1.15, a + 0.018]
+                ]);
             }
         }
     }
@@ -118,8 +146,21 @@ class GateMesh {
         const high = y + height / 2;
         const low = y - height / 2;
         const margin = 2 / 512;
-        this.face(surface, [[right, low, z], [left, low, z], [left, high, z], [right, high, z]],
-            [[margin, bottom - margin], [1 - margin, bottom - margin], [1 - margin, top + margin], [margin, top + margin]]);
+        this.face(
+            surface,
+            [
+                [right, low, z],
+                [left, low, z],
+                [left, high, z],
+                [right, high, z]
+            ],
+            [
+                [margin, bottom - margin],
+                [1 - margin, bottom - margin],
+                [1 - margin, top + margin],
+                [margin, top + margin]
+            ]
+        );
     }
 
     attach(app: AppBase, root: Entity): void {
@@ -175,18 +216,18 @@ export function buildGateModel(
         const x = side * 2.65;
         const track = side * 2.4;
         frame.box(concrete, [x, 1.55, 0], [0.6, 3.1, 0.6], 0.028);
-        frame.box(concrete, [x + side * 0.035, 0.13, 0], [0.67, 0.26, 0.60], 0.025);
-        frame.box(steel, [x, 4.36, 0.05], [0.36, 2.56, 0.40], 0.025);
+        frame.box(concrete, [x + side * 0.035, 0.13, 0], [0.67, 0.26, 0.6], 0.025);
+        frame.box(steel, [x, 4.36, 0.05], [0.36, 2.56, 0.4], 0.025);
         frame.box(steel, [track, 2.77, 0.012], [0.15, 5.54, 0.26], 0.012);
-        frame.box(iron, [track, 2.77, -0.151], [0.10, 5.48, 0.088], 0.009);
-        frame.box(iron, [track, 2.77, 0.174], [0.10, 5.48, 0.088], 0.009);
+        frame.box(iron, [track, 2.77, -0.151], [0.1, 5.48, 0.088], 0.009);
+        frame.box(iron, [track, 2.77, 0.174], [0.1, 5.48, 0.088], 0.009);
         for (const y of [0.27, 0.9, 2.08, 2.7, 3.57, 4.27, 5.04]) {
             frame.box(steel, [track + side * 0.085, y, -0.182], [0.183, 0.125, 0.084], 0.012);
             frame.pin(iron, [track + side * 0.135, y, -0.224], 0.024, 0.025, 6);
         }
-        frame.box(steel, [x, 3.108, 0.05], [0.50, 0.075, 0.51], 0.012);
+        frame.box(steel, [x, 3.108, 0.05], [0.5, 0.075, 0.51], 0.012);
         for (const offset of [-0.215, 0.215]) frame.box(iron, [x + offset, 3.16, -0.137], [0.056, 0.095, 0.056], 0.006);
-        frame.box(rubber, [side * 2.345, 2.82, -0.095], [0.022, 5.50, 0.025], 0.004);
+        frame.box(rubber, [side * 2.345, 2.82, -0.095], [0.022, 5.5, 0.025], 0.004);
     }
     frame.box(steel, [0, 5.64, 0.05], [5.78, 0.29, 0.42], 0.019);
     frame.box(steel, [0, 5.82, 0.05], [5.88, 0.085, 0.49], 0.012);
@@ -196,11 +237,11 @@ export function buildGateModel(
         frame.pin(iron, [x, 5.65, -0.297], 0.127, 0.17, 20, true);
     }
     frame.box(steel, [0, 5.67, -0.29], [0.33, 0.31, 0.29], 0.035);
-    frame.pin(steel, [0.30, 5.67, -0.30], 0.128, 0.36, 20, true);
-    for (let i = 0; i < 5; i += 1) frame.pin(iron, [0.171 + 0.063 * i, 5.67, -0.30], 0.135, 0.021, 20, true);
-    frame.pin(iron, [0.49, 5.67, -0.30], 0.112, 0.047, 20, true);
-    frame.box(steel, [1.8, 2.87, -0.305], [0.51, 0.14, 0.30], 0.024);
-    frame.box(iron, [1.8, 2.855, -0.454], [0.414, 0.095, 0.035], 0.010);
+    frame.pin(steel, [0.3, 5.67, -0.3], 0.128, 0.36, 20, true);
+    for (let i = 0; i < 5; i += 1) frame.pin(iron, [0.171 + 0.063 * i, 5.67, -0.3], 0.135, 0.021, 20, true);
+    frame.pin(iron, [0.49, 5.67, -0.3], 0.112, 0.047, 20, true);
+    frame.box(steel, [1.8, 2.87, -0.305], [0.51, 0.14, 0.3], 0.024);
+    frame.box(iron, [1.8, 2.855, -0.454], [0.414, 0.095, 0.035], 0.01);
 
     frame.box(steel, [2.65, 1.55, -0.442], [0.46, 0.62, 0.25], 0.027);
     frame.box(iron, [2.65, 1.55, -0.574], [0.402, 0.565, 0.052], 0.017);
@@ -208,13 +249,13 @@ export function buildGateModel(
     frame.plaque(signs, [2.65, 1.822, -0.602], 0.33, 0.0825, gatePlates.control);
     for (let row = 0; row < 4; row += 1) {
         for (let column = -1; column <= 1; column += 1) {
-            frame.box(steel, [2.65 + column * 0.071, 1.40 + row * 0.064, -0.610], [0.053, 0.048, 0.022], 0.005);
+            frame.box(steel, [2.65 + column * 0.071, 1.4 + row * 0.064, -0.61], [0.053, 0.048, 0.022], 0.005);
         }
     }
     frame.box(rubber, [2.65, 0.65, -0.304], [0.033, 1.21, 0.033], 0.005);
 
     frame.box(steel, [-2.65, 1.55, -0.415], [0.466, 0.492, 0.216], 0.028);
-    frame.box(iron, [-2.65, 1.543, -0.534], [0.409, 0.405, 0.039], 0.010);
+    frame.box(iron, [-2.65, 1.543, -0.534], [0.409, 0.405, 0.039], 0.01);
     frame.plaque(signs, [-2.65, 1.708, -0.557], 0.35, 0.0875, gatePlates.release);
     frame.pin(steel, [-2.65, 1.54, -0.58], 0.081, 0.063, 20);
     frame.pin(rubber, [-2.65, 1.54, -0.615], 0.049, 0.017, 8);
@@ -229,6 +270,6 @@ export function buildGateModel(
     handle.pin(iron, [0, 0, -0.037], 0.032, 0.106, 12);
     handle.bar(steel, [0, 0, -0.087], [0.16, -0.113, -0.087], 0.046, 0.044);
     handle.pin(iron, [0.16, -0.113, -0.146], 0.019, 0.133, 10);
-    handle.pin(rubber, [0.16, -0.113, -0.199], 0.030, 0.108, 12);
+    handle.pin(rubber, [0.16, -0.113, -0.199], 0.03, 0.108, 12);
     handle.attach(app, crank);
 }
