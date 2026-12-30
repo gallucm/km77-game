@@ -1,108 +1,179 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { before, describe, test } from 'node:test';
 
 import { Vec3 } from 'playcanvas';
+import type { Entity } from 'playcanvas';
 
 import { CAMERA_HEIGHT, checkpoints, getZone } from '../src/levels/floor.ts';
-import { act, createProgress, loadProgress, saveProgress, visitZone } from '../src/progress.ts';
-import type { Progress, TargetId } from '../src/progress.ts';
+import type { LevelHandle } from '../src/levels/index.ts';
+import { placement } from '../src/levels/spots.ts';
+import { act, loadProgress, saveProgress, visitZone } from '../src/progress.ts';
+import type { Progress, SpotId, TargetId } from '../src/progress.ts';
 
 import { createLevel } from './support/level.ts';
+import { arrangements, hidden, newGame, spotNumbers, zones } from './support/progress.ts';
 import { createStorage } from './support/storage.ts';
 import { walkable } from './support/walk.ts';
 import type { Spot } from './support/walk.ts';
 
-// Dónde apuntar para cada acción: el volumen de interacción de cada objeto.
-const aims: Partial<Record<TargetId, [number, number, number]>> = {
+type Point = [number, number, number];
+
+// Dónde apuntar para cada acción fija: el volumen de interacción de cada objeto.
+const fixedAims: Partial<Record<TargetId, Point>> = {
     'cabin-door': [0, 1.2, -5.75],
     'shed-door': [9, 1.2, -4.9],
     'basement-door': [0, 0.05, -10.975],
     'shed-key': [-2.5, 1.4, -12],
     'basement-key': [2.5, 1.4, -12],
-    fuse: [7.45, 1.35, -7.8],
-    fuel: [12.75, 1.0, -4.5],
     generator: [10.5, 0.72, -8.5],
-    crank: [0, -1.29, -19.4],
     'gate-panel': [2.65, 1.55, 7.56],
     'gate-crank': [-2.65, 1.55, 7.56]
 };
+
+/** Los objetos sorteados se apuntan donde dice su escondite. */
+function aimsFor(progress: Progress): [TargetId, Point][] {
+    const drawn = hidden.map((object): [TargetId, Point] => [
+        object,
+        placement(progress.spots[object], object).position
+    ]);
+    return [...(Object.entries(fixedAims) as [TargetId, Point][]), ...drawn];
+}
 
 interface Node {
     progress: Progress;
     next: string[];
 }
 
-test('recargando en cualquier estado alcanzable se puede terminar la partida', async () => {
-    const { level, camera } = await createLevel();
+describe('partida con los objetos escondidos', () => {
+    let level: LevelHandle;
+    let camera: Entity;
     const regions = new Map<string, Spot[]>();
-    const storage = createStorage();
+    const aimed = new Map<string, boolean>();
+
+    before(async () => {
+        ({ level, camera } = await createLevel());
+    });
+
+    /** Todo lo que se puede caminar al reaparecer en el checkpoint, con la colisión real. */
+    function walkFrom(progress: Progress): Spot[] {
+        const { checkpoint, doors, gate } = progress;
+        const region = `${checkpoint} ${doors.cabin} ${doors.shed} ${doors.basement} ${gate.open}`;
+        let walked = regions.get(region);
+        if (!walked) {
+            level.setProgress(progress);
+            level.settle();
+            walked = walkable(level, checkpoints[checkpoint]);
+            regions.set(region, walked);
+        }
+        return walked;
+    }
+
+    function canAim(progress: Progress, id: TargetId, aim: Point): boolean {
+        const walked = walkFrom(progress);
+        level.setProgress(progress);
+        level.settle();
+        const point = new Vec3(...aim);
+        return walked.some((spot) => {
+            if (Math.hypot(spot.x - point.x, spot.z - point.z) > 2.6) return false;
+            camera.setPosition(spot.x, spot.feet + CAMERA_HEIGHT, spot.z);
+            camera.lookAt(point);
+            return level.getTarget(camera) === id;
+        });
+    }
+
+    for (const zone of zones) {
+        for (const number of spotNumbers) {
+            const spot: SpotId = `${zone}-${number}`;
+            test(`${spot}: cualquiera de los objetos se ve y se apunta con solo la puerta de su zona`, () => {
+                const all = arrangements({ fuse: number, fuel: number, crank: number });
+                for (const object of hidden) {
+                    const progress = newGame(all.find((drawn) => drawn[object] === spot)!);
+                    // El sótano está dentro de la cabaña.
+                    progress.doors = {
+                        cabin: zone === 'basement',
+                        shed: zone === 'shed',
+                        basement: zone === 'basement'
+                    };
+                    assert.ok(
+                        canAim(progress, object, placement(spot, object).position),
+                        `${object} no se puede apuntar`
+                    );
+                }
+            });
+        }
+    }
 
     /** Lo que se puede hacer al reaparecer en el checkpoint, con la puntería y colisión reales. */
     function moves(progress: Progress): Progress[] {
-        level.setProgress(progress);
-        level.settle();
-        // main.ts carga así: estado primero y después el checkpoint.
-        const { checkpoint, doors, gate } = progress;
-        const start = checkpoints[checkpoint];
-        const region = `${checkpoint} ${doors.cabin} ${doors.shed} ${doors.basement} ${gate.open}`;
-        const spots = regions.get(region) ?? walkable(level, start);
-        regions.set(region, spots);
+        const walked = walkFrom(progress);
+        const { checkpoint, doors, gate, items } = progress;
+        // Lo único que cambia qué se ve desde una región: los objetos que quedan y dónde.
+        const scene = JSON.stringify([checkpoint, doors, gate.open, items, progress.spots]);
 
         const results: Progress[] = [];
-        for (const [id, aim] of Object.entries(aims) as [TargetId, [number, number, number]][]) {
+        for (const [id, aim] of aimsFor(progress)) {
             const outcome = act(progress, id, '2471').progress;
             if (outcome === progress) continue;
-            const point = new Vec3(...aim);
-            const reachable = spots.some((spot) => {
-                if (Math.hypot(spot.x - point.x, spot.z - point.z) > 2.6) return false;
-                camera.setPosition(spot.x, spot.feet + CAMERA_HEIGHT, spot.z);
-                camera.lookAt(point);
-                return level.getTarget(camera) === id;
-            });
+            const key = `${scene} ${id}`;
+            const reachable = aimed.get(key) ?? canAim(progress, id, aim);
+            aimed.set(key, reachable);
             if (reachable) results.push(outcome);
         }
         for (const zone of ['gate', 'exit'] as const) {
             const outcome = visitZone(progress, zone);
-            if (outcome !== progress && spots.some((spot) => getZone(spot.x, spot.z) === zone)) results.push(outcome);
+            if (outcome !== progress && walked.some((spot) => getZone(spot.x, spot.z) === zone)) results.push(outcome);
         }
         return results;
     }
 
-    const nodes = new Map<string, Node>();
-    const queue = [createProgress()];
-    const seen = new Set([JSON.stringify(queue[0])]);
-    for (const progress of queue) {
-        saveProgress(storage, progress);
-        assert.deepEqual(loadProgress(storage), progress, 'un estado alcanzable no se puede recargar');
-        const next = progress.escaped
-            ? []
-            : moves(progress).map((outcome) => {
-                  const key = JSON.stringify(outcome);
-                  if (!seen.has(key)) {
-                      seen.add(key);
-                      queue.push(outcome);
-                  }
-                  return key;
-              });
-        nodes.set(JSON.stringify(progress), { progress, next });
-    }
+    function assertAlwaysEscapable(start: Progress): void {
+        const storage = createStorage();
+        const nodes = new Map<string, Node>();
+        const queue = [start];
+        const seen = new Set([JSON.stringify(start)]);
+        for (const progress of queue) {
+            saveProgress(storage, progress);
+            assert.deepEqual(loadProgress(storage), progress, 'un estado alcanzable no se puede recargar');
+            const next = progress.escaped
+                ? []
+                : moves(progress).map((outcome) => {
+                      const key = JSON.stringify(outcome);
+                      if (!seen.has(key)) {
+                          seen.add(key);
+                          queue.push(outcome);
+                      }
+                      return key;
+                  });
+            nodes.set(JSON.stringify(progress), { progress, next });
+        }
 
-    // Desde el final hacia atrás: los estados desde los que existe un camino a escapar.
-    const canEscape = new Set([...nodes].filter(([, node]) => node.progress.escaped).map(([key]) => key));
-    let grew = true;
-    while (grew) {
-        grew = false;
-        for (const [key, node] of nodes) {
-            if (!canEscape.has(key) && node.next.some((next) => canEscape.has(next))) {
-                canEscape.add(key);
-                grew = true;
+        // Desde el final hacia atrás: los estados desde los que existe un camino a escapar.
+        const canEscape = new Set([...nodes].filter(([, node]) => node.progress.escaped).map(([key]) => key));
+        let grew = true;
+        while (grew) {
+            grew = false;
+            for (const [key, node] of nodes) {
+                if (!canEscape.has(key) && node.next.some((next) => canEscape.has(next))) {
+                    canEscape.add(key);
+                    grew = true;
+                }
             }
         }
+
+        assert.ok(canEscape.size > 0, 'no se puede terminar la partida');
+        const stuck = [...nodes].filter(([key]) => !canEscape.has(key)).map(([, node]) => node.progress);
+        assert.deepEqual(stuck.slice(0, 3), [], `${stuck.length} estados sin salida`);
+        // El recorrido llegó a todos los objetos: si no, estaría probando menos de lo que dice.
+        assert.ok(queue.some((p) => p.escaped && Object.values(p.items).every(Boolean)));
     }
 
-    assert.ok(canEscape.size > 0, 'no se puede terminar la partida');
-    const stuck = [...nodes].filter(([key]) => !canEscape.has(key)).map(([, node]) => node.progress);
-    assert.deepEqual(stuck.slice(0, 3), [], `${stuck.length} estados sin salida`);
-    // El recorrido llegó a todos los objetos: si no, estaría probando menos de lo que dice.
-    assert.ok(queue.some((p) => p.escaped && Object.values(p.items).every(Boolean)));
+    // Las reglas solo dependen de la zona de cada objeto: los seis repartos, pasando por cada escondite.
+    for (const number of spotNumbers) {
+        for (const drawn of arrangements({ fuse: number, fuel: number, crank: number })) {
+            const name = hidden.map((object) => `${object} en ${drawn[object]}`).join(', ');
+            test(`recargando en cualquier estado se puede terminar: ${name}`, () => {
+                assertAlwaysEscapable(newGame(drawn));
+            });
+        }
+    }
 });

@@ -1,6 +1,7 @@
 import { BoundingBox, Entity, Mat4, MeshInstance, Quat, Vec3, VertexBuffer, VertexFormat } from 'playcanvas';
 import type { ContainerResource, Material, Mesh, RenderComponent } from 'playcanvas';
 
+import { spots } from '../spots';
 import type { LevelContext } from '../types';
 
 export interface GroundStrip {
@@ -154,5 +155,9 @@ function isGroundClear(x: number, z: number): boolean {
     const shed = x > 5.55 && x < 12.45 && z > -10.45 && z < -4.6;
     const well = Math.hypot(x + 8, z + 12) < 1.75;
     const gateAccess = Math.abs(x) < 2.85 && z > 7.1;
-    return !cabin && !shed && !well && !gateAccess;
+    // Las matas miden unos 0,5 m: se ralean junto a los escondites del exterior para no taparlos del todo.
+    const hiding = Object.entries(spots).some(
+        ([id, { position }]) => id.startsWith('yard') && Math.hypot(x - position[0], z - position[2]) < 0.65
+    );
+    return !cabin && !shed && !well && !gateAccess && !hiding;
 }

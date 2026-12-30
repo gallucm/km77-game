@@ -176,15 +176,11 @@ export function buildShed(
     const fuel = ctx.target('fuel', marker, [12.75, 1.0, -4.5], [0.43, 0.59, 0.3]);
 
     if (equipment?.generator) replaceModel(generator, equipment.generator, 'Generador portátil');
-    if (equipment?.fuse) {
-        replaceModel(fuse, equipment.fuse, 'Fusible cerámico');
-        ctx.primitive(root, 'Caja de repuestos', furniture, [7.45, 1.206, -7.8], [0.39, 0.212, 0.22]);
-    }
+    if (equipment?.fuse) replaceModel(fuse, equipment.fuse, 'Fusible cerámico');
 
     if (fuelModel) {
         replaceModel(fuel, fuelModel, 'Modelo del bidón FUEL');
         ctx.pointLight('Luz exterior de la leñera', new Color(1, 0.78, 0.56), [12.55, 2.05, -3.95], 1.6, 3.1);
-        ctx.primitive(root, 'Cajón de combustible', furniture, [12.75, 0.35, -4.5], [0.59, 0.7, 0.45]);
     }
 
     return { shedDoor, fuse, fuel, generatorLamp };

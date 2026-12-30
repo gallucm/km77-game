@@ -87,9 +87,6 @@ export function buildBasement(
         const model = createCrank(crankModel, 'Manivela recogible');
         model.setLocalPosition(-0.096, -crank.size[1] / 2 + 0.0193, 0.005);
         pivot.addChild(model);
-        underground.push(...model.findComponents('render').map((render) => render.entity));
-    } else {
-        underground.push(crank.entity);
     }
     underground.push(ctx.primitive(root, 'Tablero eléctrico', metal, [0, -1.35, -20.34], [1.1, 1.0, 0.12]));
 

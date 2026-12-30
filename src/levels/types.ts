@@ -1,4 +1,4 @@
-import type { AppBase, Color, Entity, StandardMaterial } from 'playcanvas';
+import type { AppBase, Color, Entity, StandardMaterial, Texture } from 'playcanvas';
 
 import type { SurfaceOptions } from '../level-decoration';
 import type { TargetId } from '../progress';
@@ -6,11 +6,17 @@ import type { TargetId } from '../progress';
 import type { Box, Point } from './common';
 import type { DoorHandle, DoorTextures } from './zones/doors';
 
+export interface DocumentTextures {
+    map?: Texture;
+    log?: Texture;
+}
+
 export interface LevelContext {
     app: AppBase;
     root: Entity;
     sky: Color;
     doorTextures: DoorTextures;
+    documentTextures: DocumentTextures;
     blockers: Box[];
     targets: Map<TargetId, Box>;
     ground: StandardMaterial;

@@ -129,7 +129,7 @@ function signs(app: AppBase): StandardMaterial {
         for (const [row, title, detail, background, ink] of [
             [0, 'KM 17', 'PROPIEDAD FORESTAL', '#ddd1aa', '#2b3128'],
             [1, 'CONTROL DEL PORTÓN', 'CUADRO DE MANIOBRA', '#727c77', '#1e2826'],
-            [2, 'LIBERACIÓN MANUAL', 'ACOPLE DE MANIVELA', '#c2a25f', '#332919']
+            [2, 'LIBERACIÓN MANUAL', 'SI NO HAY LUZ, A PULSO', '#c2a25f', '#332919']
         ] as const) {
             const y = row * 128;
             ctx.fillStyle = background;

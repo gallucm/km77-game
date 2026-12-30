@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { act, clearProgress, createProgress, loadProgress, saveProgress, visitZone } from '../src/progress.ts';
-import type { Progress, TargetId } from '../src/progress.ts';
+import type { Progress, SpotId, TargetId } from '../src/progress.ts';
 
+import { arrangements, hidden, initialSpots, newGame, spotNumbers, zones } from './support/progress.ts';
 import { createStorage } from './support/storage.ts';
 
 const saveKey = 'km77-game.progress';
@@ -12,8 +13,7 @@ function apply(progress: Progress, ...targets: TargetId[]): Progress {
     return targets.reduce((current, target) => act(current, target, '2471').progress, progress);
 }
 
-const powered = () =>
-    apply(createProgress(), 'shed-key', 'shed-door', 'fuse', 'fuel', 'generator', 'generator', 'generator');
+const powered = () => apply(newGame(), 'shed-key', 'shed-door', 'fuse', 'fuel', 'generator', 'generator', 'generator');
 const release = (progress: Progress) =>
     apply(progress, 'basement-key', 'basement-door', 'crank', 'gate-crank', 'gate-crank');
 const enterCode = (progress: Progress) => apply(progress, 'gate-panel');
@@ -46,7 +46,7 @@ describe('portón: abre solo con corriente, seguro liberado y código', () => {
             ];
             // En todos los órdenes posibles.
             for (const order of permutations(steps)) {
-                const progress = order.reduce((current, step) => step(current), createProgress());
+                const progress = order.reduce((current, step) => step(current), newGame());
                 // Sin corriente el panel no registra el código.
                 const accepted = code && power && order.indexOf(enterCode) > order.findIndex(isPowerStep);
                 assert.equal(progress.generator.running, power);
@@ -91,11 +91,11 @@ function patch(base: Progress, changes: Patch): Progress {
 }
 
 describe('guardado: cada regla de coherencia', () => {
-    const fresh = createProgress();
+    const fresh = newGame();
     const shed = patch(fresh, { items: { shedKey: true }, doors: { shed: true } });
     const basement = patch(fresh, { items: { basementKey: true }, doors: { basement: true } });
     const running = powered();
-    const unlocked = release(createProgress());
+    const unlocked = release(newGame());
     const open = enterCode(release(powered()));
     const fuelled = apply(shed, 'fuel', 'generator');
 
@@ -127,7 +127,17 @@ describe('guardado: cada regla de coherencia', () => {
             patch(basement, { checkpoint: 'basement' }),
             { doors: { basement: false } }
         ],
-        ['checkpoint woodpile exige bidón', apply(fresh, 'fuel'), { items: { fuelCan: false } }]
+        [
+            'fusible instalado exige cobertizo',
+            apply(
+                newGame({ fuse: 'yard-2', fuel: 'basement-2', crank: 'shed-2' }),
+                'shed-key',
+                'shed-door',
+                'fuse',
+                'generator'
+            ),
+            { doors: { shed: false }, checkpoint: 'cabin' }
+        ]
     ];
 
     for (const [rule, valid, breaking] of rules) {
@@ -140,24 +150,57 @@ describe('guardado: cada regla de coherencia', () => {
 
 describe('guardado: forma y compatibilidad', () => {
     test('recoger el bidón guarda el checkpoint exterior sin tocar puertas', () => {
-        const progress = apply(createProgress(), 'fuel');
+        const progress = apply(newGame(), 'fuel');
         assert.equal(progress.checkpoint, 'woodpile');
-        assert.deepEqual(progress.doors, createProgress().doors);
+        assert.deepEqual(progress.doors, newGame().doors);
         assert.deepEqual(load(progress), progress);
     });
 
     test('una partida anterior con el bidón y checkpoint en la cabaña sigue cargando', () => {
-        const previous = { ...apply(createProgress(), 'fuel'), checkpoint: 'cabin' };
+        const previous = { ...apply(newGame(), 'fuel'), checkpoint: 'cabin' };
         assert.deepEqual(load(previous), previous);
     });
 
     test('una partida sin doors.cabin carga con la cabaña cerrada', () => {
-        const { doors, ...rest } = createProgress();
-        assert.deepEqual(load({ ...rest, doors: { shed: doors.shed, basement: doors.basement } }), createProgress());
+        const { doors, ...rest } = newGame();
+        assert.deepEqual(load({ ...rest, doors: { shed: doors.shed, basement: doors.basement } }), newGame());
+    });
+
+    test('una partida sin spots carga con los objetos donde estaban', () => {
+        const progress = apply(
+            newGame(),
+            'shed-key',
+            'shed-door',
+            'fuse',
+            'basement-key',
+            'basement-door',
+            'crank',
+            'fuel'
+        );
+        for (const state of [newGame(), progress]) {
+            const { spots: _spots, ...previous } = state;
+            assert.deepEqual(load(previous), { ...state, spots: initialSpots });
+        }
+    });
+
+    test('rechaza escondites que no existen, incompletos o con dos objetos en una zona', () => {
+        for (const spots of [
+            null,
+            [],
+            {},
+            { fuse: 'shed-1', fuel: 'yard-1' },
+            { ...initialSpots, extra: 'yard-2' },
+            { ...initialSpots, fuse: 'shed-5' },
+            { ...initialSpots, fuse: 'roof-1' },
+            { ...initialSpots, fuse: 1 },
+            { ...initialSpots, fuse: 'yard-2' }
+        ]) {
+            assert.equal(load({ ...newGame(), spots }), null, JSON.stringify(spots));
+        }
     });
 
     test('rechaza claves de más o de menos, tipos incorrectos y pistas inválidas', () => {
-        const base = createProgress();
+        const base = newGame();
         const { escaped: _escaped, ...missing } = base;
         for (const progress of [
             missing,
@@ -179,7 +222,7 @@ describe('guardado: forma y compatibilidad', () => {
 
     test('rechaza JSON roto, otra versión y entradas gigantes', () => {
         const storage = createStorage();
-        const valid = JSON.stringify({ version: 1, progress: createProgress() });
+        const valid = JSON.stringify({ version: 1, progress: newGame() });
         for (const raw of ['{', 'null', valid.replace('"version":1', '"version":2'), valid + ' '.repeat(4096)]) {
             storage.setItem(saveKey, raw);
             assert.equal(loadProgress(storage), null);
@@ -198,14 +241,94 @@ describe('guardado: forma y compatibilidad', () => {
         };
         Object.assign(storage, { getItem: blocked, setItem: blocked, removeItem: blocked });
         assert.equal(loadProgress(storage), null);
-        assert.equal(saveProgress(storage, createProgress()), false);
+        assert.equal(saveProgress(storage, newGame()), false);
         assert.doesNotThrow(() => clearProgress(storage));
     });
 });
 
+describe('sorteo de escondites', () => {
+    /** Generador pseudoaleatorio con semilla (mulberry32): el reparto es siempre el mismo. */
+    function seeded(seed: number): () => number {
+        return () => {
+            seed = (seed + 0x6d2b79f5) | 0;
+            let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+            value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+            return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    test('reparte en tres zonas distintas y llega a todas las combinaciones por igual', () => {
+        const random = seeded(17);
+        const draws = 38400;
+        const combinations = new Set<string>();
+        const counts = new Map<string, number>();
+        for (let index = 0; index < draws; index += 1) {
+            const { spots } = createProgress(random);
+            assert.equal(new Set(Object.values(spots).map((spot) => spot.split('-')[0])).size, 3);
+            combinations.add(hidden.map((object) => spots[object]).join());
+            for (const object of hidden) {
+                const key = `${object} ${spots[object]}`;
+                counts.set(key, (counts.get(key) ?? 0) + 1);
+            }
+        }
+        // 6 repartos de zonas por 4 escondites en cada una de las 3.
+        assert.equal(combinations.size, 6 * 4 ** 3);
+        assert.equal(counts.size, hidden.length * zones.length * spotNumbers.length);
+        const expected = draws / (zones.length * spotNumbers.length);
+        for (const [key, count] of counts) assert.ok(Math.abs(count - expected) < expected * 0.1, `${key}: ${count}`);
+    });
+
+    test('los extremos del azar dan escondites válidos, que se pueden guardar', () => {
+        for (const value of [0, 0.999999]) {
+            const progress = createProgress(() => value);
+            assert.deepEqual(load(progress), progress);
+        }
+    });
+});
+
+describe('escondites: acceso y checkpoint según la zona', () => {
+    const openZone: Record<(typeof zones)[number], TargetId[]> = {
+        shed: ['shed-key', 'shed-door'],
+        basement: ['basement-key', 'basement-door'],
+        yard: []
+    };
+    const checkpointOf = { shed: 'shed', basement: 'basement', yard: 'woodpile' } as const;
+    const itemOf = { fuse: 'fuse', fuel: 'fuelCan', crank: 'gateCrank' } as const;
+
+    for (const spots of arrangements({ fuse: 2, fuel: 3, crank: 4 })) {
+        for (const object of hidden) {
+            const zone = zones.find((candidate) => spots[object].startsWith(candidate))!;
+            test(`${object} en ${spots[object] satisfies SpotId}`, () => {
+                const initial = newGame(spots);
+                if (openZone[zone].length) assert.equal(apply(initial, object), initial);
+                const picked = apply(initial, ...openZone[zone], object);
+                assert.equal(picked.items[itemOf[object]], true);
+                assert.equal(picked.checkpoint, checkpointOf[zone]);
+                assert.deepEqual(load(picked), picked);
+                // La puerta de su zona es la única que hace falta.
+                if (openZone[zone].length) {
+                    const closed = patch(picked, { doors: { [zone]: false }, checkpoint: 'cabin' });
+                    assert.equal(load(closed), null);
+                }
+            });
+        }
+    }
+});
+
 describe('reglas de juego', () => {
+    test('el generador y el seguro dicen qué falta sin nombrar de más', () => {
+        const shed = apply(newGame(), 'shed-key', 'shed-door');
+        const message = (progress: Progress, target: TargetId) => act(progress, target).message;
+        assert.equal(message(shed, 'generator'), 'No arranca. El tanque suena hueco y en el tablero falta una pieza.');
+        const fused = apply(shed, 'fuse', 'generator');
+        assert.equal(message(fused, 'generator'), 'No arranca. El tanque suena hueco.');
+        const fuelled = apply(shed, 'fuel', 'generator');
+        assert.equal(message(fuelled, 'generator'), 'No arranca. En el tablero falta una pieza.');
+        assert.equal(message(shed, 'gate-crank'), 'El seguro no cede con la mano. Hace falta algo para hacer palanca.');
+    });
+
     test('las puertas y los repuestos exigen su llave o su puerta', () => {
-        const initial = createProgress();
+        const initial = newGame();
         for (const target of ['shed-door', 'basement-door', 'fuse', 'crank', 'generator'] as const) {
             assert.equal(apply(initial, target), initial, target);
         }
@@ -214,7 +337,7 @@ describe('reglas de juego', () => {
     });
 
     test('el generador necesita ambas cargas, en cualquier orden, antes de encender', () => {
-        const shed = apply(createProgress(), 'shed-key', 'shed-door');
+        const shed = apply(newGame(), 'shed-key', 'shed-door');
         for (const only of ['fuse', 'fuel'] as const) {
             const loaded = apply(shed, only, 'generator', 'generator', 'generator');
             assert.equal(loaded.generator.running, false, only);
@@ -225,7 +348,7 @@ describe('reglas de juego', () => {
     });
 
     test('el panel rechaza sin corriente y con código distinto', () => {
-        const initial = createProgress();
+        const initial = newGame();
         assert.equal(act(initial, 'gate-panel', '2471').progress, initial);
         const running = powered();
         for (const code of [undefined, '', '1234', ' 2471', '24710']) {
@@ -234,12 +357,12 @@ describe('reglas de juego', () => {
     });
 
     test('el seguro pide la manivela', () => {
-        const initial = createProgress();
+        const initial = newGame();
         assert.equal(apply(initial, 'gate-crank'), initial);
     });
 
     test('las zonas: tensión una vez con corriente, escape solo con el portón abierto', () => {
-        const initial = createProgress();
+        const initial = newGame();
         assert.equal(visitZone(initial, 'gate'), initial);
         assert.equal(visitZone(initial, 'exit'), initial);
         const running = powered();
@@ -256,7 +379,7 @@ describe('reglas de juego', () => {
     });
 
     test('las pistas se registran una sola vez y los objetos no se recogen dos veces', () => {
-        const progress = apply(createProgress(), 'map', 'log', 'map', 'fuel');
+        const progress = apply(newGame(), 'map', 'log', 'map', 'fuel');
         assert.deepEqual(progress.clues, ['map', 'log']);
         const moved = { ...progress, checkpoint: 'spawn' as const };
         assert.equal(apply(moved, 'fuel'), moved);

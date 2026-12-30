@@ -162,6 +162,24 @@ button:focus-visible {
     text-align: center;
 }
 
+/* Marca sobre lo que se puede leer. Se oculta con el HUD en pausa y diálogos. */
+.read-mark {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    margin: -0.7rem;
+    border: 1px solid #e0ac6f;
+    border-radius: 4px;
+    background: #101819b3;
+    font:
+        600 0.75rem ui-monospace,
+        monospace;
+}
+
 #prompt {
     top: calc(50% + 1.2rem);
     font-weight: 650;
