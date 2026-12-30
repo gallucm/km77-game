@@ -4,7 +4,7 @@ La muestra cubre el portón, el camino y la entrada a la cabaña hasta leer el r
 
 ## Recorrido y criterios de aceptación
 
-| Tramo               | Evidencia que buscar                                                                                                                                                                                                                                                                                             |
+| Tramo               | Qué comprobar                                                                                                                                                                                                                                                                                                    |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Llegada y portón    | Se distinguen el hueco de salida, la hoja, el panel y el mecanismo manual. El suelo, el borde del camino y las siluetas próximas se separan con la linterna apagada.                                                                                                                                             |
 | Camino y porche     | Exterior frío en azul y gris, con niebla al fondo. El porche ámbar se reconoce antes de llegar y se mantiene como baliza en Bajo. Comparar la misma posición de cámara en Bajo y Alto.                                                                                                                           |
@@ -27,12 +27,12 @@ La linterna ilumina donde apunta la cámara y ayuda a reconocer objetos y materi
 
 ## Verificación en navegador y rendimiento
 
-1. En WebGL2, realizar el recorrido con teclado, ratón y UI. Capturar portón inicial, porche, registro abierto y retorno. Registrar navegador, viewport, preset y estado de la linterna. Verificar la partida alternativa que conserva el código aceptado al recargar con el seguro puesto.
-2. Para la comparación visual y de coste, repetir en Bajo y Alto con cámara, viewport, ruta, estado del generador y linterna equivalentes. Registrar backend, dispositivo, resolución interna, transferencia fría, FPS medio y p99 de tiempo de cuadro. Añadir draw calls cuando el profiler los exponga. Mantener separadas las pasadas de vídeo y rendimiento.
+1. En WebGL2, realizar el recorrido con teclado, ratón y UI. Revisar portón inicial, porche, registro abierto y retorno. Registrar navegador, viewport, preset y estado de la linterna. Verificar la partida alternativa que conserva el código aceptado al recargar con el seguro puesto.
+2. Para la comparación visual y de coste, repetir en Bajo y Alto con cámara, viewport, ruta, estado del generador y linterna equivalentes. Registrar backend, dispositivo, resolución interna, transferencia fría, FPS medio y p99 de tiempo de cuadro. Añadir draw calls cuando el profiler los exponga.
 3. Para el gate de rendimiento, repetir tres pasadas por perfil en hardware gráfico físico de referencia. Registrar CPU, GPU, SO y versión del navegador. Usar Alto a 1920 × 1080 con meta orientativa de 60 FPS y Bajo a 1280 × 720 o equivalente con mínimo orientativo de 30 FPS. Si un perfil queda fuera, registrar qué tramo, cuánto se desvía y qué coste se ajustará. Las mediciones con GPU por software son diagnóstico de desarrollo.
 
 ## Prueba con jugadores
 
 Usar el [guion de playtest](fase-1-graybox.md#guion-de-playtest-ciego-para-g2) con dos o tres personas que desconozcan la solución. Añadir dos observaciones por sesión. Registrar si encontraron el registro antes de pedir ayuda y qué hizo visible la nota. Al regresar, preguntar qué cambió y si se orientaron por la luz, por el camino o por una referencia distinta. Registrar el preset, si usaron la linterna y si pudieron leer sin subir brillo.
 
-La observación con jugadores y las pasadas en hardware de referencia quedan pendientes hasta contar con evidencia. La aceptación funcional en navegador se registra por separado del cierre del gate.
+La observación con jugadores y las pasadas en hardware de referencia quedan pendientes hasta realizarlas. La aceptación funcional en navegador se registra por separado del cierre del gate.

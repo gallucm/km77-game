@@ -1,5 +1,5 @@
 import { Color, Entity } from 'playcanvas';
-import type { AppBase, ContainerResource, StandardMaterial, Vec3 } from 'playcanvas';
+import type { AppBase, ContainerResource, StandardMaterial, Vec3, Texture } from 'playcanvas';
 
 import { bakeBasementLightmap, bakeInteriorLightmap, paintMaterials } from '../level-decoration';
 import type { Progress, TargetId } from '../progress';
@@ -37,7 +37,8 @@ export function buildLevel(
     keys?: CabinKeyModels,
     grass?: ContainerResource,
     fuel?: ContainerResource,
-    equipment?: { generator?: ContainerResource; fuse?: ContainerResource }
+    equipment?: { generator?: ContainerResource; fuse?: ContainerResource },
+    groundMaps?: { forestFloor?: Texture; road?: Texture }
 ): LevelHandle {
     const root = app.root;
     const blockers: Box[] = [];
@@ -66,6 +67,15 @@ export function buildLevel(
     const porchFloor = wood.clone();
     porchFloor.name = 'Porche con luz horneada';
     porchFloor.lightMap = paintMaterials(app, { ground, path, wood, metal, stone, plaster, ceiling, bark });
+    // Con las fotos el tinte solo atenúa para la noche; el color lo aporta la textura.
+    if (groundMaps?.forestFloor) {
+        ground.diffuseMap = groundMaps.forestFloor;
+        ground.diffuse = new Color(0.74, 0.76, 0.72);
+    }
+    if (groundMaps?.road) {
+        path.diffuseMap = groundMaps.road;
+        path.diffuse = new Color(0.7, 0.69, 0.68);
+    }
     porchFloor.diffuseMap = wood.diffuseMap;
     porchFloor.diffuseMapTiling.set(2, 1);
     porchFloor.lightMapUv = 0;

@@ -200,9 +200,7 @@ export function paintMaterials(
     );
 
     surfaces.ground.diffuseMap = dirt;
-    surfaces.ground.diffuseMapTiling.set(16, 16);
     surfaces.path.diffuseMap = dirt;
-    surfaces.path.diffuseMapTiling.set(4, 10);
     surfaces.wood.diffuseMap = boards;
     surfaces.wood.diffuseMapTiling.set(1, 2);
     surfaces.wood.normalMap = woodNormal;

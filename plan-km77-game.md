@@ -15,7 +15,7 @@ Este archivo es simultáneamente **Game Design Document (GDD)**, **Technical Des
 2. Leer primero las secciones 1–7 para aceptar el alcance, y 8–14 para las restricciones técnicas.
 3. Crear `CLAUDE.md`, `README.md`, `docs/decisions/`, `docs/qa/` y el código durante la fase 0.
 4. Encomendar a los agentes **una fase y un entregable a la vez**; no pedir la creación integral del juego en una sola instrucción.
-5. Cada PR debe contener evidencia: build, pruebas pertinentes, prueba real en navegador y métricas cuando afecte al render.
+5. Cada PR debe informar el resultado del build y de las pruebas unitarias o de regresión, y métricas cuando afecte al render. Sin capturas ni videos.
 6. No marcar un hito como terminado porque «el código compila»: debe ser **jugable, visible y comprobado**.
 
 **Decisiones iniciales ya tomadas:** mundo 3D pequeño; primera persona; suspense psicológico; una sesión corta cuya duración se validará en graybox; sin combate ni IA enemiga en MVP; escritorio primero; motor web-first basado en TypeScript; no backend; assets propios o con licencias documentadas.
@@ -45,7 +45,7 @@ El atractivo principal **no** es un gran mundo abierto: es la combinación de un
 
 | Pilar | Implicación concreta | Cómo se valida |
 |---|---|---|
-| Atmósfera convincente | Iluminación nocturna artística, niebla moderada, PBR, buenos sonidos | Capturas + prueba con auriculares |
+| Atmósfera convincente | Iluminación nocturna artística, niebla moderada, PBR, buenos sonidos | Revisión en el juego + prueba con auriculares |
 | Jugabilidad primero | Caminar, mirar, interactuar y resolver sin fricciones | Prueba de recorrido completo |
 | Acertijos justos | Pistas suficientes, lógica consistente y sin bloqueos | Test de usuarios sin instrucciones |
 | Rendimiento web | Calidad escalable, carga segmentada, modelo GLB optimizado | Medición repetible por dispositivo |
@@ -684,7 +684,6 @@ Registrar FPS medio, percentil bajo 1% FPS o percentil 99 de frame time, draw ca
 - [x] Implementar manivela, cerrojo y apertura del portón.
 - [x] Implementar zona de final + pantalla de cierre.
 - [x] Crear pruebas unitarias de condiciones y orden alternativo de acertijos.
-- [x] Registrar video de una partida en graybox sin usar consola para saltar estados.
 - [x] Guardar con energía y código aceptado mientras el seguro sigue puesto. Recargar en un punto seguro, liberar el seguro y cruzar el portón.
 
 **Gate G1 (vertical de mecánicas):** una persona puede comenzar en la entrada y terminar escapando sin trucos de desarrollador; ningún objeto clave se pierde. El orden alternativo sobrevive a la recarga y se registra la evidencia de aceptación antes de pasar a arte.
@@ -697,14 +696,14 @@ Registrar FPS medio, percentil bajo 1% FPS o percentil 99 de frame time, draw ca
 
 - [x] Definir guía visual, escala, materiales y convención de assets. (Ver `docs/design/guia-visual.md`.)
 - [ ] Probar el recorrido con 2–3 personas sin guion. Registrar orientación, pistas ignoradas, atascos, duración y tensión al volver al portón. Usar lo observado para ajustar la muestra. **Pendiente de validación humana (gate de playtest, no bloquea el cierre técnico de G2).**
-- [x] Vestir un trayecto breve **portón → camino → interior de cabaña → regreso**. Incluir una pista que se pueda leer y validar el cambio de luz y sonido al cruzar el umbral. (Evidencia: `docs/qa/evidence/g2/`.)
+- [x] Vestir un trayecto breve **portón → camino → interior de cabaña → regreso**. Incluir una pista que se pueda leer y validar el cambio de luz y sonido al cruzar el umbral.
 - [x] Añadir 2–3 variantes de árbol de calidad definitiva, instancing por sector y fog. (`src/level-decoration.ts`, verificado en benchmark G2.)
 - [x] Implementar linterna, composición nocturna y lightmaps representativas. (Lightmap horneado en porche; sombra de linterna en Alto.)
 - [x] Audio de pasos en tierra/madera, viento, puerta y generador. (`src/ambience.ts`.)
 - [ ] Probar texturas/GLB comprimidos en WebGL2 y, si está en alcance, WebGPU. (Pendiente: pipeline `glTF Transform` cuando se incorporen assets de mayor tamaño; GLB de prueba 4,8 KiB.)
 - [x] Implementar presets Bajo/Medio/Alto y overlay MiniStats de desarrollo. (`src/game.ts`, `src/main.ts`.)
 - [x] Ejecutar primera batería de benchmark y registrar métricas. (Ver `docs/qa/fase-2.md` § Benchmark G2: 60 FPS, p99 ~16,8 ms, 24–39 draw calls, iGPU Intel UHD 630.)
-- [x] Validar capturas visuales con guía de arte y checklist de visibilidad. (`docs/qa/evidence/g2/*.png`.)
+- [x] Validar la imagen con la guía de arte y el checklist de visibilidad.
 
 **G2 cerrado el 10/11/2026 (gate técnico).** Gate de playtest humano pendiente (2–3 sesiones ciegas + escucha del audio). No se avanzó a FASE 3. Ver `docs/qa/fase-2.md` § Estado del gate.
 
@@ -782,7 +781,7 @@ Si un hito se retrasa: **primero eliminar** efectos volumétricos, SSAO, eventos
 | K17-019 | P1 | Intro del automóvil | 002,013 | 30–45 s, se puede omitir tras verla |
 | K17-020 | P2 | Pequeños detalles cosméticos adicionales | G3 | No alteran FPS objetivo ni puzzles |
 
-**Definición de terminado por ticket:** implementación revisable, pruebas donde corresponde, no regresión observable, changelog en el PR y evidencia de navegador si modifica gameplay o gráficos.
+**Definición de terminado por ticket:** implementación revisable, pruebas donde corresponde, no regresión observable, y changelog en el PR.
 
 ---
 

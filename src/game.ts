@@ -1,6 +1,7 @@
 import {
     AppBase,
     AppOptions,
+    Asset,
     CameraComponentSystem,
     Color,
     ContainerHandler,
@@ -15,7 +16,7 @@ import {
     TONEMAP_NEUTRAL,
     createGraphicsDevice
 } from 'playcanvas';
-import type { ContainerResource } from 'playcanvas';
+import type { ContainerResource, Texture } from 'playcanvas';
 
 import { buildLevel, checkpoints, floorAt, getZone } from './levels';
 import { createPlayerArms } from './player-arms';
@@ -56,6 +57,25 @@ function loadModel(app: AppBase, path: string): Promise<ContainerResource> {
 
             resolve(asset.resource as ContainerResource);
         });
+    });
+}
+
+// Las texturas de color van en sRGB; sin ellas el suelo conserva la textura procedural.
+function loadTexture(app: AppBase, path: string): Promise<Texture | undefined> {
+    const url = `${import.meta.env.BASE_URL}assets/${path}`;
+    return new Promise((resolve) => {
+        const asset = new Asset(path, 'texture', { url }, { srgb: true });
+        asset.once('load', () => {
+            const texture = asset.resource as Texture;
+            texture.anisotropy = Math.min(4, app.graphicsDevice.maxAnisotropy);
+            resolve(texture);
+        });
+        asset.once('error', (error: unknown) => {
+            console.warn(`Se usará la textura de respaldo en lugar de ${path}.`, error);
+            resolve(undefined);
+        });
+        app.assets.add(asset);
+        app.assets.load(asset);
     });
 }
 
@@ -130,6 +150,10 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
         console.warn('Se usará el suelo exterior sin pasto 3D.', error);
         return undefined;
     });
+    const groundMaps = Promise.all([
+        loadTexture(app, 'ground/suelo-bosque.webp'),
+        loadTexture(app, 'ground/suelo-camino.webp')
+    ]).then(([forestFloor, road]) => ({ forestFloor, road }));
     const fuelAsset = loadModel(app, 'props/bidon-fuel.glb').catch((error: unknown) => {
         console.warn('Se usará el indicador de combustible de respaldo.', error);
         return undefined;
@@ -148,16 +172,17 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
     let arms: ReturnType<typeof createPlayerArms> | undefined;
     let level: ReturnType<typeof buildLevel>;
     try {
-        const [cabin, forest, keyModels, grass, fuel, equipment, armsModel] = await Promise.all([
+        const [cabin, forest, keyModels, grass, fuel, equipment, armsModel, ground] = await Promise.all([
             loadModel(app, 'cabana-g0.glb'),
             trees,
             keyAssets,
             grassAsset,
             fuelAsset,
             equipmentAssets,
-            armsAsset
+            armsAsset,
+            groundMaps
         ]);
-        level = buildLevel(app, NIGHT_SKY, forest, keyModels, grass, fuel, equipment);
+        level = buildLevel(app, NIGHT_SKY, forest, keyModels, grass, fuel, equipment, ground);
         if (armsModel) arms = createPlayerArms(app, camera, armsModel);
         addCabin(app, cabin);
     } catch (error) {

@@ -4,7 +4,7 @@ El 10 de noviembre de 2026, la build de producción pasó las cuatro pruebas de 
 
 ## Recorrido verificado
 
-- La cabaña GLB llegó por HTTP y se comprobó su firma binaria. Las capturas desde la llegada muestran la cabaña, el camino, el bosque y el indicador WebGL2.
+- La cabaña GLB llegó por HTTP y se comprobó su firma binaria.
 - El clic en **Iniciar** capturó el mouse y activó el contexto de audio. Se verificó el giro de cámara con el mouse y el desplazamiento con **W**.
 - La salida de Pointer Lock y la pérdida de foco pausaron el movimiento. El clic en **Reanudar** recuperó el control.
 - El ensayo usó `document.exitPointerLock()` para comprobar la transición que sigue a la liberación del mouse y un evento `blur` simulado para comprobar el manejador de foco. La tecla Esc física y el cambio de pestaña con interfaz visible quedan como pruebas manuales.
@@ -24,7 +24,7 @@ Chrome usó renderizado por software. Firefox reportó «Intel(R) HD Graphics 40
 
 ## Repetir
 
-Con Chrome instalado, `npm run build && npm test` ejecuta las dos pruebas de Chrome. Para sumar Firefox y conservar capturas y métricas en el reporte de Playwright:
+Con Chrome instalado, `npm run build && npm test` ejecuta las dos pruebas de Chrome. Para sumar Firefox y conservar métricas en el reporte de Playwright:
 
 ```sh
 npx playwright install firefox

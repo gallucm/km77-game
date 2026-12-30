@@ -1,9 +1,17 @@
-import type { ContainerResource } from 'playcanvas';
+import { Vec2 } from 'playcanvas';
+import type { ContainerResource, StandardMaterial } from 'playcanvas';
 
 import type { LevelContext, LevelRefs } from '../types';
 
 import { buildGrass } from './grass';
 import type { GroundStrip } from './grass';
+
+const floors: GroundStrip[] = [
+    { name: 'Suelo sur', x: 0, z: 1.95, width: 42, depth: 34.1 },
+    { name: 'Suelo oeste', x: -11.8, z: -20.1, width: 18.4, depth: 10.2 },
+    { name: 'Suelo este', x: 11.8, z: -20.1, width: 18.4, depth: 10.2 },
+    { name: 'Suelo norte', x: 0, z: -31.6, width: 42, depth: 12.8 }
+];
 
 const roads: GroundStrip[] = [
     { name: 'Camino al portón', x: 0, z: 3.3, width: 3.9, depth: 18.4 },
@@ -11,16 +19,31 @@ const roads: GroundStrip[] = [
     { name: 'Desvío al pozo', x: -6, z: -7.8, width: 5.5, depth: 2 }
 ];
 
+// Metros que cubre cada repetición de las texturas de suelo y camino.
+const TEXTURE_METERS = 2;
+
+// Copia del material con la textura anclada a coordenadas del mundo: misma escala en piezas
+// de distinto tamaño y sin saltos entre piezas vecinas (UV de la cara superior de la caja).
+function worldTiled(surface: StandardMaterial, { x, z, width, depth }: Omit<GroundStrip, 'name'>): StandardMaterial {
+    const tiled = surface.clone();
+    const wrap = (value: number) => value - Math.floor(value);
+    tiled.diffuseMapTiling = new Vec2(width / TEXTURE_METERS, depth / TEXTURE_METERS);
+    tiled.diffuseMapOffset = new Vec2(wrap((x - width / 2) / TEXTURE_METERS), wrap(-(z + depth / 2) / TEXTURE_METERS));
+    tiled.update();
+    return tiled;
+}
+
 export function buildPerimeter(ctx: LevelContext, grass?: ContainerResource): Partial<LevelRefs> {
     const { root, ground, path, dark } = ctx;
 
     // Cuatro sectores dejan libre el hueco bajo la cabaña.
-    ctx.primitive(root, 'Suelo sur', ground, [0, -0.16, 1.95], [42, 0.3, 34.1]);
-    ctx.primitive(root, 'Suelo oeste', ground, [-11.8, -0.16, -20.1], [18.4, 0.3, 10.2]);
-    ctx.primitive(root, 'Suelo este', ground, [11.8, -0.16, -20.1], [18.4, 0.3, 10.2]);
-    ctx.primitive(root, 'Suelo norte', ground, [0, -0.16, -31.6], [42, 0.3, 12.8]);
-    for (const { name, x, z, width, depth } of roads) {
-        ctx.primitive(root, name, path, [x, -0.006, z], [width, 0.02, depth]);
+    for (const piece of floors) {
+        const { name, x, z, width, depth } = piece;
+        ctx.primitive(root, name, worldTiled(ground, piece), [x, -0.16, z], [width, 0.3, depth]);
+    }
+    for (const piece of roads) {
+        const { name, x, z, width, depth } = piece;
+        ctx.primitive(root, name, worldTiled(path, piece), [x, -0.006, z], [width, 0.02, depth]);
     }
     if (grass) buildGrass(ctx, grass, roads);
 

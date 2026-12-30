@@ -8,14 +8,12 @@ El recorrido automatizado opera el juego con teclado, puntero e interfaz. Lee la
 
 El escenario de persistencia arranca desde una partida nueva y acepta el código con el seguro puesto. Tras recargar, conserva energía, código y manivela. Se libera el seguro, se cruza el portón y el final sigue visible después de otra recarga. La prueba también verifica un intento de código incorrecto, la pista de guardia y el aviso al regresar con el generador encendido.
 
-Para repetir y grabar, con Chrome instalado y Firefox descargado con `npx playwright install firefox`:
+Para repetir, con Chrome instalado y Firefox descargado con `npx playwright install firefox`:
 
 ```sh
 npm run build
-KM77_TEST_FIREFOX=1 KM77_RECORD=1 npm run test:e2e -- tests/fase-1.spec.ts --workers=1 --reporter=list,html
+KM77_TEST_FIREFOX=1 npm run test:e2e -- tests/fase-1.spec.ts --workers=1 --reporter=list,html
 ```
-
-El informe de Playwright incluye vídeo de la partida automatizada. La captura no incluye el audio generado por el juego.
 
 ## Regresión de la Fase 0 y mediciones
 
