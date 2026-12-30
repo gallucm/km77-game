@@ -1,5 +1,6 @@
 import {
     BoundingBox,
+    BoxGeometry,
     ConeGeometry,
     CylinderGeometry,
     Entity,
@@ -9,6 +10,7 @@ import {
     Mat4,
     Mesh,
     MeshInstance,
+    PIXELFORMAT_RGBA8,
     PIXELFORMAT_SRGBA8,
     Quat,
     Texture,
@@ -18,8 +20,43 @@ import {
 } from 'playcanvas';
 import type { AppBase, StandardMaterial } from 'playcanvas';
 
+import { noise } from './levels/zones/gate-surfaces';
+
 type Tree = [x: number, z: number, height: number];
 type Paint = (x: number, y: number, grain: number) => [number, number, number];
+
+// Metros que cubre cada repetición de la textura en cada material. Las cajas y los cilindros
+// que los usan llevan las UV en metros, así que basta cambiar estos valores.
+export const SURFACE_METERS = {
+    wood: 2,
+    stone: 2,
+    plaster: 2,
+    ceiling: 2,
+    metal: 1,
+    bark: 0.5
+};
+
+// Frecuencias enteras por textura para que las repeticiones no muestren cortes.
+const wave = (pixel: number, cycles: number) => (pixel / 128) * cycles * Math.PI * 2;
+
+// Ocho tablas horizontales por textura, con la junta rehundida.
+const BOARD_PIXELS = 16;
+
+function boardHeight(x: number, y: number): number {
+    const row = y % BOARD_PIXELS;
+    const seam = row === 0 ? -1 : row === 1 || row === BOARD_PIXELS - 1 ? -0.45 : 0;
+    return seam + 0.16 * Math.sin(wave(y, 17) + Math.sin(wave(x, 4)) * 0.4);
+}
+
+function stoneHeight(x: number, y: number): number {
+    const u = x / 128;
+    const v = y / 128;
+    return noise(u, v, 7, 7) + 0.45 * noise(u, v, 22, 22) - 0.72;
+}
+
+function barkHeight(x: number, y: number): number {
+    return Math.sin(wave(y, 9) + Math.sin(wave(x, 4)) * 0.6) + Math.sin(wave(x, 5)) * 0.4;
+}
 
 function tile(app: AppBase, name: string, paint: Paint, size = 64): Texture {
     const pixels = new Uint8Array(size * size * 4);
@@ -55,8 +92,8 @@ function normalTile(
     app: AppBase,
     name: string,
     height: (x: number, y: number) => number,
-    size = 64,
-    strength = 4
+    strength: number,
+    size = 128
 ): Texture {
     const pixels = new Uint8Array(size * size * 4);
     let seed = 91237;
@@ -88,7 +125,8 @@ function normalTile(
         name,
         width: size,
         height: size,
-        format: PIXELFORMAT_SRGBA8,
+        // Los mapas de normales guardan vectores: formato lineal, sin conversión sRGB.
+        format: PIXELFORMAT_RGBA8,
         mipmaps: true,
         minFilter: FILTER_LINEAR_MIPMAP_LINEAR,
         magFilter: FILTER_LINEAR,
@@ -127,10 +165,13 @@ export function paintMaterials(
         app,
         'Tablones y veta',
         (x, y, grain) => {
-            const seam = y % 20 === 0 ? 92 : 0;
-            const grainLine = 16 * Math.sin(y * 0.82 + Math.sin(x * 0.22) * 0.4);
-            const noise = (grain - 0.5) * 24;
-            const value = 206 - seam - grainLine + noise;
+            const row = y % BOARD_PIXELS;
+            const seam = row === 0 ? 92 : row === 1 ? 46 : 0;
+            const board = Math.floor(y / BOARD_PIXELS);
+            const shade = ((board * 5) % 8) * 3 - 10;
+            const grainLine = 14 * Math.sin(wave(y, 17) + Math.sin(wave(x, 4)) * 0.4);
+            const noisy = (grain - 0.5) * 24;
+            const value = 206 + shade - seam - grainLine + noisy;
             return [value, value - 6, value - 14];
         },
         128
@@ -148,9 +189,7 @@ export function paintMaterials(
         app,
         'Piedra',
         (x, y, grain) => {
-            const blotch = Math.sin(x * 0.17) * Math.cos(y * 0.21);
-            const noise = (grain - 0.5) * 28;
-            const value = 152 + blotch * 20 + noise;
+            const value = 152 + stoneHeight(x, y) * 46 + (grain - 0.5) * 24;
             return [value - 2, value, value + 2];
         },
         128
@@ -170,65 +209,47 @@ export function paintMaterials(
         app,
         'Madera oscura techo',
         (_x, y, grain) => {
-            const seam = y % 18 === 0 ? 84 : 0;
+            const seam = y % 8 === 0 ? 48 : 0;
             const value = 96 - seam + (grain - 0.5) * 18;
             return [value, value - 3, value - 7];
         },
         64
     );
 
-    const woodNormal = normalTile(app, 'Normal madera', (x, y) => Math.sin(y * 0.79 + Math.sin(x * 0.2) * 0.35), 64, 3);
-    const stoneNormal = normalTile(app, 'Normal piedra', (x, y) => Math.sin(x * 0.17) * Math.cos(y * 0.21), 64, 4);
+    const woodNormal = normalTile(app, 'Normal madera', boardHeight, 0.75);
+    const stoneNormal = normalTile(app, 'Normal piedra', stoneHeight, 2.6);
     const barkTex = tile(
         app,
         'Corteza de pino',
         (x, y, grain) => {
-            const groove = Math.sin(y * 0.45 + Math.sin(x * 0.18) * 0.6);
-            const blotch = Math.sin(x * 0.23) * Math.cos(y * 0.19);
-            const noise = (grain - 0.5) * 18;
-            const base = 78 + groove * 16 + blotch * 10 + noise;
+            const blotch = Math.sin(wave(x, 5)) * Math.cos(wave(y, 4));
+            const noisy = (grain - 0.5) * 18;
+            const base = 78 + barkHeight(x, y) * 14 + blotch * 8 + noisy;
             return [base + 6, base - 2, base - 10];
         },
         128
     );
-    const barkNormal = normalTile(
-        app,
-        'Normal corteza',
-        (x, y) => Math.sin(y * 0.45 + Math.sin(x * 0.18) * 0.6) + Math.sin(x * 0.23) * 0.4,
-        64,
-        5
-    );
+    const barkNormal = normalTile(app, 'Normal corteza', barkHeight, 0.45);
 
     surfaces.ground.diffuseMap = dirt;
     surfaces.path.diffuseMap = dirt;
     surfaces.wood.diffuseMap = boards;
-    surfaces.wood.diffuseMapTiling.set(1, 2);
     surfaces.wood.normalMap = woodNormal;
-    surfaces.wood.bumpiness = 0.8;
-    surfaces.wood.normalMapTiling.set(1, 2);
     surfaces.metal.diffuseMap = oxidation;
-    surfaces.metal.diffuseMapTiling.set(1, 1);
     if (surfaces.stone) {
         surfaces.stone.diffuseMap = stoneTex;
-        surfaces.stone.diffuseMapTiling.set(2, 2);
         surfaces.stone.normalMap = stoneNormal;
-        surfaces.stone.bumpiness = 0.9;
-        surfaces.stone.normalMapTiling.set(2, 2);
     }
-    if (surfaces.plaster) {
-        surfaces.plaster.diffuseMap = plasterTex;
-        surfaces.plaster.diffuseMapTiling.set(2, 3);
-    }
+    if (surfaces.plaster) surfaces.plaster.diffuseMap = plasterTex;
     if (surfaces.bark) {
         surfaces.bark.diffuseMap = barkTex;
-        surfaces.bark.diffuseMapTiling.set(1, 4);
         surfaces.bark.normalMap = barkNormal;
-        surfaces.bark.bumpiness = 1.1;
-        surfaces.bark.normalMapTiling.set(1, 4);
     }
-    if (surfaces.ceiling) {
-        surfaces.ceiling.diffuseMap = ceilingTex;
-        surfaces.ceiling.diffuseMapTiling.set(1, 2);
+    if (surfaces.ceiling) surfaces.ceiling.diffuseMap = ceilingTex;
+    for (const [name, meters] of Object.entries(SURFACE_METERS)) {
+        const surface = surfaces[name as keyof typeof SURFACE_METERS];
+        surface?.diffuseMapTiling.set(1 / meters, 1 / meters);
+        surface?.normalMapTiling.set(1 / meters, 1 / meters);
     }
     for (const surface of Object.values(surfaces)) {
         if (surface) surface.update();
@@ -396,7 +417,11 @@ export function addPineCanopies(
         device,
         new CylinderGeometry({ radius: 0.5, height: 1, capSegments: 6, heightSegments: 1 })
     );
-    const barkMat = barkSurface ?? surfaces[surfaces.length - 1];
+    // Los cilindros instanciados usan UV 0..1, no en metros: necesitan su propia repetición.
+    const barkMat = (barkSurface ?? surfaces[surfaces.length - 1]).clone();
+    barkMat.diffuseMapTiling.set(1, 4);
+    barkMat.normalMapTiling.set(1, 4);
+    barkMat.update();
 
     for (const half of [-1, 1]) {
         for (const band of [-1, 1]) {
@@ -479,11 +504,69 @@ export function addPineCanopies(
     }
 }
 
+/** Rectángulo en planta de un piso completo, para repartir su luz horneada entre varios tramos. */
+export interface FloorArea {
+    x: number;
+    z: number;
+    width: number;
+    depth: number;
+}
+
+/**
+ * Caja o cilindro unitario, como las primitivas del motor, con las UV en metros según el tamaño
+ * final. La entidad se sigue escalando con `size`. En las caras verticales V sigue la altura
+ * (`baseY` es la altura del centro) para que las tablas de piezas vecinas queden alineadas.
+ * `uvs1` conserva las UV 0..1 por cara para los lightmaps. Con `patch`, la cara superior es un
+ * tramo de un piso mayor: veta y lightmap continúan entre tramos.
+ */
+export function metricMesh(
+    app: AppBase,
+    type: 'box' | 'cylinder',
+    [width, height, depth]: [number, number, number],
+    baseY: number,
+    meters: number,
+    patch?: { x: number; z: number; area: FloorArea }
+): Mesh {
+    const geometry = type === 'box' ? new BoxGeometry() : new CylinderGeometry();
+    const { positions = [], normals = [], uvs = [] } = geometry;
+    // Vueltas enteras alrededor del cilindro para que no se vea el empalme.
+    const around = Math.max(1, Math.round((Math.PI * width) / meters)) * meters;
+    const metric: number[] = [];
+    const lightmap = [...uvs];
+    for (let i = 0; i < positions.length / 3; i += 1) {
+        const x = positions[i * 3] * width;
+        const y = positions[i * 3 + 1] * height;
+        const z = positions[i * 3 + 2] * depth;
+        const [nx, ny, nz] = normals.slice(i * 3, i * 3 + 3);
+        const v = -(baseY + y);
+        if (patch && ny > 0.5) {
+            const { area } = patch;
+            metric.push(x + patch.x, z + patch.z);
+            lightmap[i * 2] = (x + patch.x - area.x) / area.width + 0.5;
+            lightmap[i * 2 + 1] = (z + patch.z - area.z) / area.depth + 0.5;
+        } else if (Math.abs(ny) > 0.5) metric.push(x, z * Math.sign(ny));
+        else if (type === 'cylinder') metric.push(uvs[i * 2] * around, v);
+        else if (Math.abs(nx) > 0.5) metric.push(-z * Math.sign(nx), v);
+        else metric.push(x * Math.sign(nz), v);
+    }
+    geometry.uvs1 = lightmap;
+    geometry.uvs = metric;
+    geometry.calculateTangents();
+    return Mesh.fromGeometry(app.graphicsDevice, geometry);
+}
+
 export function gable(app: AppBase, entity: Entity, surface: StandardMaterial): void {
     const geometry = new Geometry();
+    const base = entity.getPosition().y;
     geometry.positions = [-4.15, 0, 0, 4.15, 0, 0, 0, 1.18, 0, -4.15, 0, 0, 0, 1.18, 0, 4.15, 0, 0];
     geometry.normals = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1];
-    geometry.uvs = [0, 0, 1, 0, 0.5, 1, 0, 0, 0.5, 1, 1, 0];
+    // UV en metros, con V alineada a la altura como en las paredes.
+    geometry.uvs = Array.from({ length: 6 }, (_, i) => {
+        const [x, y] = [geometry.positions![i * 3], geometry.positions![i * 3 + 1]];
+        return [i < 3 ? x : -x, -(base + y)];
+    }).flat();
+    geometry.indices = [0, 1, 2, 3, 4, 5];
+    geometry.calculateTangents();
     const mesh = Mesh.fromGeometry(app.graphicsDevice, geometry);
     entity.addComponent('render', { meshInstances: [new MeshInstance(mesh, surface, entity)] });
     app.root.addChild(entity);

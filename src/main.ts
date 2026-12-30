@@ -182,6 +182,7 @@ async function boot() {
         if (next === progress) return;
         const returnEvent = next.tensionSeen && !progress.tensionSeen;
         const openedDoor =
+            (next.doors.cabin && !progress.doors.cabin) ||
             (next.doors.shed && !progress.doors.shed) ||
             (next.doors.basement && !progress.doors.basement) ||
             (next.gate.open && !progress.gate.open);
@@ -290,6 +291,8 @@ async function boot() {
     });
     keypad.querySelector('button[type="reset"]')?.addEventListener('click', () => audio?.button());
     window.addEventListener('keydown', (event) => {
+        // La E que abre el panel (y su autorepetición) no debe escribirse en el campo recién enfocado.
+        if (event.code === 'KeyE' && (active || event.repeat)) event.preventDefault();
         if (!active || event.repeat) return;
         if (event.code === 'Tab') {
             event.preventDefault();

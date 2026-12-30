@@ -27,6 +27,7 @@ export const labels: Record<TargetId, string> = {
     fuse: 'Recoger fusible',
     fuel: 'Recoger bidón',
     crank: 'Recoger manivela',
+    'cabin-door': 'Abrir cabaña',
     'shed-door': 'Abrir cobertizo',
     'basement-door': 'Abrir sótano',
     generator: 'Revisar generador',

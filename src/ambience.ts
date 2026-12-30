@@ -1,7 +1,8 @@
-import { generatorPosition, isIndoors } from './levels';
+import { CAMERA_HEIGHT, generatorPosition, isIndoors } from './levels';
 
 interface ListenerPose {
     x: number;
+    y: number;
     z: number;
     yaw: number;
 }
@@ -123,7 +124,7 @@ export function createAmbience() {
     function update(pose: ListenerPose, running: boolean) {
         if (context.state !== 'running') return;
         const now = context.currentTime;
-        const inside = isIndoors(pose.x, pose.z);
+        const inside = isIndoors(pose.x, pose.z, pose.y - CAMERA_HEIGHT);
         if (!lastPose || inside !== indoors) {
             indoors = inside;
             windGain.gain.setTargetAtTime(indoors ? 0.15 : 0.45, now, 0.18);

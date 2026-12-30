@@ -18,7 +18,7 @@ function grain(x: number, y: number): number {
     return ((value ^ (value >>> 16)) >>> 0) / 4294967295;
 }
 
-function noise(u: number, v: number, columns: number, rows: number): number {
+export function noise(u: number, v: number, columns: number, rows: number): number {
     const x = u * columns;
     const y = v * rows;
     const ix = Math.floor(x);
@@ -34,14 +34,7 @@ function noise(u: number, v: number, columns: number, rows: number): number {
     return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
 }
 
-function texture(
-    app: AppBase,
-    name: string,
-    size: number,
-    pixels: Uint8Array,
-    srgb: boolean,
-    clamp = false
-): Texture {
+function texture(app: AppBase, name: string, size: number, pixels: Uint8Array, srgb: boolean, clamp = false): Texture {
     const map = new Texture(app.graphicsDevice, {
         name,
         width: size,
@@ -75,7 +68,7 @@ function weathered(app: AppBase, name: string, base: RGB, deposit: RGB, concrete
             const run = noise(u, v, 46, 5);
             const fine = grain(x + 29, y + 43);
             const stain = Math.min(1, Math.max(0, (0.58 * broad + 0.28 * spots + 0.14 * run - 0.48) * 4));
-            const flake = stain > 0.28 && fine > 0.87 ? 14 * (fine - 0.87) / 0.13 : 0;
+            const flake = stain > 0.28 && fine > 0.87 ? (14 * (fine - 0.87)) / 0.13 : 0;
             const surface = (broad - 0.5) * 21 + (spots - 0.5) * 15 + (fine - 0.5) * 18 + flake;
             for (let channel = 0; channel < 3; channel += 1) {
                 const tint = base[channel] + (deposit[channel] - base[channel]) * stain;

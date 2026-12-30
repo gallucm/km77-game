@@ -33,7 +33,12 @@ export function buildGrass(ctx: LevelContext, resource: ContainerResource, roads
         const source = render.meshInstances[0];
         if (source?.mesh && source.material) {
             const { name } = render.entity;
-            sources.set(name, { name, mesh: source.mesh, material: source.material, transform: source.node.getWorldTransform().clone() });
+            sources.set(name, {
+                name,
+                mesh: source.mesh,
+                material: source.material,
+                transform: source.node.getWorldTransform().clone()
+            });
         }
     }
     const fallback = sources.values().next().value;
@@ -60,8 +65,8 @@ export function buildGrass(ctx: LevelContext, resource: ContainerResource, roads
 
     for (let z = -26; z + spacing <= 13; z += spacing) {
         for (let x = -16; x + spacing <= 16; x += spacing) {
-            const px = x + spacing * (0.05 + random() * 0.90);
-            const pz = z + spacing * (0.05 + random() * 0.90);
+            const px = x + spacing * (0.05 + random() * 0.9);
+            const pz = z + spacing * (0.05 + random() * 0.9);
             if (!isGroundClear(px, pz)) continue;
             const distance = distanceToRoad(px, pz, roads);
             if (distance < 0.06) continue;
@@ -70,18 +75,19 @@ export function buildGrass(ctx: LevelContext, resource: ContainerResource, roads
             const local = patchNoise(px * 0.58 + 41, pz * 0.58 + 41);
             const growth = 0.67 * broad + 0.33 * local;
             const verge = Math.min(1, distance / 0.92);
-            const density = (0.20 + 0.78 * growth) * (0.64 + 0.36 * verge);
+            const density = (0.2 + 0.78 * growth) * (0.64 + 0.36 * verge);
             if (random() > density) continue;
 
             const roll = random();
-            const variety: Variety = distance < 0.62 || roll < 0.23
-                ? 'pasto_rastrero'
-                : roll > 0.84 && growth > 0.48
-                  ? 'pasto_espigado'
-                  : 'pasto_mixto';
+            const variety: Variety =
+                distance < 0.62 || roll < 0.23
+                    ? 'pasto_rastrero'
+                    : roll > 0.84 && growth > 0.48
+                      ? 'pasto_espigado'
+                      : 'pasto_mixto';
             const source = sources.get(variety) ?? fallback;
             const width = (0.74 + random() * 0.55) * (0.64 + 0.36 * verge);
-            const height = (0.65 + random() * 0.52 + growth * 0.19) * (0.60 + 0.40 * verge);
+            const height = (0.65 + random() * 0.52 + growth * 0.19) * (0.6 + 0.4 * verge);
             pose.setTRS(
                 position.set(px, -0.014, pz),
                 rotation.setFromEulerAngles(0, random() * 360, 0),
@@ -145,9 +151,8 @@ function distanceToRoad(x: number, z: number, roads: GroundStrip[]): number {
 
 function isGroundClear(x: number, z: number): boolean {
     const cabin = Math.abs(x) < 4.55 && z > -15.5 && z < -4.3;
-    const basement = Math.abs(x) < 3.02 && z >= -25.75 && z <= -14.9;
     const shed = x > 5.55 && x < 12.45 && z > -10.45 && z < -4.6;
     const well = Math.hypot(x + 8, z + 12) < 1.75;
     const gateAccess = Math.abs(x) < 2.85 && z > 7.1;
-    return !cabin && !basement && !shed && !well && !gateAccess;
+    return !cabin && !shed && !well && !gateAccess;
 }

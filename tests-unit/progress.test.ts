@@ -38,7 +38,7 @@ test('las puertas cerradas bloquean repuestos y abrirlas dos veces no cambia el 
     const initial = createProgress();
     assert.equal(apply(initial, 'shed-door', 'basement-door', 'fuse', 'crank', 'generator'), initial);
     const progress = apply(initial, 'shed-key', 'shed-door', 'basement-key', 'basement-door');
-    assert.deepEqual(progress.doors, { shed: true, basement: true });
+    assert.deepEqual(progress.doors, { cabin: false, shed: true, basement: true });
     assert.equal(apply(progress, 'shed-door', 'basement-door', 'shed-key', 'basement-key'), progress);
 });
 
@@ -140,4 +140,21 @@ test('si el navegador bloquea el guardado, la partida todavía se puede jugar en
     assert.equal(loadProgress(storage), null);
     assert.equal(saveProgress(storage, createProgress()), false);
     assert.doesNotThrow(() => clearProgress(storage));
+});
+
+test('un guardado sin doors.cabin sigue cargando y la cabaña se abre una sola vez', () => {
+    const storage = createStorage();
+    assert.equal(saveProgress(storage, createProgress()), true);
+    const key = storage.key(0);
+    assert.ok(key);
+    const { doors, ...rest } = createProgress();
+    const legacy = { ...rest, doors: { shed: doors.shed, basement: doors.basement } };
+    storage.setItem(key, JSON.stringify({ version: 1, progress: legacy }));
+
+    const loaded = loadProgress(storage);
+    assert.deepEqual(loaded, createProgress());
+    assert.ok(loaded);
+    const opened = apply(loaded, 'cabin-door');
+    assert.equal(opened.doors.cabin, true);
+    assert.equal(apply(opened, 'cabin-door'), opened);
 });

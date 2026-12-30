@@ -1,47 +1,80 @@
-import { BASEMENT_DEPTH, BASEMENT_END, BASEMENT_TOP, BASEMENT_WIDTH } from '../common';
-import type { LevelContext } from '../types';
+import type { Entity } from 'playcanvas';
 
-export function buildBasement(ctx: LevelContext): { crank: ReturnType<LevelContext['target']> } {
+import { BASEMENT_DEPTH, BASEMENT_ROOM, RAMP } from '../floor';
+import type { LevelContext, LevelRefs } from '../types';
+
+// Cara inferior del suelo exterior: paredes y techo de la sala quedan por debajo.
+const WALL_TOP = -0.35;
+const WALL_BOTTOM = -BASEMENT_DEPTH - 0.2;
+
+export function buildBasement(ctx: LevelContext): Pick<LevelRefs, 'crank' | 'underground'> {
     const { root, wood, metal, stone, marker } = ctx;
-    const rampLength = BASEMENT_TOP - BASEMENT_END;
+    const underground: Entity[] = [];
+    const solid = (...args: Parameters<LevelContext['solid']>) => underground.push(ctx.solid(...args).entity);
+
+    // Paredes de la rampa, enteras por debajo del piso de la cabaña.
+    const shaftTop = -0.012;
+    const shaftLength = RAMP.top - BASEMENT_ROOM.front;
+    const shaftX = RAMP.halfWidth + RAMP.wall / 2;
+    for (const x of [-shaftX, shaftX]) {
+        solid(
+            'Contención de la rampa',
+            wood,
+            [x, (shaftTop + WALL_BOTTOM) / 2, RAMP.top - shaftLength / 2],
+            [RAMP.wall, shaftTop - WALL_BOTTOM, shaftLength]
+        );
+    }
+
+    // Rampa (a reemplazar por escaleras): la altura que se pisa la define floorAt.
+    const run = RAMP.top - RAMP.bottom;
+    const slope = Math.atan2(BASEMENT_DEPTH, run);
     const ramp = ctx.primitive(
         root,
         'Rampa del sótano',
         stone,
-        [0, -1.38, -17.6],
-        [BASEMENT_WIDTH, 0.16, Math.hypot(rampLength, BASEMENT_DEPTH)]
+        [0, -BASEMENT_DEPTH / 2 - 0.08 / Math.cos(slope), RAMP.top - run / 2],
+        [RAMP.halfWidth * 2, 0.16, Math.hypot(run, BASEMENT_DEPTH)]
     );
-    ramp.setLocalEulerAngles(-Math.atan2(BASEMENT_DEPTH, rampLength) * (180 / Math.PI), 0, 0);
-    ctx.basementEntities.push(ramp);
+    ramp.setLocalEulerAngles(-slope * (180 / Math.PI), 0, 0);
 
-    const basementFloor = ctx.primitive(
+    const floorLength = RAMP.bottom - BASEMENT_ROOM.back;
+    const floor = ctx.primitive(
         root,
         'Piso del sótano',
         ctx.basementFloor,
-        [0, -2.7, -22.65],
-        [BASEMENT_WIDTH, 0.2, 5.1]
+        [0, -BASEMENT_DEPTH - 0.1, RAMP.bottom - floorLength / 2],
+        [BASEMENT_ROOM.halfWidth * 2, 0.2, floorLength]
     );
-    ctx.basementEntities.push(basementFloor);
+    underground.push(ramp, floor);
 
-    const w = ctx.solid('Contención sótano oeste', wood, [-2.69, 0.04, -20.17], [0.18, 5.5, 10.15]);
-    ctx.basementEntities.push(w.entity);
-    const e = ctx.solid('Contención sótano este', wood, [2.69, 0.04, -20.17], [0.18, 5.5, 10.15]);
-    ctx.basementEntities.push(e.entity);
-    const f = ctx.solid('Fondo del sótano', wood, [0, 0.04, -25.24], [5.4, 5.5, 0.18]);
-    ctx.basementEntities.push(f.entity);
-    const t = ctx.solid('Techo del sótano', ctx.ceiling, [0, 2.75, -20.17], [5.6, 0.16, 10.35]);
-    ctx.basementEntities.push(t.entity);
-    const c = ctx.solid('Cajón de repuestos', wood, [0, -2.02, -23.2], [1.1, 1.16, 0.8]);
-    ctx.basementEntities.push(c.entity);
-    const crank = ctx.target('crank', marker, [0, -1.15, -23.2], [0.44, 0.3, 0.18]);
-    ctx.basementEntities.push(crank.entity);
+    const wallHeight = WALL_TOP - WALL_BOTTOM;
+    const wallY = WALL_BOTTOM + wallHeight / 2;
+    const length = BASEMENT_ROOM.front - BASEMENT_ROOM.back;
+    const middle = BASEMENT_ROOM.front - length / 2;
+    const sideX = BASEMENT_ROOM.halfWidth + 0.09;
+    const frontWidth = sideX + 0.09 - RAMP.halfWidth;
+    for (const side of [-1, 1]) {
+        solid('Contención sótano lateral', wood, [side * sideX, wallY, middle], [0.18, wallHeight, length + 0.18]);
+        solid(
+            'Contención sótano frente',
+            wood,
+            [side * (RAMP.halfWidth + frontWidth / 2), wallY, BASEMENT_ROOM.front],
+            [frontWidth, wallHeight, 0.18]
+        );
+    }
+    solid('Fondo del sótano', wood, [0, wallY, BASEMENT_ROOM.back - 0.09], [sideX * 2 + 0.18, wallHeight, 0.18]);
+    underground.push(
+        ctx.primitive(root, 'Techo del sótano', ctx.ceiling, [0, -0.38, middle], [sideX * 2, 0.1, length])
+    );
 
-    const shelfW = ctx.solid('Estantería sótano oeste', wood, [-2.0, -1.85, -22.0], [0.5, 1.5, 2.4]);
-    ctx.basementEntities.push(shelfW.entity);
-    const shelfE = ctx.solid('Estantería sótano este', wood, [2.0, -1.85, -22.0], [0.5, 1.5, 2.4]);
-    ctx.basementEntities.push(shelfE.entity);
-    const board = ctx.primitive(root, 'Tablero eléctrico', metal, [0, -1.35, -25.05], [1.1, 1.0, 0.12]);
-    ctx.basementEntities.push(board);
+    solid('Cajón de repuestos', wood, [0, -2.02, -19.4], [1.1, 1.16, 0.8]);
+    const crank = ctx.target('crank', marker, [0, -1.15, -19.4], [0.44, 0.3, 0.18]);
+    solid('Estantería sótano oeste', wood, [-2.0, -1.85, -17.8], [0.5, 1.5, 2.4]);
+    solid('Estantería sótano este', wood, [2.0, -1.85, -17.8], [0.5, 1.5, 2.4]);
+    underground.push(
+        crank.entity,
+        ctx.primitive(root, 'Tablero eléctrico', metal, [0, -1.35, -20.34], [1.1, 1.0, 0.12])
+    );
 
-    return { crank };
+    return { crank, underground };
 }

@@ -12,6 +12,7 @@ export type Checkpoint = (typeof checkpoints)[number];
 export type TargetId =
     | (typeof clueTargets)[number]
     | keyof typeof pickups
+    | 'cabin-door'
     | 'shed-door'
     | 'basement-door'
     | 'generator'
@@ -20,7 +21,7 @@ export type TargetId =
 
 export interface Progress {
     items: { shedKey: boolean; basementKey: boolean; fuse: boolean; fuelCan: boolean; gateCrank: boolean };
-    doors: { shed: boolean; basement: boolean };
+    doors: { cabin: boolean; shed: boolean; basement: boolean };
     generator: { fuseInstalled: boolean; fuelAdded: boolean; running: boolean };
     gate: { crankInstalled: boolean; mechanicalLockReleased: boolean; codeAccepted: boolean; open: boolean };
     escaped: boolean;
@@ -41,7 +42,7 @@ const gateCode = '2471';
 export function createProgress(): Progress {
     return {
         items: { shedKey: false, basementKey: false, fuse: false, fuelCan: false, gateCrank: false },
-        doors: { shed: false, basement: false },
+        doors: { cabin: false, shed: false, basement: false },
         generator: { fuseInstalled: false, fuelAdded: false, running: false },
         gate: { crankInstalled: false, mechanicalLockReleased: false, codeAccepted: false, open: false },
         escaped: false,
@@ -144,6 +145,12 @@ export function act(progress: Progress, target: TargetId, code?: string): Action
     }
 
     switch (target) {
+        case 'cabin-door':
+            if (progress.doors.cabin) return { progress, message: 'La cabaña ya está abierta.' };
+            return {
+                progress: { ...progress, doors: { ...progress.doors, cabin: true } },
+                message: 'Abriste la cabaña.'
+            };
         case 'shed-door':
             if (progress.doors.shed) return { progress, message: 'El cobertizo ya está abierto.' };
             if (!progress.items.shedKey) return { progress, message: 'Necesitás la llave del cobertizo.' };
@@ -230,20 +237,20 @@ function isConsistent(progress: Progress): boolean {
     );
 }
 
+// Los guardados v1 anteriores a la puerta de la cabaña no traen doors.cabin.
+function withDefaultCabinDoor(value: unknown): unknown {
+    if (!isRecord(value) || !isRecord(value.doors)) return value;
+    return { ...value, doors: { cabin: false, ...value.doors } };
+}
+
 export function loadProgress(storage: Storage): Progress | null {
     try {
         const raw = storage.getItem(saveKey);
         if (!raw || raw.length > 4096) return null;
         const data: unknown = JSON.parse(raw);
-        if (
-            !isRecord(data) ||
-            data.version !== saveVersion ||
-            !hasProgressShape(data.progress) ||
-            !isConsistent(data.progress)
-        ) {
-            return null;
-        }
-        return data.progress;
+        if (!isRecord(data) || data.version !== saveVersion) return null;
+        const progress = withDefaultCabinDoor(data.progress);
+        return hasProgressShape(progress) && isConsistent(progress) ? progress : null;
     } catch {
         return null;
     }

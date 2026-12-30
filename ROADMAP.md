@@ -91,7 +91,7 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
 
 ### R1 · Errores visibles
 
-- [ ] **R1-01 · Agujero detrás de la cabaña** — `pantallita` · S · **el más grave**
+- [x] **R1-01 · Agujero detrás de la cabaña** — `pantallita` · S · **el más grave**
     - Archivos: `src/levels/index.ts`, `src/levels/common.ts`, `src/levels/zones/basement.ts`, `src/levels/zones/perimeter.ts`.
     - Problema: hasta abrir el sótano, sus muros y su piso están deshabilitados. Rodeando la cabaña, el jugador se hunde bajo tierra (confirmado en navegador). Si abre el sótano desde ahí, los muros aparecen alrededor y puede quedar trabado (visto en simulación).
     - Terminado cuando: la colisión del sótano está siempre activa; no se puede entrar desde afuera ni con la puerta cerrada ni abierta; «Nuevo juego» deja el mapa igual que una carga limpia; la manivela no se ve ni se puede apuntar con el sótano cerrado.

@@ -2,7 +2,7 @@ import { Color, Entity, FOG_LINEAR } from 'playcanvas';
 
 import type { LevelContext } from '../types';
 
-export function buildLighting(ctx: LevelContext): Record<string, never> {
+export function buildLighting(ctx: LevelContext): { basementLight: Entity } {
     const { app, root, sky } = ctx;
 
     app.scene.fog.type = FOG_LINEAR;
@@ -18,8 +18,8 @@ export function buildLighting(ctx: LevelContext): Record<string, never> {
     ctx.pointLight('Luz del porche', new Color(1, 0.55, 0.23), [0, 2.2, -5], 2.0, 7);
     ctx.pointLight('Luz interior', new Color(1, 0.66, 0.35), [0, 2.55, -10.5], 2.0, 9);
     ctx.pointLight('Luz del cobertizo', new Color(0.9, 0.82, 0.56), [9, 2.26, -6.5], 1.6, 7);
-    const basementLight = ctx.pointLight('Luz del sótano', new Color(0.75, 0.76, 1), [0, -0.24, -23.4], 1.8, 8);
-    ctx.basementEntities.push(basementLight);
+    // Alcance corto: no llega a la pared trasera de la cabaña por encima del terreno.
+    const basementLight = ctx.pointLight('Luz del sótano', new Color(0.75, 0.76, 1), [0, -0.75, -18.8], 2.2, 3.7);
 
-    return {};
+    return { basementLight };
 }
