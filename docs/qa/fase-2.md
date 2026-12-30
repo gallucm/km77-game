@@ -15,7 +15,7 @@ npm run build
 KM77_HARDWARE=1 npm run test:e2e -- tests/fase-1.spec.ts --project=chrome --grep G2 --workers=1
 ```
 
-El modo `?diagnostics=1` muestra resolución interna, draw calls y FPS. El test guarda capturas y métricas en `test-results/`. El renderer informado por WebGL distingue un dispositivo real de SwiftShader. La medición es una vista fija del portón, con tres muestras de 45 intervalos por preset en Chrome y linterna apagada. La medición con linterna en Alto se informa por separado. El build genera un bundle JavaScript de 330,3 kB gzip frente a 327,2 kB de G1, más el GLB de referencia de 4,8 KiB. Las texturas de 64 × 64 y el mapa de luz del porche se generan en cliente sin descargar recursos adicionales.
+El modo `?diagnostics=1` muestra resolución interna, draw calls y FPS. El test guarda las métricas en `test-results/`. El renderer informado por WebGL distingue un dispositivo real de SwiftShader. La medición es una vista fija del portón, con tres muestras de 45 intervalos por preset en Chrome y linterna apagada. La medición con linterna en Alto se informa por separado. El build genera un bundle JavaScript de 330,3 kB gzip frente a 327,2 kB de G1, más el GLB de referencia de 4,8 KiB. Las texturas de 64 × 64 y el mapa de luz del porche se generan en cliente sin descargar recursos adicionales.
 
 ## Benchmark G2 (hardware físico)
 
@@ -68,12 +68,6 @@ Build de producción (Vite): JavaScript 1.240,50 kB sin comprimir / **330,42 kB 
 
 - Errores de consola / página: **0**.
 - El test también verifica `high[0].width > low[0].width`, `high[0].height > low[0].height`, `drawCalls > 0` en ambos presets.
-
-### Capturas y métricas
-
-- JSON de métricas: `docs/qa/evidence/g2/metricas-porton.json` (copia del generado en `test-results/.../metricas-porton.json`).
-- Capturas: `docs/qa/evidence/g2/{porton-bajo,porton-alto,porton-alto-con-linterna,registro-sin-linterna,lectura-registro}.png`.
-- El test original adjunta 9 capturas y el JSON en el reporte de Playwright.
 
 ### Interpretación
 

@@ -1,16 +1,36 @@
 # Bosque GLB · Verificación
 
-Los dos pinos originales se cargan en paralelo y se instancian por variante y sector. Las 39 posiciones y alturas del bosque se conservan. Los 14 troncos transitables conservan sus cajas de colisión. Si falla la carga de un GLB, se usa el bosque procedural.
+**Actualizado:** 30/12/2026. Pinos texturizados a partir de imágenes generadas con Google Gemini (fuentes en `assets/source/trees/`, generador en `scripts/generate-pines.mjs`).
 
-La inspección de los modelos confirmó pivote al suelo, altura normalizada a una unidad y dos materiales con color por vértice. Cada GLB contiene 9.368 triángulos. Juntos pesan 679.992 bytes.
+Los dos pinos se cargan en paralelo y se instancian por variante y sector. Las 39 posiciones y alturas del bosque se conservan. Los 14 troncos transitables conservan sus cajas de colisión. Si falla la carga de un GLB, se usa el bosque procedural.
 
-## Comparación
+Tronco y ramas principales tienen geometría con textura de corteza; el follaje son tarjetas de doble cara con recorte alfa (`MASK`). Pivote al suelo y altura normalizada a una unidad.
 
-Chrome con WebGL2, ANGLE Vulkan sobre Intel UHD 630 física, perfil Alto y 1280 × 720. Cámara en la aparición apuntando por el camino hacia la cabaña. Se tomaron tres muestras de 60 intervalos por versión. Para el control se bloquearon los GLB por red, activando el bosque anterior. Ambos modelos devolvieron HTTP 200 en la prueba GLB.
+| Modelo         | Triángulos | Ancho de copa |   Bytes |
+| -------------- | ---------: | ------------: | ------: |
+| `pino-alto`    |      4.680 |          0,51 | 503.420 |
+| `pino-abierto` |      3.130 |          0,67 | 438.320 |
 
-| Bosque     | FPS medio | p99 de cuadro | Draw calls de la escena | Transferencia de los modelos |
-| ---------- | --------: | ------------: | ----------------------: | ---------------------------: |
-| Procedural |        60 |       16,8 ms |                     128 |                          0 B |
-| GLB        |        60 |       16,8 ms |                     107 |                    680.592 B |
+## Comparación con los pinos anteriores
 
-La prueba se limita a esa vista. También se inspeccionaron capturas con la linterna apuntando al primer pino junto al camino. Las ramas, raíces y copas tienen volumen desde esa posición. El follaje conserva una silueta estilizada de cerca.
+Medido por `pantallita` en Chrome headless con pointer lock simulado, 1920 × 1080, sin vsync, mediana de tres corridas, sobre una RX 7800 XT. Triángulos y draw calls son de la escena completa. La medición es previa al último ajuste de las ramitas secas, que no cambió triángulos ni peso.
+
+| Vista                   |  Triángulos | Draw calls |    FPS Alto |    FPS Bajo |
+| ----------------------- | ----------: | ---------: | ----------: | ----------: |
+| Llegada                 | 663k → 450k |        159 |   809 → 980 |   962 → 808 |
+| Camino                  | 590k → 378k |        132 |  910 → 1257 | 1032 → 1206 |
+| Árbol a media distancia | 393k → 181k |         41 | 1072 → 1594 | 1291 → 1344 |
+| Junto al tronco         | 570k → 401k |        133 |  802 → 1258 |  1015 → 971 |
+| Esquina del bosque      | 714k → 502k |        187 |   937 → 975 | 1002 → 1095 |
+
+El FPS varía hasta un 30 % entre corridas iguales. No se ve una regresión clara. Los dos modelos pasan de 679.992 a 941.740 bytes.
+
+**Aprobación visual:** Cristian, 30/12/2026.
+
+## Pendiente
+
+- Sin linterna, las copas se ven como siluetas casi negras. Depende de la iluminación (R1-07).
+- Sin medir en gráficos integrados. La medición anterior en Intel UHD 630 era de los modelos viejos.
+- `npm test` no se corrió con los modelos nuevos (R0-01).
+- Cada GLB lleva su copia del atlas y de la corteza, así que las texturas se cargan dos veces.
+- Revisar los términos de uso de las imágenes de Gemini antes de publicar.

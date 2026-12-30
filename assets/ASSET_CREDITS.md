@@ -41,7 +41,7 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 - **Origen**: propio del proyecto.
 - **Licencia**: propio del proyecto.
 - **Fecha de incorporación**: 10/11/2026 (G2).
-- **Uso**: suelo y camino.
+- **Uso**: suelo y camino, solo como respaldo si no cargan K17-TEX-002 y K17-TEX-003 (desde el 30/12/2026).
 - **Estado**: verificado.
 
 ### K17-MAT-002 — Tablones y veta
@@ -85,37 +85,63 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 - **Uso**: lightmap del porche (canal UV 0).
 - **Estado**: verificado.
 
-### K17-GLB-002 y K17-GLB-003 — Pino alto y pino abierto
+### K17-GLB-002 y K17-GLB-003 — Pino alto y pino abierto (versión procedural, retirada)
+
+- **Formato**: glTF 2.0 binario, 339.996 bytes y 9.368 triángulos por variante, con color por vértice.
+- **Origen y licencia**: propios del proyecto, generados por Mr. Design con `scripts/generate-pines.py` (script eliminado; queda en el historial de Git).
+- **Fecha de incorporación**: 10/11/2026 (FASE 3).
+- **Estado**: retirado el 30/12/2026, reemplazado por la versión texturizada.
+
+### K17-GLB-002 y K17-GLB-003 — Pino alto y pino abierto (texturizados)
 
 - **Archivos**: `public/assets/trees/pino-alto.glb` y `public/assets/trees/pino-abierto.glb`.
-- **Formato**: glTF 2.0 binario, 339.996 bytes y 9.368 triángulos por variante, con dos materiales y color por vértice.
-- **Origen y licencia**: geometría y materiales propios del proyecto, generados por Mr. Design con `scripts/generate-pines.py`.
-- **Fecha de incorporación**: 10/11/2026 (FASE 3).
+- **Formato**: glTF 2.0 binario. Alto: 503.420 bytes y 4.680 triángulos. Abierto: 438.320 bytes y 3.130 triángulos. Atlas de ramas PNG 1024 px (MASK, doble cara) y corteza JPEG 512 px incrustados.
+- **Origen**: geometría propia generada con `scripts/generate-pines.mjs`. Texturas derivadas de `assets/source/trees/pino-ramas.jpeg` y `pino-corteza.jpeg`, imágenes generadas con Google Gemini por el usuario para este juego. `pino-referencia.jpeg` (mismo origen) solo se usó como guía de silueta.
+- **Licencia**: no hay una licencia declarada para las imágenes fuente. Pendiente revisar los términos de Google Gemini antes del lanzamiento.
+- **Fecha de incorporación**: 30/12/2026.
 - **Uso**: árboles del camino y bosque perimetral, instanciados por sector.
-- **Estado**: verificado mediante inspección del GLB. Sin texturas externas ni decodificador.
+- **Estado**: verificado en Chrome headless con WebGL2. Sin decodificador.
 
 ### K17-GLB-010 y K17-GLB-011 — Llaves antiguas
 
 - **Archivos**: `public/assets/keys/cobertizo.glb` y `public/assets/keys/sotano.glb`.
-- **Formato**: GLB 2.0, 47.724 y 47.720 bytes.
+- **Formato**: GLB 2.0, 23.480 y 23.572 bytes (optimizados).
 - **Origen y licencia**: originales del proyecto, generados por Mr. Design con `scripts/generate-keys.py`.
 - **Fecha de incorporación**: 10/11/2026 (FASE 3).
 - **Uso**: llaves recogibles en la cocina y la oficina de la cabaña.
 - **Estado**: geometría y dimensiones verificadas con el inspector de GLB.
 
-### K17-GLB-012 — Pasto del bosque
+### K17-GLB-012 — Pasto del bosque (color por vértice, retirado)
+
+- **Formato**: GLB 2.0, 52.500 bytes. Matas de 418, 550 y 628 triángulos.
+- **Origen y licencia**: original del proyecto, generado con `scripts/generate-grass.py` (script eliminado; queda en el historial de Git).
+- **Fecha de incorporación**: 10/11/2026 (FASE 3).
+- **Estado**: retirado el 30/12/2026, reemplazado por la versión con tarjetas texturizadas.
+
+### K17-GLB-012 — Pasto del bosque (texturizado)
 
 - **Archivo**: `public/assets/grass/pasto-del-bosque.glb`.
-- **Formato**: GLB 2.0, 52.500 bytes y un material PBR con color por vértice. Matas rastrera (418 triángulos), mixta (550) y espigada (628).
-- **Origen y licencia**: original del proyecto, generado con `scripts/generate-grass.py`.
-- **Fecha de incorporación**: 10/11/2026 (FASE 3).
-- **Uso**: suelo exterior del predio, instanciado por sector y variedad. El pasto más bajo bordea los caminos.
-- **Estado**: geometría, escala y apoyo verificados con el inspector de GLB.
+- **Formato**: GLB 2.0, 226.576 bytes. Matas rastrera, mixta y espigada de 48 triángulos cada una (6 tarjetas, ambas caras). Atlas PNG 1024 px (MASK) incrustado.
+- **Origen**: geometría propia generada con `scripts/generate-grass.mjs`. Textura derivada de `assets/source/ground/pasto-matas.jpeg`, imagen generada con Google Gemini por el usuario.
+- **Licencia**: no hay una licencia declarada para la imagen fuente. Pendiente revisar los términos de Google Gemini antes del lanzamiento.
+- **Fecha de incorporación**: 30/12/2026.
+- **Uso**: suelo exterior del predio, instanciado por sector y variedad.
+- **Estado**: geometría inspeccionada; pendiente de verificar en el juego.
+
+### K17-TEX-002 y K17-TEX-003 — Suelo de bosque y camino
+
+- **Archivos**: `public/assets/ground/suelo-bosque.webp` y `public/assets/ground/suelo-camino.webp`.
+- **Formato**: WebP 1024 px, 358.466 y 301.890 bytes. Cada repetición cubre 2 x 2 m.
+- **Origen**: derivadas con `scripts/generate-ground.mjs` de imágenes generadas con Google Gemini por el usuario (`assets/source/ground/`).
+- **Licencia**: no hay una licencia declarada para las imágenes fuente. Pendiente revisar los términos de Google Gemini antes del lanzamiento.
+- **Fecha de incorporación**: 30/12/2026.
+- **Uso**: suelo exterior y caminos.
+- **Estado**: pendiente de verificar en el juego.
 
 ### K17-GLB-013 — Bidón FUEL
 
 - **Archivo**: `public/assets/props/bidon-fuel.glb`.
-- **Formato**: GLB 2.0, 332.624 bytes, 5.236 triángulos y seis materiales. Letras modeladas en ambos lados.
+- **Formato**: GLB 2.0, 180.844 bytes, 5.236 triángulos y seis materiales. Letras modeladas en ambos lados.
 - **Origen y licencia**: original del proyecto, generado por Mr. Design con `scripts/generate-fuel-can.py`.
 - **Fecha de incorporación**: 10/11/2026 (FASE 3).
 - **Uso**: combustible recogible junto a la leña del cobertizo.
@@ -124,7 +150,7 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 ### K17-GLB-014 y K17-GLB-015 — Generador portátil y fusible cerámico
 
 - **Archivos**: `public/assets/props/generador.glb` y `public/assets/props/fusible.glb`.
-- **Formato**: GLB 2.0, 363.004 bytes y 5.804 triángulos para el generador, 94.736 bytes y 1.484 triángulos para el fusible.
+- **Formato**: GLB 2.0, 209.292 bytes y 5.804 triángulos para el generador, 57.040 bytes y 1.484 triángulos para el fusible.
 - **Origen y licencia**: originales del proyecto, generados por Mr. Design con `scripts/generate-generator-kit.py`.
 - **Fecha de incorporación**: 10/11/2026 (FASE 3).
 - **Uso**: generador interactivo del cobertizo y fusible de repuesto recogible.
@@ -133,10 +159,14 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 ### K17-GLB-016 — Brazos del jugador
 
 - **Archivo**: `public/assets/player/brazos.glb`.
-- **Formato**: GLB 2.0, 595.056 bytes y 27.708 triángulos, con color por vértice y textura de lona incrustada.
+- **Formato**: GLB 2.0, 484.160 bytes y 27.708 triángulos, con color por vértice y textura de lona incrustada.
 - **Origen y licencia**: original del proyecto, generado con `scripts/generate-arms.py`.
 - **Uso**: vista en primera persona, con las manos levantadas, la derecha un poco más adelante y balanceo procedural por brazo.
 - **Estado**: geometría y jerarquía inspeccionadas.
+
+## Optimización de peso (30/12/2026)
+
+Brazos, props y llaves se procesan con `scripts/optimize-glb.mjs`: vértices soldados y normales en 8 bits (`KHR_mesh_quantization`, sin decodificador). Hay que volver a correrlo si un generador de Python reescribe esos archivos. Las imágenes de `assets/source/` están reducidas; los originales se guardan fuera del repositorio.
 
 ## Pendientes
 

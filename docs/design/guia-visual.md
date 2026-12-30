@@ -132,11 +132,11 @@ Escala 1 unidad = 1 metro. Cámara a altura de ojos.
 
 ## 8. Checklist de visibilidad (G2)
 
-- [x] Portón: hueco de salida, hoja, panel e indicador distinguibles con linterna apagada (captura `porton-bajo.png`).
-- [x] Porche ámbar reconocible antes de llegar y como baliza en perfil Bajo (captura `porche.png`).
-- [x] Registro de guardia legible sin linterna; nota en UI con contraste 12,71:1 (capturas `registro-sin-linterna.png`, `lectura-registro.png`).
+- [x] Portón: hueco de salida, hoja, panel e indicador distinguibles con linterna apagada.
+- [x] Porche ámbar reconocible antes de llegar y como baliza en perfil Bajo.
+- [x] Registro de guardia legible sin linterna; nota en UI con contraste 12,71:1.
 - [x] Contraste del panel de inspección ≥ 4,5:1 (medido 12,71:1, `#251f16` sobre `#eee2c8`).
-- [x] Exterior frío vs. interior cálido perceptible (capturas `camino-cabana.png`, `porche.png`).
+- [x] Exterior frío vs. interior cálido perceptible.
 - [x] Niebla no oculta referencias de orientación (camino, cabaña).
 - [x] Instancing por sector sin pop-in visible en la muestra.
 - [x] Presets Bajo/Alto mantienen la información de acertijos (test G2).
