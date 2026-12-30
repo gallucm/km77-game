@@ -30,9 +30,8 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 - **Origen**: generado por el equipo del proyecto como placeholder geométrico (`generator: "Kilómetro 17 G0"`). 24 nodos, 6 meshes, 6 materiales.
 - **Licencia**: propio del proyecto; pendiente de verificar si se sustituye por un asset externo.
 - **Fecha de incorporación**: 10/11/2026 (G0).
-- **Uso**: referencia de carga GLB y visualización de cabaña en G0, G1 y G2; permanece como referencia en la muestra visual.
-- **Estado**: verificado (firma binaria glTF, carga en Chrome 157 y Firefox 159 con WebGL2).
-- **Notas**: no es asset final. Pipeline de compresión (meshopt / KTX2) pendiente de validar.
+- **Uso**: referencia de carga GLB y visualización de cabaña en G0, G1 y G2.
+- **Estado**: retirado el 30/12/2026. Era un placeholder; el archivo y su carga se eliminaron (queda en el historial de Git).
 
 ### K17-MAT-001 — Grava fina
 
@@ -174,6 +173,16 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 - **Uso**: puertas de dos hojas de la cabaña y del cobertizo. Sin ellas quedan hojas lisas de madera.
 - **Estado**: pendiente de verificar en el juego.
 
+### K17-TEX-007 a K17-TEX-011 — Superficies de las construcciones
+
+- **Archivos**: `public/assets/surfaces/pared-tablas.webp`, `techo-chapa.webp`, `madera-marcos.webp`, `piedra.webp` y `piso-tablas.webp`.
+- **Formato**: WebP opaco de 1024 × 1024 px (2 × 2 m, tileable); 184.246, 183.870, 156.268, 221.530 y 186.272 bytes.
+- **Origen**: derivadas con `scripts/generate-surfaces.mjs` de imágenes generadas con Google Gemini por el usuario (`assets/source/surfaces/`). El script funde las costuras entre bordes opuestos.
+- **Licencia**: no hay una licencia declarada para las imágenes fuente. Pendiente revisar los términos de Google Gemini antes del lanzamiento.
+- **Fecha de incorporación**: 30/12/2026.
+- **Uso**: tanda 1, integradas el 30/12/2026. `pared-tablas` en paredes y hastiales de la cabaña y el cobertizo; `techo-chapa` en faldones, cumbrera, remate y techo del cobertizo; `madera-marcos` en marcos, pilares, alero y muebles; `piedra` en chimenea, estufa, mesada, pozo y rampa; `piso-tablas` en porche y tarima. Sin ellas queda el material anterior.
+- **Estado**: pendiente de verificar en el juego.
+
 ## Optimización de peso (30/12/2026)
 
 Brazos, props y llaves se procesan con `scripts/optimize-glb.mjs`: vértices soldados y normales en 8 bits (`KHR_mesh_quantization`, sin decodificador). Hay que volver a correrlo si un generador de Python reescribe esos archivos. Las imágenes de `assets/source/` están reducidas; los originales se guardan fuera del repositorio.
@@ -182,7 +191,6 @@ Brazos, props y llaves se procesan con `scripts/optimize-glb.mjs`: vértices sol
 
 - Registrar cada GLB, imagen, audio o fuente externa que se incorpore en FASE 3 con su licencia individual.
 - Validar compresión (meshopt, KTX2/Basis) y registrar decoders necesarios antes de adoptarlos.
-- Confirmar origen y licencia final del asset que reemplace `cabana-g0.glb` cuando exista.
 
 ## Assets pendientes (FASE 3)
 
@@ -203,4 +211,3 @@ Tabla de recursos futuros referenciados en `manifest.json`. Fuentes sugeridas se
 
 - Pipeline de compresión con **glTF Transform** (inspección, reducción de dimensiones, eliminación de nodos innecesarios) pendiente de validar cuando se incorporen assets de mayor tamaño.
 - Compresión **meshopt** y texturas **KTX2/Basis** solo se adoptarán tras verificar carga en WebGL2 (y WebGPU si está en alcance) y registrar los decoders necesarios.
-- El GLB de prueba actual (`cabana-g0.glb`, 4.860 bytes) no requiere compresión; el pipeline se valida al incorporar el primer asset definitivo.

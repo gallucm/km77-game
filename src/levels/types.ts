@@ -1,6 +1,6 @@
 import type { AppBase, Color, Entity, StandardMaterial } from 'playcanvas';
 
-import type { FloorArea } from '../level-decoration';
+import type { SurfaceOptions } from '../level-decoration';
 import type { TargetId } from '../progress';
 
 import type { Box, Point } from './common';
@@ -16,6 +16,8 @@ export interface LevelContext {
     ground: StandardMaterial;
     path: StandardMaterial;
     wood: StandardMaterial;
+    siding: StandardMaterial;
+    furniture: StandardMaterial;
     dark: StandardMaterial;
     plaster: StandardMaterial;
     ceiling: StandardMaterial;
@@ -42,9 +44,9 @@ export interface LevelContext {
         position: Point,
         size: Point,
         type?: 'box' | 'cone' | 'cylinder',
-        floorArea?: FloorArea
+        options?: SurfaceOptions
     ) => Entity;
-    solid: (name: string, surface: StandardMaterial, center: Point, size: Point) => Box;
+    solid: (name: string, surface: StandardMaterial, center: Point, size: Point, options?: SurfaceOptions) => Box;
     target: (id: TargetId, surface: StandardMaterial, center: Point, size: Point, blocks?: boolean) => Box;
     pointLight: (name: string, color: Color, position: Point, intensity: number, range: number) => Entity;
     numberPlate: (id: TargetId, x: number, y: number, z: number, digit: 1 | 2 | 4 | 7, facing?: number) => void;

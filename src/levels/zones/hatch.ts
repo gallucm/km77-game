@@ -22,7 +22,9 @@ export function buildHatch(ctx: LevelContext): Pick<LevelRefs, 'basementDoor' | 
         ctx.primitive(root, 'Marco de la compuerta', trim, [x, 0.028, middle], [0.08, 0.02, length + 0.16]);
     }
     for (const z of [RAMP.top + 0.04, HATCH.end - 0.04]) {
-        ctx.primitive(root, 'Marco de la compuerta', trim, [0, 0.028, z], [width * 2, 0.02, 0.08]);
+        ctx.primitive(root, 'Marco de la compuerta', trim, [0, 0.028, z], [width * 2, 0.02, 0.08], 'box', {
+            uvTurns: 1
+        });
     }
 
     const leaves = [-1, 1].map((side) => {
@@ -35,7 +37,10 @@ export function buildHatch(ctx: LevelContext): Pick<LevelRefs, 'basementDoor' | 
         const plank = width / 4;
         for (let index = 0; index < 4; index += 1) {
             const x = inward(plank * (index + 0.5));
-            ctx.primitive(pivot, 'Tabla de la compuerta', wood, [x, 0.011, 0], [plank - 0.012, 0.02, length]);
+            // Veta a lo largo de cada tabla.
+            ctx.primitive(pivot, 'Tabla de la compuerta', wood, [x, 0.011, 0], [plank - 0.012, 0.02, length], 'box', {
+                uvTurns: 1
+            });
         }
         for (const z of [-length * 0.32, length * 0.32]) {
             ctx.primitive(pivot, 'Herraje', metal, [inward(width / 2 - 0.04), 0.025, z], [width - 0.1, 0.008, 0.07]);

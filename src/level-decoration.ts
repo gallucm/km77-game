@@ -32,6 +32,9 @@ export const SURFACE_METERS = {
     stone: 2,
     plaster: 2,
     ceiling: 2,
+    roof: 2,
+    trim: 2,
+    dark: 2,
     metal: 1,
     bark: 0.5
 };
@@ -137,6 +140,26 @@ function normalTile(
     return texture;
 }
 
+/**
+ * Relieve derivado del brillo de una foto, para que coincida con sus juntas: lo oscuro queda
+ * hundido. Devuelve `undefined` si no se puede leer la imagen.
+ */
+export function photoNormal(app: AppBase, name: string, photo: Texture, strength: number): Texture | undefined {
+    const size = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return undefined;
+    context.drawImage(photo.getSource() as CanvasImageSource, 0, 0, size, size);
+    const { data } = context.getImageData(0, 0, size, size);
+    const height = (x: number, y: number) => {
+        const i = (y * size + x) * 4;
+        return (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+    };
+    return normalTile(app, name, height, strength, size);
+}
+
 export function paintMaterials(
     app: AppBase,
     surfaces: {
@@ -147,6 +170,9 @@ export function paintMaterials(
         stone?: StandardMaterial;
         plaster?: StandardMaterial;
         ceiling?: StandardMaterial;
+        roof?: StandardMaterial;
+        trim?: StandardMaterial;
+        dark?: StandardMaterial;
         bark?: StandardMaterial;
     }
 ): Texture {
@@ -512,20 +538,25 @@ export interface FloorArea {
     depth: number;
 }
 
+export interface SurfaceOptions {
+    floorArea?: FloorArea;
+    uvTurns?: 0 | 1 | 2 | 3;
+}
+
 /**
- * Caja o cilindro unitario, como las primitivas del motor, con las UV en metros según el tamaño
- * final. La entidad se sigue escalando con `size`. En las caras verticales V sigue la altura
- * (`baseY` es la altura del centro) para que las tablas de piezas vecinas queden alineadas.
- * `uvs1` conserva las UV 0..1 por cara para los lightmaps. Con `patch`, la cara superior es un
- * tramo de un piso mayor: veta y lightmap continúan entre tramos.
+ * Caja o cilindro unitario, como las primitivas del motor, con las UV en metros del mundo
+ * (`origin` es el centro de la pieza): la veta continúa entre piezas vecinas. La entidad se sigue
+ * escalando con `size`. En las caras verticales V sigue la altura. `uvTurns` gira la textura en
+ * cuartos de vuelta. `uvs1` conserva las UV 0..1 por cara para los lightmaps; con `floorArea`, la
+ * cara superior es un tramo de un piso mayor y el lightmap continúa entre tramos.
  */
 export function metricMesh(
     app: AppBase,
     type: 'box' | 'cylinder',
     [width, height, depth]: [number, number, number],
-    baseY: number,
+    [originX, originY, originZ]: [number, number, number],
     meters: number,
-    patch?: { x: number; z: number; area: FloorArea }
+    { floorArea, uvTurns = 0 }: SurfaceOptions = {}
 ): Mesh {
     const geometry = type === 'box' ? new BoxGeometry() : new CylinderGeometry();
     const { positions = [], normals = [], uvs = [] } = geometry;
@@ -538,16 +569,20 @@ export function metricMesh(
         const y = positions[i * 3 + 1] * height;
         const z = positions[i * 3 + 2] * depth;
         const [nx, ny, nz] = normals.slice(i * 3, i * 3 + 3);
-        const v = -(baseY + y);
-        if (patch && ny > 0.5) {
-            const { area } = patch;
-            metric.push(x + patch.x, z + patch.z);
-            lightmap[i * 2] = (x + patch.x - area.x) / area.width + 0.5;
-            lightmap[i * 2 + 1] = (z + patch.z - area.z) / area.depth + 0.5;
-        } else if (Math.abs(ny) > 0.5) metric.push(x, z * Math.sign(ny));
-        else if (type === 'cylinder') metric.push(uvs[i * 2] * around, v);
-        else if (Math.abs(nx) > 0.5) metric.push(-z * Math.sign(nx), v);
-        else metric.push(x * Math.sign(nz), v);
+        const worldX = originX + x;
+        const worldZ = originZ + z;
+        const v = -(originY + y);
+        let uv: [number, number];
+        if (Math.abs(ny) > 0.5) uv = [worldX, worldZ * Math.sign(ny)];
+        else if (type === 'cylinder') uv = [uvs[i * 2] * around, v];
+        else if (Math.abs(nx) > 0.5) uv = [-worldZ * Math.sign(nx), v];
+        else uv = [worldX * Math.sign(nz), v];
+        for (let turn = 0; turn < uvTurns; turn += 1) uv = [uv[1], -uv[0]];
+        metric.push(...uv);
+        if (floorArea && ny > 0.5) {
+            lightmap[i * 2] = (worldX - floorArea.x) / floorArea.width + 0.5;
+            lightmap[i * 2 + 1] = (worldZ - floorArea.z) / floorArea.depth + 0.5;
+        }
     }
     geometry.uvs1 = lightmap;
     geometry.uvs = metric;
@@ -557,13 +592,13 @@ export function metricMesh(
 
 export function gable(app: AppBase, entity: Entity, surface: StandardMaterial): void {
     const geometry = new Geometry();
-    const base = entity.getPosition().y;
+    const origin = entity.getPosition();
     geometry.positions = [-4.15, 0, 0, 4.15, 0, 0, 0, 1.18, 0, -4.15, 0, 0, 0, 1.18, 0, 4.15, 0, 0];
     geometry.normals = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1];
-    // UV en metros, con V alineada a la altura como en las paredes.
+    // UV en metros del mundo, como en las paredes.
     geometry.uvs = Array.from({ length: 6 }, (_, i) => {
         const [x, y] = [geometry.positions![i * 3], geometry.positions![i * 3 + 1]];
-        return [i < 3 ? x : -x, -(base + y)];
+        return [(origin.x + x) * (i < 3 ? 1 : -1), -(origin.y + y)];
     }).flat();
     geometry.indices = [0, 1, 2, 3, 4, 5];
     geometry.calculateTangents();

@@ -99,7 +99,7 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
     - Archivos: `src/main.ts`.
     - Problema: al abrir el panel con E se escribe una «e». Tipear `2471` deja `e247` y el código se rechaza (confirmado en navegador).
     - Terminado cuando: el campo abre vacío y tipear `2471` con teclas reales funciona a la primera.
-- [ ] **R1-03 · Quitar la cabaña de prueba** — `pantallita` · S
+- [x] **R1-03 · Quitar la cabaña de prueba** — `pantallita` · S
     - Archivos: `src/game.ts`, `public/assets/cabana-g0.glb`, `assets/manifest.json`, `assets/ASSET_CREDITS.md`.
     - Problema: el modelo de la fase 0 sigue cargándose y viéndose fuera de la valla. Si falla su descarga, el juego no arranca (confirmado en navegador).
     - Terminado cuando: no se descarga ni se ve, y ningún modelo faltante impide jugar.

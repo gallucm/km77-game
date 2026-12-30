@@ -24,7 +24,10 @@ const TEXTURE_METERS = 2;
 
 // Copia del material con la textura anclada a coordenadas del mundo: misma escala en piezas
 // de distinto tamaño y sin saltos entre piezas vecinas (UV de la cara superior de la caja).
-function worldTiled(surface: StandardMaterial, { x, z, width, depth }: Omit<GroundStrip, 'name'>): StandardMaterial {
+export function worldTiled(
+    surface: StandardMaterial,
+    { x, z, width, depth }: Omit<GroundStrip, 'name'>
+): StandardMaterial {
     const tiled = surface.clone();
     const wrap = (value: number) => value - Math.floor(value);
     tiled.diffuseMapTiling = new Vec2(width / TEXTURE_METERS, depth / TEXTURE_METERS);

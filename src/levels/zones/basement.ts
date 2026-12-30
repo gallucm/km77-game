@@ -68,7 +68,7 @@ export function buildBasement(ctx: LevelContext): Pick<LevelRefs, 'crank' | 'und
     );
 
     solid('Cajón de repuestos', wood, [0, -2.02, -19.4], [1.1, 1.16, 0.8]);
-    const crank = ctx.target('crank', marker, [0, -1.15, -19.4], [0.44, 0.3, 0.18]);
+    const crank = ctx.target('crank', marker, [0, -1.29, -19.4], [0.44, 0.3, 0.18]);
     solid('Estantería sótano oeste', wood, [-2.0, -1.85, -17.8], [0.5, 1.5, 2.4]);
     solid('Estantería sótano este', wood, [2.0, -1.85, -17.8], [0.5, 1.5, 2.4]);
     underground.push(

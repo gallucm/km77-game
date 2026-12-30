@@ -6,9 +6,10 @@ import {
     bakeBasementLightmap,
     bakeInteriorLightmap,
     metricMesh,
-    paintMaterials
+    paintMaterials,
+    photoNormal
 } from '../level-decoration';
-import type { FloorArea } from '../level-decoration';
+import type { SurfaceOptions } from '../level-decoration';
 import type { Progress, TargetId } from '../progress';
 
 import {
@@ -53,6 +54,36 @@ export interface LevelHandle {
     basementAccessible(): boolean;
 }
 
+export interface PhotoMaps {
+    forestFloor?: Texture;
+    road?: Texture;
+    siding?: Texture;
+    roof?: Texture;
+    trim?: Texture;
+    stone?: Texture;
+    floor?: Texture;
+}
+
+// Con foto el tinte solo atenúa para la noche; el color lo aporta la textura. Sin ella el
+// material conserva su color y su relieve.
+const PHOTO_TINT = new Color(0.72, 0.72, 0.7);
+// La madera de marcos ya es oscura en la foto.
+const TRIM_TINT = new Color(0.98, 0.96, 0.93);
+
+/** El relieve procedural no coincide con las juntas de la foto: se reemplaza o se quita. */
+function applyPhoto(
+    surface: StandardMaterial,
+    photo: Texture | undefined,
+    tint = PHOTO_TINT,
+    normal: Texture | null = null
+): void {
+    if (!photo) return;
+    surface.diffuseMap = photo;
+    surface.diffuse = tint.clone();
+    surface.normalMap = normal;
+    surface.update();
+}
+
 export function buildLevel(
     app: AppBase,
     sky = new Color(0.055, 0.103, 0.132),
@@ -61,7 +92,7 @@ export function buildLevel(
     grass?: ContainerResource,
     fuel?: ContainerResource,
     equipment?: { generator?: ContainerResource; fuse?: ContainerResource },
-    groundMaps?: { forestFloor?: Texture; road?: Texture },
+    photos: PhotoMaps = {},
     doorTextures: DoorTextures = {}
 ): LevelHandle {
     const root = app.root;
@@ -88,16 +119,26 @@ export function buildLevel(
     const green = material('Energía restaurada', new Color(0.25, 0.79, 0.44), 0.48);
     const amber = material('Baliza', new Color(0.96, 0.55, 0.25), 0.48);
 
-    const porchLightmap = paintMaterials(app, { ground, path, wood, metal, stone, plaster, ceiling, bark });
-    // Con las fotos el tinte solo atenúa para la noche; el color lo aporta la textura.
-    if (groundMaps?.forestFloor) {
-        ground.diffuseMap = groundMaps.forestFloor;
-        ground.diffuse = new Color(0.74, 0.76, 0.72);
-    }
-    if (groundMaps?.road) {
-        path.diffuseMap = groundMaps.road;
-        path.diffuse = new Color(0.7, 0.69, 0.68);
-    }
+    const porchLightmap = paintMaterials(app, {
+        ground,
+        path,
+        wood,
+        metal,
+        stone,
+        plaster,
+        ceiling,
+        roof,
+        trim,
+        dark,
+        bark
+    });
+    applyPhoto(ground, photos.forestFloor, new Color(0.74, 0.76, 0.72));
+    applyPhoto(path, photos.road, new Color(0.7, 0.69, 0.68));
+    // Paredes y muebles se separan de la madera común, que sigue en puertas, compuerta y sótano.
+    const siding = wood.clone();
+    siding.name = 'Tablas de pared';
+    const furniture = wood.clone();
+    furniture.name = 'Muebles';
     // Los pisos se clonan ya pintados y guardan la luz horneada en UV1 (0..1 por cara).
     const porchFloor = wood.clone();
     porchFloor.name = 'Porche con luz horneada';
@@ -118,15 +159,33 @@ export function buildLevel(
     basementFloor.lightMapUv = 1;
     basementFloor.update();
 
+    // Van después de clonar el piso del sótano, que conserva la piedra procedural.
+    const normalFrom = (name: string, photo: Texture | undefined, strength: number) =>
+        (photo && photoNormal(app, name, photo, strength)) ?? null;
+    applyPhoto(siding, photos.siding, new Color(0.85, 0.84, 0.82), normalFrom('Normal pared', photos.siding, 2));
+    applyPhoto(furniture, photos.trim, TRIM_TINT);
+    applyPhoto(trim, photos.trim, TRIM_TINT);
+    applyPhoto(roof, photos.roof, new Color(0.68, 0.72, 0.76));
+    applyPhoto(stone, photos.stone, PHOTO_TINT, normalFrom('Normal mampostería', photos.stone, 2.5));
+    const floorNormal = normalFrom('Normal piso', photos.floor, 2);
+    for (const surface of [porchFloor, cabinFloor]) {
+        applyPhoto(surface, photos.floor, new Color(0.85, 0.84, 0.82), floorNormal);
+    }
+
     // Materiales con textura a escala física. El suelo y el camino se anclan aparte (perimeter.ts).
     const metricSurfaces = new Map<StandardMaterial, number>([
         [wood, SURFACE_METERS.wood],
+        [siding, SURFACE_METERS.wood],
+        [furniture, SURFACE_METERS.wood],
         [porchFloor, SURFACE_METERS.wood],
         [cabinFloor, SURFACE_METERS.wood],
         [stone, SURFACE_METERS.stone],
         [basementFloor, SURFACE_METERS.stone],
         [plaster, SURFACE_METERS.plaster],
         [ceiling, SURFACE_METERS.ceiling],
+        [roof, SURFACE_METERS.roof],
+        [trim, SURFACE_METERS.trim],
+        [dark, SURFACE_METERS.dark],
         [metal, SURFACE_METERS.metal],
         [bark, SURFACE_METERS.bark]
     ]);
@@ -140,16 +199,19 @@ export function buildLevel(
         position: Point,
         size: Point,
         type: 'box' | 'cone' | 'cylinder' = 'box',
-        floorArea?: FloorArea
+        options: SurfaceOptions = {}
     ): Entity {
         const entity = new Entity(name);
         const meters = metricSurfaces.get(surface);
         if (meters && type !== 'cone') {
-            const phase = position[1] - Math.floor(position[1] / meters) * meters;
-            // Los tramos de un mismo piso dependen de su posición: no comparten malla.
-            const patch = floorArea && { x: position[0], z: position[2], area: floorArea };
-            const key = `${type} ${size.join()} ${phase.toFixed(3)} ${meters} ${patch ? name : ''}`;
-            const mesh = meshes.get(key) ?? metricMesh(app, type, size, phase, meters, patch);
+            // Las UV son del mundo: dos piezas comparten malla solo si su posición cae en el
+            // mismo punto de la repetición. Los tramos de un piso tienen además lightmap propio.
+            const base = parent.getPosition();
+            const origin: Point = [base.x + position[0], base.y + position[1], base.z + position[2]];
+            const phase = origin.map((value) => (value - Math.floor(value / meters) * meters).toFixed(3));
+            const { floorArea, uvTurns = 0 } = options;
+            const key = `${type} ${size.join()} ${phase.join()} ${meters} ${uvTurns} ${floorArea ? name : ''}`;
+            const mesh = meshes.get(key) ?? metricMesh(app, type, size, origin, meters, options);
             meshes.set(key, mesh);
             entity.addComponent('render', { meshInstances: [new MeshInstance(mesh, surface)] });
         } else {
@@ -161,8 +223,8 @@ export function buildLevel(
         return entity;
     }
 
-    function solid(name: string, surface: StandardMaterial, center: Point, size: Point): Box {
-        const box = { center, size, entity: primitive(root, name, surface, center, size) };
+    function solid(name: string, surface: StandardMaterial, center: Point, size: Point, options?: SurfaceOptions): Box {
+        const box = { center, size, entity: primitive(root, name, surface, center, size, 'box', options) };
         blockers.push(box);
         return box;
     }
@@ -211,6 +273,8 @@ export function buildLevel(
         ground,
         path,
         wood,
+        siding,
+        furniture,
         dark,
         plaster,
         ceiling,
