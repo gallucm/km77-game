@@ -6,8 +6,8 @@
 - El MVP es estático y guarda en el navegador. Mantener secretos y credenciales fuera del cliente.
 - Verificar API y tipos instalados. Consultar las skills de PlayCanvas en `.claude/skills/` al trabajar con escenas, modelos y pruebas visuales.
 - Usar placeholders explícitos mientras falten assets finales. Registrar origen y licencia de assets externos.
-- Verificar con `npm run typecheck`, `npm run lint`, `npm run build` y `npm run test:unit`. El resultado de las pruebas unitarias o de regresión alcanza como evidencia.
-- `pruebita` y las pruebas en navegador (`npm test`, E2E) solo cuando Cristian lo indique. La prueba manual del juego la hace él.
+- Verificar con `npm run check` (typecheck, lint, formato, tests unitarios y build). Es lo mismo que corre CI y alcanza como evidencia.
+- No hay suite E2E (ADR-005). El juego lo prueba Cristian a mano; `pruebita` solo cuando él lo indique.
 - No adjuntar ni guardar capturas, videos ni carpetas de evidencia en el repo, en `docs/` ni en PRs.
 - En navegadores automatizados, nunca activar el pointer lock real: en Windows bloquea el mouse del usuario. Antes de cargar la página, inyectar un mock con `page.addInitScript` (`evaluateOnNewDocument` en Puppeteer). Cerrar siempre el navegador al terminar, incluso si el test falla (`try/finally`).
 - Explicar cualquier comprobación pendiente. Cerrar un hito cuando cumpla su gate observable.
@@ -22,7 +22,7 @@ Sin backend ni React: el proyecto es TypeScript y PlayCanvas en el navegador. El
 | `architect`  | Plan, límites entre capas, ADR y contratos en `docs/`.                                                            |
 | `pantallita` | Todo `src/` salvo `progress.ts` (render, niveles, audio, UI), `index.html` y CSS. Las reglas de React no aplican. |
 | `backencito` | `src/progress.ts` (reglas, estado y guardado) y `tests-unit/`.                                                    |
-| `pruebita`   | `tests/`, `playwright.config.ts`, verificación en `docs/qa/`. Solo cuando Cristian lo pida.                       |
+| `pruebita`   | Verificación en `docs/qa/`. Solo cuando Cristian lo pida.                                                         |
 
 ## Commits, ramas y PRs
 

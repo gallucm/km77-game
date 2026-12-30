@@ -95,7 +95,7 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 
 - **Archivos**: `public/assets/trees/pino-alto.glb` y `public/assets/trees/pino-abierto.glb`.
 - **Formato**: glTF 2.0 binario. Alto: 503.420 bytes y 4.680 triángulos. Abierto: 438.320 bytes y 3.130 triángulos. Atlas de ramas PNG 1024 px (MASK, doble cara) y corteza JPEG 512 px incrustados.
-- **Origen**: geometría propia generada con `scripts/generate-pines.mjs`. Texturas derivadas de `assets/source/trees/pino-ramas.jpeg` y `pino-corteza.jpeg`, imágenes generadas con Google Gemini por el usuario para este juego. `pino-referencia.jpeg` (mismo origen) solo se usó como guía de silueta.
+- **Origen**: geometría propia generada con `scripts/generate-pines.mjs`. Texturas derivadas de `assets/source/trees/pino-ramas.jpeg` y `pino-corteza.jpeg`, imágenes generadas con Google Gemini por el usuario para este juego. La imagen usada como guía de silueta (`pino-referencia.jpeg`) se quitó del repositorio; queda en el historial de Git.
 - **Licencia**: no hay una licencia declarada para las imágenes fuente. Pendiente revisar los términos de Google Gemini antes del lanzamiento.
 - **Fecha de incorporación**: 30/12/2026.
 - **Uso**: árboles del camino y bosque perimetral, instanciados por sector.

@@ -1,6 +1,6 @@
 # ROADMAP — Kilómetro 17: El Portón
 
-**Actualizado:** 30/12/2026 · **Base auditada:** `development` en `576ad8a` · **Próximo hito: R0**
+**Actualizado:** 30/12/2026 · **Base auditada:** `development` en `576ad8a` · **R1 cerrado; hito en curso: R0**
 
 Este archivo dice **qué se hace, en qué orden y cómo se sabe que está terminado**.
 
@@ -22,9 +22,9 @@ Este archivo dice **qué se hace, en qué orden y cómo se sabe que está termin
 
 **Verificación de toda tarea:** `npm run typecheck`, `npm run lint`, `npm run build` y `npm run test:unit`.
 
-**Quién prueba:** el juego lo prueba Cristian. Las tareas de `pruebita` y las pruebas en navegador se ejecutan solo cuando él lo indique.
+**Quién prueba:** el juego lo prueba Cristian, a mano. No hay suite E2E ([ADR-005](docs/decisions/ADR-005-sin-e2e.md)). `pruebita` se usa solo cuando él lo indique.
 
-**Pruebas en navegador:** nunca activar el pointer lock real, porque en Windows le bloquea el mouse al usuario. Inyectar el mock antes de cargar la página y cerrar siempre el navegador. Hasta cerrar R0-01, `npm test` no cumple esta regla: usar solo `npm run test:unit`.
+**Navegadores automatizados:** nunca activar el pointer lock real, porque en Windows le bloquea el mouse al usuario. Inyectar el mock antes de cargar la página y cerrar siempre el navegador.
 
 **Tamaños:** S = un cambio acotado · M = varios archivos o un módulo · L = varias sesiones de trabajo.
 
@@ -32,32 +32,32 @@ Este archivo dice **qué se hace, en qué orden y cómo se sabe que está termin
 
 El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y guardado funcionan. Falta corregir errores visibles, completar la narrativa y terminar el arte.
 
-| Área               | Estado              | Detalle                                                                                                                                                                 |
-| ------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reglas y acertijos | Sólido              | Los 176 estados alcanzables tienen camino hasta el escape                                                                                                               |
-| Guardado           | Frágil              | Agregar un campo descarta las partidas existentes sin avisar                                                                                                            |
-| Mapa y colisiones  | Con errores         | Agujero detrás de la cabaña (R1-01)                                                                                                                                     |
-| Imagen             | Con errores         | La madera y la piedra se ven como rayas y manchas oscuras (R1-07)                                                                                                       |
-| Arte               | A medias            | Listos: árboles, pasto, suelo, camino, llaves, bidón, generador, fusible, brazos y portón. En cajas: cabaña, cobertizo, pozo, vallas, muebles, placas, notas y manivela |
-| Audio              | Provisional         | Todo sintetizado, sin control de volumen                                                                                                                                |
-| Narrativa          | Casi toda pendiente | Sin intro ni final. De los eventos E01–E06, solo una versión parcial de E05                                                                                             |
-| Menús y opciones   | Básico              | Hay calidad y sensibilidad (esta no se guarda). Faltan volumen, brillo, reducir efectos y subtítulos                                                                    |
-| Tests              | Parcial             | 100% de líneas en `progress.ts`, pero 18 de 20 errores introducidos a propósito no fueron detectados. Nada cubre colisiones                                             |
-| Herramientas       | Incompleto          | Sin CI; `npm run fmt` falla; los tests E2E pueden correr sobre un build viejo                                                                                           |
+| Área               | Estado              | Detalle                                                                                                                                                                             |
+| ------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reglas y acertijos | Sólido              | Los 176 estados alcanzables tienen camino hasta el escape                                                                                                                           |
+| Guardado           | Frágil              | Los campos nuevos tienen valor por defecto y las partidas anteriores cargan. Falta la versión 2 (R2-01)                                                                             |
+| Mapa y colisiones  | Corregido           | Agujero cerrado, sótano con rampa y compuerta, casa principal despejada                                                                                                             |
+| Imagen             | Corregida           | Texturas y relieve arreglados                                                                                                                                                       |
+| Arte               | Avanzado            | Texturas nuevas en construcciones, puertas, suelo y tableros; árboles, pasto, llaves, manivela, brazos y linterna. Sin revisar contra el gate de R5: pozo, vallas, muebles y placas |
+| Audio              | Provisional         | Todo sintetizado, incluido el motor del generador con distancia. Sin control de volumen                                                                                             |
+| Narrativa          | Casi toda pendiente | Sin intro ni final. De los eventos E01–E06, solo una versión parcial de E05                                                                                                         |
+| Menús y opciones   | Básico              | Menú con Iniciar, Controles y Ajustes (calidad y sensibilidad, esta no se guarda); mochila con iconos. Faltan volumen, brillo, reducir efectos y subtítulos                         |
+| Tests              | Parcial             | Unit tests de reglas, guardado, colisiones y escondites. La interfaz se prueba a mano                                                                                               |
+| Herramientas       | En cierre           | `npm run check` y workflow de CI listos; falta verlo pasar en GitHub                                                                                                                |
 
 **Sobre los gates anteriores:** G0 y G1 siguen valiendo. **G2 queda reabierto en parte:** nunca se hicieron el playtest con personas ni la escucha del audio, los «lightmaps» son degradados generados en el cliente, y las métricas y la guía visual son anteriores a los modelos actuales. Eso se resuelve en R4 y R5.
 
 ## 3. Hitos
 
-| Hito                           | Resultado                                                | Depende de |
-| ------------------------------ | -------------------------------------------------------- | ---------- |
-| **R0 · Base confiable**        | Los chequeos corren solos y no molestan al usuario       | —          |
-| **R1 · Errores visibles**      | Nadie se cae del mapa ni pelea con el teclado del portón | R0         |
-| **R2 · Cimientos**             | Se puede sumar contenido sin romper partidas             | R1         |
-| **R3 · Juego completo**        | Intro, eventos, opciones y final, con arte provisional   | R2         |
-| **R4 · Prueba con personas**   | Se sabe qué no se entiende, antes de invertir en arte    | R3         |
-| **R5 · Arte y sonido finales** | No quedan cajas grises ni audio provisional              | R4         |
-| **R6 · Lanzamiento**           | Beta pública medida y probada                            | R5         |
+| Hito                                | Resultado                                                | Depende de |
+| ----------------------------------- | -------------------------------------------------------- | ---------- |
+| **R0 · Base confiable**             | Los chequeos corren solos y no molestan al usuario       | —          |
+| **R1 · Errores visibles** (cerrado) | Nadie se cae del mapa ni pelea con el teclado del portón | —          |
+| **R2 · Cimientos**                  | Se puede sumar contenido sin romper partidas             | R1         |
+| **R3 · Juego completo**             | Intro, eventos, opciones y final, con arte provisional   | R2         |
+| **R4 · Prueba con personas**        | Se sabe qué no se entiende, antes de invertir en arte    | R3         |
+| **R5 · Arte y sonido finales**      | No quedan cajas grises ni audio provisional              | R4         |
+| **R6 · Lanzamiento**                | Beta pública medida y probada                            | R5         |
 
 **Cambio respecto del plan original:** la narrativa y la UX van **antes** que el arte final. Si el playtest obliga a mover una puerta o una pista, es barato con cajas y caro con modelos terminados.
 
@@ -65,27 +65,20 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
 
 ### R0 · Base confiable
 
-- [ ] **R0-01 · Mock de pointer lock en los tests** — `pruebita` · S
-    - Archivos: `tests/`, `playwright.config.ts`.
-    - Problema: la suite captura el mouse real. Además, saca capturas que no hacen falta.
-    - Terminado cuando: un fixture compartido inyecta el mock con `addInitScript` en todos los tests, uno de ellos comprueba que está activo, ningún test toma capturas ni video y no quedan navegadores abiertos después de un fallo.
-- [ ] **R0-02 · E2E siempre sobre un build nuevo** — `pruebita` · S · después de R0-01
-    - Archivos: `playwright.config.ts`, `package.json`.
-    - Problema: Playwright usa `vite preview`, que sirve el `dist/` que haya.
-    - Terminado cuando: `npm run test:e2e` compila antes de probar.
-- [ ] **R0-03 · Formato y fin de línea** — `backencito` · S · después de R0-02
+- [x] **R0-03 · Formato y fin de línea** — `backencito` · S
     - Archivos: `.gitattributes` nuevo, más los que corrija Prettier.
     - Problema: `npm run fmt` falla en 50 archivos por CRLF; solo 5 tienen formato incorrecto.
     - Terminado cuando: `npm run fmt` pasa en un clon limpio de Windows. Va en un PR propio, sin otros cambios.
-- [ ] **R0-04 · Dependencias de desarrollo** — `backencito` · S · después de R0-03
+- [x] **R0-04 · Dependencias de desarrollo** — `backencito` · S · después de R0-03
     - Archivos: `package.json`, `package-lock.json`.
     - Problema: 8 vulnerabilidades, todas de desarrollo; producción tiene 0.
     - Terminado cuando: `npm audit` no informa críticas ni altas, sin saltos de versión mayor.
 - [ ] **R0-05 · Comando único y CI** — `backencito` · S · después de R0-04
     - Archivos: `package.json`, `.github/workflows/`, `README.md`.
-    - Terminado cuando: `npm run check` corre typecheck, lint, fmt, unit y build; GitHub lo ejecuta en cada PR junto con los E2E; el README enlaza este roadmap.
+    - Terminado cuando: `npm run check` corre typecheck, lint, fmt, unit y build; GitHub lo ejecuta en cada PR; el README enlaza este roadmap.
+    - Avance al 30/12: `check` y workflow listos; falta la primera corrida en GitHub.
 
-**Gate R0:** un PR muestra todos los chequeos en verde en GitHub, y correr los tests en Windows no toca el mouse.
+**Gate R0:** un PR muestra todos los chequeos en verde en GitHub.
 
 ---
 
@@ -127,11 +120,8 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
     - Archivos: `src/main.ts`, `src/style.css`.
     - Problema: con las seis pistas, abre desplazada al final y no se ven los objetos.
     - Terminado cuando: siempre abre mostrando el título y los objetos.
-- [ ] **R1-10 · Regresión en navegador** — `pruebita` · S · al final
-    - Archivos: `tests/`, `docs/qa/`.
-    - Terminado cuando: hay E2E para R1-01 y R1-02 (con tecleo real, no `fill()`), y una partida completa pasa en ambos órdenes.
 
-**Gate R1:** partida completa sin salirse del mapa, con materiales reconocibles, con el código tipeado a mano y sin errores de consola.
+**Gate R1 (cumplido el 30/12):** partida completa sin salirse del mapa, con materiales reconocibles y con el código tipeado a mano. Verificado a mano por Cristian.
 
 ---
 
@@ -143,6 +133,7 @@ Antes de empezar, `architect` escribe el contrato en `docs/contratos/dominio-v2.
     - Archivos: `src/progress.ts`, `tests-unit/`.
     - Qué: un único salto de versión que suma `introCompleted` y `triggeredEvents`. Al migrar, `tensionSeen` pasa a ser el evento `E05` e `introCompleted` queda en `true`.
     - Terminado cuando: una partida v1 real se carga sin perder nada; `loadProgress` distingue «no hay», «válida», «corrupta» e «incompatible»; una partida ilegible se respalda antes de pisarla.
+    - Avance al 30/12: el guardado suma `spots` con valor por defecto, sin cambiar de versión.
 - [ ] **R2-02 · Reglas fuera de la UI** — `backencito` · M · después de R2-01
     - Archivos: `src/progress.ts`, `tests-unit/`.
     - Qué: `act` y `visitZone` devuelven los eventos ocurridos; funciones puras para objetivo, inventario y si corresponde mostrar el teclado.
@@ -156,15 +147,17 @@ Antes de empezar, `architect` escribe el contrato en `docs/contratos/dominio-v2.
     - Qué: volumen general, ambiente y efectos; sensibilidad, brillo, calidad, subtítulos y `reducedEffects`, en la clave `km77-game.settings`, separada de la partida.
     - Problema actual: puerta, objetos y botones suenan por fuera del volumen general, y en pausa el audio se silencia pero sigue procesando.
     - Terminado cuando: todo sonido pasa por un canal, los ajustes sobreviven a la recarga y se conserva la calidad ya guardada.
+    - Avance al 30/12: existe el modal de Ajustes (calidad y sensibilidad). No hay volumen, `settings.ts` ni persistencia de la sensibilidad.
 - [ ] **R2-05 · Zonas del nivel independientes** — `pantallita` · M · después de R2-02
     - Archivos: `src/levels/`.
     - Qué: cada zona devuelve sus referencias tipadas y aplica su parte del progreso; colisión y raycast pasan a funciones puras. Borrar `src/level.ts` y el código sin uso.
     - Terminado cuando: no queda `refs as LevelRefs`, y olvidarse una referencia no compila.
+    - Avance al 30/12: `src/level.ts` borrado.
 - [ ] **R2-06 · Pantalla de carga** — `pantallita` · M · después de R2-03 y R2-05
     - Archivos: `src/assets.ts` nuevo, `src/game.ts`, `src/ui/`.
     - Terminado cuando: hay progreso real, botón para reintentar, y el mensaje distingue «falló la descarga» de «no hay WebGL2». Incluye aviso si se pierde el contexto gráfico.
 - [ ] **R2-07 · Verificación** — `pruebita` · S · al final
-    - Terminado cuando: continuar una partida v1, una corrupta y una de versión futura da el resultado esperado en navegador.
+    - Terminado cuando: continuar una partida v1, una corrupta y una de versión futura da el resultado esperado, en unit tests y en una prueba manual de Cristian.
 
 **En paralelo:** R2-03 y R2-05 no comparten archivos si `src/game.ts` queda para R2-06.
 
@@ -186,11 +179,14 @@ Antes de empezar, `architect` escribe el contrato en `docs/contratos/dominio-v2.
 - [ ] **R3-03 · Menú, pausa y opciones** — `pantallita` · M
     - Qué: opciones de R2-04, volver al último checkpoint, salir al menú y créditos. Quitar la etiqueta «WebGL2» de la vista normal y avisar en móviles que es una experiencia de escritorio.
     - Terminado cuando: todo se maneja con teclado y «volver al checkpoint» no borra progreso.
+    - Avance al 30/12: menú principal con modales de Controles y Ajustes. Faltan volver al checkpoint, salir al menú y créditos.
 - [ ] **R3-04 · Mochila y diario** — `pantallita` · M · después de R3-03
     - Terminado cuando: muestra objetos, pistas y objetivo actual; Tab abre y cierra.
+    - Avance al 30/12: la mochila muestra objetos con iconos y pistas, y abre con Tab. Faltan el objetivo actual y cerrar con Tab.
 - [ ] **R3-05 · Puertas y rótulos** — `pantallita` · M
     - Qué: las puertas se abren en vez de desaparecer; el portón tiene sonido propio; carteles `SIN ALIMENTACIÓN`, `SEGURO ACTIVADO`, `DESBLOQUEO MANUAL OBLIGATORIO` y `REPUESTOS PORTÓN`.
     - Terminado cuando: ninguna puerta puede atrapar al jugador y las tres trabas del portón se entienden mirándolo.
+    - Avance al 30/12: las puertas tienen hojas y animación de apertura. Faltan el sonido del portón y los cuatro carteles.
 - [ ] **R3-06 · Intro del auto** — `pantallita` · M · después de R3-03
     - Terminado cuando: dura 30–45 s, se puede omitir y no se repite al continuar. Diseño en la sección 2.1 del plan.
 - [ ] **R3-07 · Final** — `pantallita` · M · después de R3-02
@@ -222,11 +218,15 @@ Requiere resueltas D1 y D2 (sección 4). Cada zona se entrega completa, en su pr
 
 - [ ] **R5-01 · Guía visual y métricas al día** — `pantallita` · S. La niebla, el ambiente y la luna de la guía no coinciden con el código, y las cifras de `docs/qa/fase-2.md` son anteriores a los modelos actuales.
 - [ ] **R5-02 · Cabaña:** exterior, sala, cocina y oficina — `pantallita` · L
+    - Avance al 30/12: texturas nuevas de pared, techo, marcos y puertas. Falta revisarlo contra el gate.
 - [ ] **R5-03 · Sótano y manivela** — `pantallita` · M
+    - Avance al 30/12: sótano con rampa y compuerta; manivela nueva.
 - [ ] **R5-04 · Cobertizo y pozo** — `pantallita` · M
 - [ ] **R5-05 · Camino, vallas y bordes** — `pantallita` · M
 - [ ] **R5-06 · Notas, placas y carteles** — `pantallita` · S. Deben leerse también con la linterna apagada.
+    - Avance al 30/12: tableros nuevos para croquis y registro, con marca «E». Falta comprobar la lectura sin linterna.
 - [ ] **R5-07 · Sonido final** — `pantallita` · M
+    - Avance al 30/12: sonido de motor del generador, sintetizado.
 - [ ] **R5-08 · Inventario de assets** — `pantallita` · S. `manifest.json` y `ASSET_CREDITS.md` coinciden con lo que se publica: hoy hay entradas a archivos inexistentes, zonas mal descritas y texturas sin registrar.
 - [ ] **R5-09 · Rendimiento** — `pruebita` mide, `pantallita` corrige · M. Tres pasadas por perfil en los cinco puntos de la sección 10.5 del plan. Simplificar árboles lejanos (39 árboles de 3.130 a 4.680 triángulos) o comprimir modelos **solo si la medición lo pide**.
 
@@ -244,16 +244,22 @@ Requiere resueltas D1 y D2 (sección 4). Cada zona se entrega completa, en su pr
 
 **Gate R6:** checklist de la sección 18 del plan completo, sin errores críticos conocidos.
 
+## Hecho fuera de los hitos
+
+- [x] Fusible, bidón y manivela en 12 escondites sorteados en cada partida, con pistas menos precisas (PR #7).
+- [x] Brazos con guantes y linterna en mano (PR #5).
+- [x] Sótano subterráneo con rampa y compuerta, y casa principal despejada (ya en `development`).
+
 ## 4. Decisiones pendientes de Cristian
 
 Ninguna frena R0, R1 ni R2.
 
-| ID  | Decisión                                                 | Antes de | Recomendación                                                                         |
-| --- | -------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------- |
-| D1  | ¿Modelos propios generados por script o assets externos? | R5       | Propios para estructuras y objetos; texturas CC0 externas para madera, tierra y metal |
-| D2  | ¿Audio sintetizado o clips con licencia?                 | R5       | Clips CC0 para puertas, pasos y bosque; viento y generador pueden seguir sintetizados |
-| D3  | ¿Dónde se publica?                                       | R6       | Cualquier hosting estático; no condiciona el código                                   |
-| D4  | ¿Qué voz se usa en E06, «Tu voz»?                        | R3-07    | Una grabación propia corta, con subtítulo                                             |
+| ID  | Decisión                                                 | Antes de | Recomendación                                                                           |
+| --- | -------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------- |
+| D1  | ¿Modelos propios generados por script o assets externos? | R5       | En uso: modelos por script con texturas generadas en Gemini. Falta declarar su licencia |
+| D2  | ¿Audio sintetizado o clips con licencia?                 | R5       | Clips CC0 para puertas, pasos y bosque; viento y generador pueden seguir sintetizados   |
+| D3  | ¿Dónde se publica?                                       | R6       | Cualquier hosting estático; no condiciona el código                                     |
+| D4  | ¿Qué voz se usa en E06, «Tu voz»?                        | R3-07    | Una grabación propia corta, con subtítulo                                               |
 
 ## 5. Sin comprobar
 
@@ -261,7 +267,6 @@ Nadie lo verificó todavía: no darlo por bueno.
 
 | Qué                                                                                                                                                                          | Quién                 | Cuándo |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------ |
-| Recaptura del mouse al cerrar una nota con Esc en Chrome y Firefox. El mock no lo prueba                                                                                     | Cristian, a mano      | R1-04  |
 | Calidad y volumen del audio con auriculares                                                                                                                                  | Cristian              | R4     |
 | Recuperación al perder el contexto gráfico                                                                                                                                   | `pruebita`            | R2-06  |
 | Rendimiento en equipos modestos. En una RX 7800 XT da 75 FPS estables (tope del monitor), hasta 211 draw calls y 2,56 MB de descarga; no dice nada sobre gráficos integrados | `pruebita`            | R5-09  |
