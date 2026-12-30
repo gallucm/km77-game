@@ -288,6 +288,39 @@
             "dependencies": ["webgl2"]
         },
         {
+            "id": "K17-TEX-004",
+            "type": "texture",
+            "path": "public/assets/doors/puerta-cabana.webp",
+            "zone": "cabin-exterior",
+            "sizeBytes": 87718,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-doors.mjs de una imagen generada con Google Gemini por el usuario (assets/source/doors/), 30/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-005",
+            "type": "texture",
+            "path": "public/assets/doors/puerta-cobertizo.webp",
+            "zone": "shed",
+            "sizeBytes": 146286,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-doors.mjs de una imagen generada con Google Gemini por el usuario (assets/source/doors/), 30/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-006",
+            "type": "texture",
+            "path": "public/assets/doors/puerta-interior.webp",
+            "zone": "global",
+            "sizeBytes": 110114,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-doors.mjs de una imagen generada con Google Gemini por el usuario (assets/source/doors/), 30/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
             "id": "K17-AUD-001",
             "type": "audio",
             "path": "public/assets/audio/ambience.ogg",

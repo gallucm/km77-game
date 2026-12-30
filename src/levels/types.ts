@@ -1,13 +1,16 @@
 import type { AppBase, Color, Entity, StandardMaterial } from 'playcanvas';
 
+import type { FloorArea } from '../level-decoration';
 import type { TargetId } from '../progress';
 
 import type { Box, Point } from './common';
+import type { DoorHandle, DoorTextures } from './zones/doors';
 
 export interface LevelContext {
     app: AppBase;
     root: Entity;
     sky: Color;
+    doorTextures: DoorTextures;
     blockers: Box[];
     targets: Map<TargetId, Box>;
     ground: StandardMaterial;
@@ -32,14 +35,14 @@ export interface LevelContext {
     porchFloor: StandardMaterial;
     cabinFloor: StandardMaterial;
     basementFloor: StandardMaterial;
-    basementEntities: Entity[];
     primitive: (
         parent: Entity,
         name: string,
         surface: StandardMaterial,
         position: Point,
         size: Point,
-        type?: 'box' | 'cone' | 'cylinder'
+        type?: 'box' | 'cone' | 'cylinder',
+        floorArea?: FloorArea
     ) => Entity;
     solid: (name: string, surface: StandardMaterial, center: Point, size: Point) => Box;
     target: (id: TargetId, surface: StandardMaterial, center: Point, size: Point, blocks?: boolean) => Box;
@@ -48,7 +51,8 @@ export interface LevelContext {
 }
 
 export interface LevelRefs {
-    shedDoor: Box;
+    cabinDoor: DoorHandle;
+    shedDoor: DoorHandle;
     basementDoor: Box;
     shedKey: Box;
     basementKey: Box;
@@ -60,4 +64,10 @@ export interface LevelRefs {
     gateLamp: Entity;
     gate: Box;
     gateLight: Entity;
+    basementLight: Entity;
+    underground: Entity[];
+    /** Coloca la compuerta: 0 cerrada, 1 abierta del todo. */
+    poseHatch: (motion: number) => void;
+    /** Travesaño y colisiones de las hojas; habilitado solo con el sótano abierto. */
+    hatchBarrier: Entity;
 }

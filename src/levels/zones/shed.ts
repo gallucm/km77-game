@@ -1,8 +1,82 @@
 import { Color, Entity } from 'playcanvas';
-import type { ContainerResource } from 'playcanvas';
+import type { ContainerResource, StandardMaterial } from 'playcanvas';
 
 import { generatorPosition } from '../common';
 import type { LevelContext } from '../types';
+
+import { DOOR_ART, buildDoor, doorMaterial, facePanel } from './doors';
+import type { DoorHandle } from './doors';
+
+const DOOR = { x: 9, z: -4.87, width: 1.59, bottom: 0.008, top: 2.245, opening: 1.6 };
+
+// Candado y portacandado: contornos en píxeles de la imagen fuente del cobertizo.
+const LOCK_OUTLINES: [number, number][][] = [
+    [
+        [366, 785],
+        [505, 785],
+        [515, 778],
+        [515, 753],
+        [505, 745],
+        [366, 745]
+    ],
+    [
+        [466, 793],
+        [506, 793],
+        [505, 777],
+        [499, 768],
+        [490, 763],
+        [478, 764],
+        [470, 768],
+        [466, 776]
+    ],
+    [
+        [475, 838],
+        [498, 838],
+        [508, 830],
+        [512, 820],
+        [511, 793],
+        [462, 793],
+        [462, 820],
+        [466, 830]
+    ]
+];
+// Piezas macizas detrás de los contornos; sin textura hacen de candado.
+const LOCK_BODIES = [
+    [368, 747, 504, 783],
+    [466, 797, 508, 832]
+];
+
+/** El candado va aparte de las hojas: desaparece al abrir. */
+function buildLock(ctx: LevelContext, surface?: StandardMaterial): Entity {
+    const lock = new Entity('Candado del cobertizo');
+    ctx.root.addChild(lock);
+    // La hoja ocupa las columnas 62..802 y las filas 253..1284 de la imagen fuente.
+    const worldX = (px: number) => DOOR.x + DOOR.width * ((px - 62) / 740 - 0.5);
+    const worldY = (py: number) => DOOR.top - (DOOR.top - DOOR.bottom) * ((py - 253) / 1031);
+    for (const [left, top, right, bottom] of LOCK_BODIES) {
+        ctx.primitive(
+            lock,
+            'Herraje del candado',
+            ctx.metal,
+            [(worldX(left) + worldX(right)) / 2, (worldY(top) + worldY(bottom)) / 2, DOOR.z + 0.009],
+            [worldX(right) - worldX(left), worldY(top) - worldY(bottom), 0.018]
+        );
+    }
+    if (!surface) return lock;
+    for (const outline of LOCK_OUTLINES) {
+        facePanel(
+            ctx.app,
+            lock,
+            surface,
+            DOOR.z + 0.02,
+            1,
+            // En la textura el parche del candado empieza en (818, 0) y sale de (363, 742).
+            outline.map(([px, py]) => [worldX(px), worldY(py), px - 363 + 818, py - 742]),
+            DOOR_ART.shed.exterior.size
+        );
+    }
+    return lock;
+}
 
 function replaceModel(target: ReturnType<LevelContext['target']>, asset: ContainerResource, name: string): void {
     const visual = new Entity(name);
@@ -17,24 +91,48 @@ export function buildShed(
     fuelModel?: ContainerResource,
     equipment?: { generator?: ContainerResource; fuse?: ContainerResource }
 ): {
-    shedDoor: ReturnType<LevelContext['target']>;
+    shedDoor: DoorHandle;
     fuse: ReturnType<LevelContext['target']>;
     fuel: ReturnType<LevelContext['target']>;
     generatorLamp: ReturnType<LevelContext['primitive']>;
 } {
-    const { root, wood, dark, metal, marker, amber } = ctx;
+    const { root, wood, dark, metal, marker, amber, trim } = ctx;
 
     ctx.solid('Cobertizo oeste', wood, [6, 1.4, -7.5], [0.18, 2.8, 5]);
     ctx.solid('Cobertizo este', wood, [12, 1.4, -7.5], [0.18, 2.8, 5]);
     ctx.solid('Cobertizo fondo', wood, [9, 1.4, -10], [6.18, 2.8, 0.18]);
-    for (const x of [7, 11]) {
-        ctx.solid('Cobertizo frente', wood, [x, 1.4, -5], [2, 2.8, 0.18]);
+    for (const x of [7.1, 10.9]) {
+        ctx.solid('Cobertizo frente', wood, [x, 1.4, -5], [2.2, 2.8, 0.18]);
     }
-    ctx.solid('Dintel del cobertizo', wood, [9, 2.52, -5], [2, 0.55, 0.18]);
+    ctx.solid('Dintel del cobertizo', wood, [9, 2.52, -5], [DOOR.opening, 0.55, 0.18]);
+    // Marco apenas detrás de la cara de la puerta: las bisagras apoyan sobre él.
+    for (const side of [-1, 1]) {
+        const x = DOOR.x + side * (DOOR.opening / 2 + 0.07);
+        ctx.primitive(root, 'Jamba del cobertizo', trim, [x, 1.16, DOOR.z - 0.032], [0.14, 2.32, 0.06]);
+    }
+    ctx.primitive(root, 'Marco superior del cobertizo', trim, [DOOR.x, 2.305, DOOR.z - 0.032], [1.88, 0.12, 0.06]);
     ctx.solid('Techo cobertizo', dark, [9, 2.85, -7.5], [6.5, 0.16, 5.5]);
     ctx.primitive(root, 'Baliza del cobertizo', amber, [9, 2.48, -4.86], [0.36, 0.27, 0.14]);
     ctx.numberPlate('shed-plate', 11, 1.55, -4.8, 7);
-    const shedDoor = ctx.target('shed-door', dark, [9, 1.11, -5], [2, 2.22, 0.17], true);
+    const { shed, interior } = ctx.doorTextures;
+    const front = shed && doorMaterial('Puerta del cobertizo', shed);
+    const leaves = buildDoor(
+        ctx,
+        { id: 'shed-door', art: 'shed', ...DOOR },
+        front,
+        interior && doorMaterial('Interior de la puerta del cobertizo', interior)
+    );
+    const lock = buildLock(ctx, front);
+    const shedDoor: DoorHandle = {
+        ...leaves,
+        get open() {
+            return leaves.open;
+        },
+        set(open, animate) {
+            lock.enabled = !open;
+            leaves.set(open, animate);
+        }
+    };
     ctx.solid('Estante de fusibles', wood, [7.45, 0.55, -7.8], [0.95, 1.1, 0.58]);
     ctx.solid('Estante de herramientas', wood, [10.55, 0.6, -9.2], [1.1, 1.2, 0.55]);
     ctx.primitive(root, 'Herramientas colgadas', metal, [10.55, 1.35, -9.45], [0.9, 0.45, 0.08]);

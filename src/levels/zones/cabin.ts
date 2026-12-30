@@ -2,7 +2,11 @@ import { Entity } from 'playcanvas';
 import type { ContainerResource } from 'playcanvas';
 
 import { gable } from '../../level-decoration';
+import { HATCH, RAMP } from '../floor';
 import type { LevelContext, LevelRefs } from '../types';
+
+import { buildDoor, doorMaterial } from './doors';
+import { buildHatch } from './hatch';
 
 export interface CabinKeyModels {
     shed: ContainerResource;
@@ -16,10 +20,10 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
     ctx.solid('Cabaña lateral este', wood, [4, 1.5, -10.5], [0.18, 3, 9]);
     for (const x of [-2.55, 2.55]) {
         ctx.solid('Cabaña frente', wood, [x, 1.5, -6], [2.9, 3, 0.2]);
-        ctx.solid('Cabaña fondo', wood, [x, 1.5, -15], [2.9, 3, 0.2]);
     }
     ctx.solid('Dintel del porche', wood, [0, 2.67, -6], [2.25, 0.66, 0.2]);
-    ctx.solid('Dintel del sótano', wood, [0, 2.67, -15], [2.25, 0.66, 0.2]);
+    // La casa termina acá; el borde inferior cierra por dentro el hueco de la rampa.
+    ctx.solid('Cabaña fondo', wood, [0, 1.285, -15], [8, 3.43, 0.2]);
     ctx.solid('Techo cabaña', ceiling, [0, 3.05, -10.5], [8.5, 0.2, 9.4]);
     ctx.primitive(root, 'Ventana del porche', amber, [2.45, 1.7, -5.87], [1.28, 0.83, 0.05]);
     ctx.primitive(root, 'Alero del porche', dark, [0, 2.66, -5.26], [5.2, 0.15, 1.6]);
@@ -38,19 +42,40 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
     ctx.primitive(root, 'Chimenea', stone, [-1.75, 4.34, -12.3], [0.52, 1.36, 0.57]);
     ctx.primitive(root, 'Remate de chimenea', roof, [-1.75, 5.04, -12.3], [0.64, 0.14, 0.69]);
     ctx.primitive(root, 'Piso de porche', porchFloor, [0, 0.009, -5.15], [4.48, 0.02, 1.54]);
-    ctx.primitive(root, 'Tarima interior', ctx.cabinFloor, [0, 0.008, -10.5], [7.8, 0.02, 8.8]);
-    ctx.primitive(root, 'Dintel del marco exterior', trim, [0, 2.46, -5.81], [2.42, 0.16, 0.16]);
+    // Tarima en cuatro tramos alrededor del hueco de la compuerta.
+    const floor = { x: 0, z: -10.5, width: 7.8, depth: 8.8 };
+    const front = floor.z + floor.depth / 2;
+    const back = floor.z - floor.depth / 2;
+    const sideWidth = floor.width / 2 - RAMP.halfWidth;
+    const holeLength = RAMP.top - HATCH.end;
+    for (const [name, x, z, width, depth] of [
+        ['Tarima interior frente', 0, (front + RAMP.top) / 2, floor.width, front - RAMP.top],
+        ['Tarima interior fondo', 0, (HATCH.end + back) / 2, floor.width, HATCH.end - back],
+        ['Tarima interior oeste', -RAMP.halfWidth - sideWidth / 2, RAMP.top - holeLength / 2, sideWidth, holeLength],
+        ['Tarima interior este', RAMP.halfWidth + sideWidth / 2, RAMP.top - holeLength / 2, sideWidth, holeLength]
+    ] as const) {
+        ctx.primitive(root, name, ctx.cabinFloor, [x, 0.008, z], [width, 0.02, depth], 'box', floor);
+    }
+    ctx.primitive(root, 'Dintel del marco exterior', trim, [0, 2.38, -5.81], [2.42, 0.16, 0.16]);
     ctx.primitive(root, 'Marco ventana horizontal', trim, [2.45, 1.7, -5.833], [1.29, 0.065, 0.06]);
     ctx.primitive(root, 'Marco ventana vertical', trim, [2.45, 1.7, -5.832], [0.07, 0.83, 0.065]);
     ctx.primitive(root, 'Alféizar', trim, [2.45, 1.24, -5.81], [1.38, 0.11, 0.15]);
     ctx.primitive(root, 'Lámpara del comedor', roof, [0, 2.86, -10.45], [0.47, 0.22, 0.47], 'cylinder');
     ctx.primitive(root, 'Difusor ámbar', amber, [0, 2.73, -10.45], [0.4, 0.06, 0.4], 'cylinder');
+    const { cabin, interior } = ctx.doorTextures;
+    // Cara exterior apenas delante de las jambas: las bisagras apoyan sobre ellas.
+    const cabinDoor = buildDoor(
+        ctx,
+        { id: 'cabin-door', x: 0, z: -5.722, width: 2.05, bottom: 0.02, top: 2.3, opening: 2.2, art: 'cabin' },
+        cabin && doorMaterial('Puerta de la cabaña', cabin),
+        interior && doorMaterial('Interior de la puerta de la cabaña', interior)
+    );
     ctx.numberPlate('cabin-plate', -2.5, 1.55, -5.82, 4);
-    ctx.solid('Mesa de mapas', wood, [-2, 0.58, -9], [1.3, 1.16, 0.7]);
-    ctx.solid('Mesa de registros', wood, [2, 0.58, -9], [1.3, 1.16, 0.7]);
+    ctx.solid('Mesa de mapas', wood, [-2.35, 0.58, -9], [1.3, 1.16, 0.7]);
+    ctx.solid('Mesa de registros', wood, [2.35, 0.58, -9], [1.3, 1.16, 0.7]);
     for (const [id, x] of [
-        ['map', -2],
-        ['log', 2]
+        ['map', -2.35],
+        ['log', 2.35]
     ] as const) {
         const note = ctx.target(id, clue, [x, 1.4, -9], [0.53, 0.45, 0.18]);
         note.entity.render!.enabled = false;
@@ -73,7 +98,7 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
     // Sala: estufa, estantería y silla.
     ctx.solid('Estufa de sala', stone, [-3.15, 0.62, -8.1], [0.85, 1.24, 0.85]);
     ctx.primitive(root, 'Cañón de estufa', dark, [-3.15, 1.35, -8.1], [0.18, 0.35, 0.18], 'cylinder');
-    ctx.solid('Estantería de sala', wood, [3.15, 0.95, -8.2], [0.55, 1.9, 1.35]);
+    ctx.solid('Estantería de sala', wood, [3.15, 0.95, -7.7], [0.55, 1.9, 1.35]);
     ctx.solid('Silla de sala', wood, [-0.9, 0.42, -8.0], [0.42, 0.84, 0.42]);
     ctx.solid('Mesa de sala', wood, [-1.25, 0.4, -7.6], [1.35, 0.8, 0.75]);
 
@@ -104,7 +129,5 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
             ctx.primitive(root, 'Soporte de llave', trim, [x, 1.26, z - 0.045], [0.21, 0.32, 0.04]);
         }
     }
-    const basementDoor = ctx.target('basement-door', dark, [0, 1.1, -15], [2.2, 2.2, 0.18], true);
-
-    return { shedKey, basementKey, basementDoor };
+    return { cabinDoor, shedKey, basementKey, ...buildHatch(ctx) };
 }

@@ -1,15 +1,33 @@
-import { Color, Entity } from 'playcanvas';
-import type { AppBase, ContainerResource, StandardMaterial, Vec3, Texture } from 'playcanvas';
+import { Color, Entity, MeshInstance } from 'playcanvas';
+import type { AppBase, ContainerResource, Mesh, StandardMaterial, Vec3, Texture } from 'playcanvas';
 
-import { bakeBasementLightmap, bakeInteriorLightmap, paintMaterials } from '../level-decoration';
+import {
+    SURFACE_METERS,
+    bakeBasementLightmap,
+    bakeInteriorLightmap,
+    metricMesh,
+    paintMaterials
+} from '../level-decoration';
+import type { FloorArea } from '../level-decoration';
 import type { Progress, TargetId } from '../progress';
 
-import { AXES, GATE_Z, INTERACTION_RANGE, PLAYER_RADIUS, floorAt, material } from './common';
+import {
+    AXES,
+    GATE_Z,
+    INTERACTION_RANGE,
+    canWalk,
+    floorAt,
+    isInCabin,
+    material,
+    stepOffDoor,
+    stepOffHatch
+} from './common';
 import type { Box, Point } from './common';
 import type { LevelContext, LevelRefs } from './types';
 import { buildBasement } from './zones/basement';
 import { buildCabin } from './zones/cabin';
 import type { CabinKeyModels } from './zones/cabin';
+import type { DoorHandle, DoorTextures } from './zones/doors';
 import { buildGate } from './zones/gate';
 import { buildLighting } from './zones/lighting';
 import { buildPerimeter } from './zones/perimeter';
@@ -19,15 +37,20 @@ import { buildWell } from './zones/well';
 
 export * from './common';
 export type { LevelContext, LevelRefs } from './types';
+export type { DoorTextures } from './zones/doors';
 
 export interface LevelHandle {
-    canWalkAt(x: number, z: number): boolean;
+    canWalkAt(x: number, z: number, feet: number): boolean;
+    floorHeight(x: number, z: number, feet: number): number;
+    /** Dibuja el subsuelo si se puede ver (dentro o con la compuerta abierta) y lo ilumina dentro. */
+    setViewer(x: number, z: number, feet: number): void;
     getTarget(camera: Entity): TargetId | null;
     setProgress(progress: Progress): void;
+    /** Lugar libre para quien estorba a lo que abrió el último `setProgress`; `null` si no estorba. */
+    stepAside(x: number, z: number, feet: number): { x: number; z: number } | null;
     update(dt: number): void;
     settle(): void;
     basementAccessible(): boolean;
-    zones: { basement: { enabled: boolean } };
 }
 
 export function buildLevel(
@@ -38,7 +61,8 @@ export function buildLevel(
     grass?: ContainerResource,
     fuel?: ContainerResource,
     equipment?: { generator?: ContainerResource; fuse?: ContainerResource },
-    groundMaps?: { forestFloor?: Texture; road?: Texture }
+    groundMaps?: { forestFloor?: Texture; road?: Texture },
+    doorTextures: DoorTextures = {}
 ): LevelHandle {
     const root = app.root;
     const blockers: Box[] = [];
@@ -64,9 +88,7 @@ export function buildLevel(
     const green = material('Energía restaurada', new Color(0.25, 0.79, 0.44), 0.48);
     const amber = material('Baliza', new Color(0.96, 0.55, 0.25), 0.48);
 
-    const porchFloor = wood.clone();
-    porchFloor.name = 'Porche con luz horneada';
-    porchFloor.lightMap = paintMaterials(app, { ground, path, wood, metal, stone, plaster, ceiling, bark });
+    const porchLightmap = paintMaterials(app, { ground, path, wood, metal, stone, plaster, ceiling, bark });
     // Con las fotos el tinte solo atenúa para la noche; el color lo aporta la textura.
     if (groundMaps?.forestFloor) {
         ground.diffuseMap = groundMaps.forestFloor;
@@ -76,9 +98,11 @@ export function buildLevel(
         path.diffuseMap = groundMaps.road;
         path.diffuse = new Color(0.7, 0.69, 0.68);
     }
-    porchFloor.diffuseMap = wood.diffuseMap;
-    porchFloor.diffuseMapTiling.set(2, 1);
-    porchFloor.lightMapUv = 0;
+    // Los pisos se clonan ya pintados y guardan la luz horneada en UV1 (0..1 por cara).
+    const porchFloor = wood.clone();
+    porchFloor.name = 'Porche con luz horneada';
+    porchFloor.lightMap = porchLightmap;
+    porchFloor.lightMapUv = 1;
     porchFloor.update();
 
     const interiorLightmap = bakeInteriorLightmap(app);
@@ -86,19 +110,28 @@ export function buildLevel(
     const cabinFloor = wood.clone();
     cabinFloor.name = 'Tarima interior con luz horneada';
     cabinFloor.lightMap = interiorLightmap;
-    cabinFloor.diffuseMap = wood.diffuseMap;
-    cabinFloor.diffuseMapTiling.set(2, 2);
-    cabinFloor.lightMapUv = 0;
+    cabinFloor.lightMapUv = 1;
     cabinFloor.update();
     const basementFloor = stone.clone();
     basementFloor.name = 'Piso del sótano con luz horneada';
     basementFloor.lightMap = basementLightmap;
-    basementFloor.diffuseMap = stone.diffuseMap;
-    basementFloor.diffuseMapTiling.set(2, 2);
-    basementFloor.lightMapUv = 0;
+    basementFloor.lightMapUv = 1;
     basementFloor.update();
 
-    const basementEntities: Entity[] = [];
+    // Materiales con textura a escala física. El suelo y el camino se anclan aparte (perimeter.ts).
+    const metricSurfaces = new Map<StandardMaterial, number>([
+        [wood, SURFACE_METERS.wood],
+        [porchFloor, SURFACE_METERS.wood],
+        [cabinFloor, SURFACE_METERS.wood],
+        [stone, SURFACE_METERS.stone],
+        [basementFloor, SURFACE_METERS.stone],
+        [plaster, SURFACE_METERS.plaster],
+        [ceiling, SURFACE_METERS.ceiling],
+        [metal, SURFACE_METERS.metal],
+        [bark, SURFACE_METERS.bark]
+    ]);
+    // Mallas compartidas entre piezas iguales. El motor las libera al destruir sus entidades.
+    const meshes = new Map<string, Mesh>();
 
     function primitive(
         parent: Entity,
@@ -106,10 +139,22 @@ export function buildLevel(
         surface: StandardMaterial,
         position: Point,
         size: Point,
-        type: 'box' | 'cone' | 'cylinder' = 'box'
+        type: 'box' | 'cone' | 'cylinder' = 'box',
+        floorArea?: FloorArea
     ): Entity {
         const entity = new Entity(name);
-        entity.addComponent('render', { type, material: surface });
+        const meters = metricSurfaces.get(surface);
+        if (meters && type !== 'cone') {
+            const phase = position[1] - Math.floor(position[1] / meters) * meters;
+            // Los tramos de un mismo piso dependen de su posición: no comparten malla.
+            const patch = floorArea && { x: position[0], z: position[2], area: floorArea };
+            const key = `${type} ${size.join()} ${phase.toFixed(3)} ${meters} ${patch ? name : ''}`;
+            const mesh = meshes.get(key) ?? metricMesh(app, type, size, phase, meters, patch);
+            meshes.set(key, mesh);
+            entity.addComponent('render', { meshInstances: [new MeshInstance(mesh, surface)] });
+        } else {
+            entity.addComponent('render', { type, material: surface });
+        }
         entity.setLocalPosition(...position);
         entity.setLocalScale(...size);
         parent.addChild(entity);
@@ -160,6 +205,7 @@ export function buildLevel(
         app,
         root,
         sky,
+        doorTextures,
         blockers,
         targets,
         ground,
@@ -184,7 +230,6 @@ export function buildLevel(
         porchFloor,
         cabinFloor,
         basementFloor,
-        basementEntities,
         primitive,
         solid,
         target,
@@ -202,27 +247,18 @@ export function buildLevel(
     Object.assign(refs, buildTrees(ctx, forest));
     Object.assign(refs, buildLighting(ctx));
 
-    // Disable basement entities initially (lazy activation).
-    for (const entity of basementEntities) entity.enabled = false;
-
     const r = refs as LevelRefs;
-
-    const zones = { basement: { enabled: false } };
 
     let generatorRunning = false;
     let gateOpen = false;
     let gateMotion = 0;
+    let hatchOpen = false;
+    let hatchMotion = 0;
     let tensionSeen = false;
     let tensionTime = 0;
     let hasProgress = false;
-    let basementEnabled = false;
-
-    function enableBasement(): void {
-        if (basementEnabled) return;
-        for (const entity of basementEntities) entity.enabled = true;
-        basementEnabled = true;
-        zones.basement.enabled = true;
-    }
+    let openedDoors: DoorHandle[] = [];
+    let openedHatch = false;
 
     function rayDistance(box: Box, origin: Vec3, direction: Vec3): number {
         let near = 0;
@@ -250,6 +286,12 @@ export function buildLevel(
             r.gate.entity.setLocalPosition(0, 1.23 + gateMotion * 3, GATE_Z);
             r.gate.center[1] = 1.23 + gateMotion * 3;
         }
+        if (hatchOpen && hatchMotion < 1) {
+            hatchMotion = Math.min(1, hatchMotion + dt * 1.4);
+            r.poseHatch(hatchMotion);
+        }
+        r.cabinDoor.update(dt);
+        r.shedDoor.update(dt);
         if (tensionTime > 0) tensionTime = Math.max(0, tensionTime - dt);
         if (r.gateLight.light) {
             const pulse = tensionTime > 0 ? Math.sin((tensionTime / 1.35) * Math.PI) * 0.85 : 0;
@@ -258,9 +300,22 @@ export function buildLevel(
     }
 
     function setProgress(progress: Progress): void {
-        if (progress.doors.basement) enableBasement();
-        r.shedDoor.entity.enabled = !progress.doors.shed;
+        openedDoors = [];
+        for (const [door, open] of [
+            [r.cabinDoor, progress.doors.cabin],
+            [r.shedDoor, progress.doors.shed]
+        ] as const) {
+            if (open && !door.open) openedDoors.push(door);
+            door.set(open, hasProgress);
+        }
+        openedHatch = progress.doors.basement && !hatchOpen;
         r.basementDoor.entity.enabled = !progress.doors.basement;
+        hatchOpen = progress.doors.basement;
+        r.hatchBarrier.enabled = hatchOpen;
+        if (!hatchOpen || !hasProgress) {
+            hatchMotion = hatchOpen ? 1 : 0;
+            r.poseHatch(hatchMotion);
+        }
         r.shedKey.entity.enabled = !progress.items.shedKey;
         r.basementKey.entity.enabled = !progress.items.basementKey;
         r.fuse.entity.enabled = !progress.items.fuse;
@@ -282,17 +337,33 @@ export function buildLevel(
         update(0);
     }
 
-    function canWalkAt(x: number, z: number): boolean {
-        if (Math.abs(x) > 15.8 || z < -25.8 || z > 12.6) return false;
-        const feet = floorAt(x, z);
-        return !blockers.some(
-            ({ center, size, entity }) =>
-                entity.enabled &&
-                feet + 1.78 > center[1] - size[1] / 2 &&
-                feet + 0.08 < center[1] + size[1] / 2 &&
-                Math.abs(x - center[0]) < size[0] / 2 + PLAYER_RADIUS &&
-                Math.abs(z - center[2]) < size[2] / 2 + PLAYER_RADIUS
-        );
+    function stepAside(x: number, z: number, feet: number): { x: number; z: number } | null {
+        if (openedHatch) {
+            const free = stepOffHatch(x, z, feet);
+            if (free) return free;
+        }
+        for (const door of openedDoors) {
+            const free = stepOffDoor(x, z, feet, door);
+            if (free) return free;
+        }
+        return null;
+    }
+
+    let viewerInCabin = true;
+    let undergroundDrawn = true;
+
+    function setViewer(x: number, z: number, feet: number): void {
+        const inside = isInCabin(x, z, feet);
+        if (inside !== viewerInCabin) {
+            viewerInCabin = inside;
+            r.basementLight.enabled = inside;
+        }
+        // Con la compuerta abierta el hueco también se ve desde la puerta de entrada.
+        const drawn = inside || hatchOpen;
+        if (drawn === undergroundDrawn) return;
+        undergroundDrawn = drawn;
+        // Solo el dibujo: las colisiones y los objetivos siguen activos.
+        for (const entity of r.underground) entity.render!.enabled = drawn;
     }
 
     function getTarget(camera: Entity): TargetId | null {
@@ -316,15 +387,17 @@ export function buildLevel(
     }
 
     return {
-        canWalkAt,
+        canWalkAt: (x, z, feet) => canWalk(blockers, x, z, feet, hatchOpen),
+        floorHeight: (x, z, feet) => floorAt(x, z, feet, hatchOpen),
+        setViewer,
         getTarget,
         setProgress,
+        stepAside,
         update,
         settle() {
             tensionTime = 0;
-            if (gateOpen) update(2);
+            update(2);
         },
-        basementAccessible: () => !r.basementDoor.entity.enabled,
-        zones
+        basementAccessible: () => !r.basementDoor.entity.enabled
     };
 }

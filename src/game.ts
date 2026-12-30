@@ -1,4 +1,5 @@
 import {
+    ADDRESS_CLAMP_TO_EDGE,
     AppBase,
     AppOptions,
     Asset,
@@ -18,7 +19,8 @@ import {
 } from 'playcanvas';
 import type { ContainerResource, Texture } from 'playcanvas';
 
-import { buildLevel, checkpoints, floorAt, getZone } from './levels';
+import { CAMERA_HEIGHT, buildLevel, checkpoints, getZone } from './levels';
+import type { DoorTextures } from './levels';
 import { createPlayerArms } from './player-arms';
 import type { Checkpoint, Progress, TargetId } from './progress';
 
@@ -38,7 +40,6 @@ export interface Game {
     getDiagnostics(): { drawCalls: number; width: number; height: number };
 }
 
-const CAMERA_HEIGHT = 1.68;
 const WALK_SPEED = 3.2;
 const RUN_SPEED = 5;
 const MOUSE_SENSITIVITY = 0.14;
@@ -60,7 +61,7 @@ function loadModel(app: AppBase, path: string): Promise<ContainerResource> {
     });
 }
 
-// Las texturas de color van en sRGB; sin ellas el suelo conserva la textura procedural.
+// Las texturas de color van en sRGB; sin ellas cada superficie usa su respaldo.
 function loadTexture(app: AppBase, path: string): Promise<Texture | undefined> {
     const url = `${import.meta.env.BASE_URL}assets/${path}`;
     return new Promise((resolve) => {
@@ -77,6 +78,21 @@ function loadTexture(app: AppBase, path: string): Promise<Texture | undefined> {
         app.assets.add(asset);
         app.assets.load(asset);
     });
+}
+
+// Recortes de una misma imagen: sin repetición, para que los bordes no tomen el lado opuesto.
+async function loadDoorTextures(app: AppBase): Promise<DoorTextures> {
+    const [cabin, shed, interior] = await Promise.all(
+        ['cabana', 'cobertizo', 'interior'].map(async (name) => {
+            const texture = await loadTexture(app, `doors/puerta-${name}.webp`);
+            if (texture) {
+                texture.addressU = ADDRESS_CLAMP_TO_EDGE;
+                texture.addressV = ADDRESS_CLAMP_TO_EDGE;
+            }
+            return texture;
+        })
+    );
+    return { cabin, shed, interior };
 }
 
 function addCabin(app: AppBase, resource: ContainerResource): void {
@@ -154,6 +170,7 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
         loadTexture(app, 'ground/suelo-bosque.webp'),
         loadTexture(app, 'ground/suelo-camino.webp')
     ]).then(([forestFloor, road]) => ({ forestFloor, road }));
+    const doorMaps = loadDoorTextures(app);
     const fuelAsset = loadModel(app, 'props/bidon-fuel.glb').catch((error: unknown) => {
         console.warn('Se usará el indicador de combustible de respaldo.', error);
         return undefined;
@@ -172,7 +189,7 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
     let arms: ReturnType<typeof createPlayerArms> | undefined;
     let level: ReturnType<typeof buildLevel>;
     try {
-        const [cabin, forest, keyModels, grass, fuel, equipment, armsModel, ground] = await Promise.all([
+        const [cabin, forest, keyModels, grass, fuel, equipment, armsModel, ground, doors] = await Promise.all([
             loadModel(app, 'cabana-g0.glb'),
             trees,
             keyAssets,
@@ -180,9 +197,10 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
             fuelAsset,
             equipmentAssets,
             armsAsset,
-            groundMaps
+            groundMaps,
+            doorMaps
         ]);
-        level = buildLevel(app, NIGHT_SKY, forest, keyModels, grass, fuel, equipment, ground);
+        level = buildLevel(app, NIGHT_SKY, forest, keyModels, grass, fuel, equipment, ground, doors);
         if (armsModel) arms = createPlayerArms(app, camera, armsModel);
         addCabin(app, cabin);
     } catch (error) {
@@ -227,6 +245,9 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
 
     app.on('update', (dt: number) => {
         level.update(dt);
+        const { x, y, z } = camera.getPosition();
+        const feet = y - CAMERA_HEIGHT;
+        level.setViewer(x, z, feet);
         if (!active || document.pointerLockElement !== canvas) return;
         if (keys.size === 0) {
             arms?.update(dt, 0);
@@ -238,14 +259,13 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
         const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? RUN_SPEED : WALK_SPEED;
         const distance = (speed * Math.min(dt, 0.05)) / Math.max(1, Math.hypot(side, forward));
         const angle = (yaw * Math.PI) / 180;
-        const { x, z } = camera.getPosition();
         const nextX = x + (side * Math.cos(angle) - forward * Math.sin(angle)) * distance;
         const nextZ = z - (side * Math.sin(angle) + forward * Math.cos(angle)) * distance;
-        const resolvedX = level.canWalkAt(nextX, z) ? nextX : x;
-        const resolvedZ = level.canWalkAt(resolvedX, nextZ) ? nextZ : z;
+        const resolvedX = level.canWalkAt(nextX, z, feet) ? nextX : x;
+        const resolvedZ = level.canWalkAt(resolvedX, nextZ, feet) ? nextZ : z;
 
         arms?.update(dt, Math.hypot(resolvedX - x, resolvedZ - z) / Math.max(dt, 0.001));
-        camera.setPosition(resolvedX, floorAt(resolvedX, resolvedZ) + CAMERA_HEIGHT, resolvedZ);
+        camera.setPosition(resolvedX, level.floorHeight(resolvedX, resolvedZ, feet) + CAMERA_HEIGHT, resolvedZ);
     });
 
     app.start();
@@ -261,7 +281,13 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
             const { x, y, z } = camera.getPosition();
             return { x, y, z, yaw, pitch };
         },
-        setProgress: level.setProgress,
+        setProgress(progress) {
+            level.setProgress(progress);
+            // Quien estorba a una puerta o a la compuerta que se abre se hace a un lado.
+            const { x, y, z } = camera.getPosition();
+            const free = level.stepAside(x, z, y - CAMERA_HEIGHT);
+            if (free) camera.setPosition(free.x, y, free.z);
+        },
         getTarget() {
             return active ? level.getTarget(camera) : null;
         },
@@ -275,7 +301,7 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
             yaw = checkpoint.yaw;
             pitch = 0;
             keys.clear();
-            camera.setPosition(checkpoint.x, floorAt(checkpoint.x, checkpoint.z) + CAMERA_HEIGHT, checkpoint.z);
+            camera.setPosition(checkpoint.x, checkpoint.feet + CAMERA_HEIGHT, checkpoint.z);
             camera.setEulerAngles(pitch, yaw, 0);
         },
         setSensitivity(value) {

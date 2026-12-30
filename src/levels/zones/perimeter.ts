@@ -7,10 +7,10 @@ import { buildGrass } from './grass';
 import type { GroundStrip } from './grass';
 
 const floors: GroundStrip[] = [
-    { name: 'Suelo sur', x: 0, z: 1.95, width: 42, depth: 34.1 },
-    { name: 'Suelo oeste', x: -11.8, z: -20.1, width: 18.4, depth: 10.2 },
-    { name: 'Suelo este', x: 11.8, z: -20.1, width: 18.4, depth: 10.2 },
-    { name: 'Suelo norte', x: 0, z: -31.6, width: 42, depth: 12.8 }
+    { name: 'Suelo sur', x: 0, z: 4.7, width: 42, depth: 28.6 },
+    { name: 'Suelo oeste', x: -10.96, z: -12.35, width: 20.08, depth: 5.5 },
+    { name: 'Suelo este', x: 10.96, z: -12.35, width: 20.08, depth: 5.5 },
+    { name: 'Suelo norte', x: 0, z: -26.55, width: 42, depth: 22.9 }
 ];
 
 const roads: GroundStrip[] = [
@@ -36,7 +36,7 @@ function worldTiled(surface: StandardMaterial, { x, z, width, depth }: Omit<Grou
 export function buildPerimeter(ctx: LevelContext, grass?: ContainerResource): Partial<LevelRefs> {
     const { root, ground, path, dark } = ctx;
 
-    // Cuatro sectores dejan libre el hueco bajo la cabaña.
+    // Cuatro sectores dejan libre solo el hueco de la rampa, dentro de la cabaña.
     for (const piece of floors) {
         const { name, x, z, width, depth } = piece;
         ctx.primitive(root, name, worldTiled(ground, piece), [x, -0.16, z], [width, 0.3, depth]);

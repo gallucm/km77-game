@@ -164,6 +164,16 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 - **Uso**: vista en primera persona, con las manos levantadas, la derecha un poco más adelante y balanceo procedural por brazo.
 - **Estado**: geometría y jerarquía inspeccionadas.
 
+### K17-TEX-004 a K17-TEX-006 — Puertas de la cabaña y del cobertizo
+
+- **Archivos**: `public/assets/doors/puerta-cabana.webp`, `puerta-cobertizo.webp` y `puerta-interior.webp`.
+- **Formato**: WebP opaco, 87.718, 146.286 y 110.114 bytes.
+- **Origen**: derivadas con `scripts/generate-doors.mjs` de imágenes generadas con Google Gemini por el usuario (`assets/source/doors/`). En la del cobertizo el candado se separa en un parche y en la interior se borra el pasador pintado.
+- **Licencia**: no hay una licencia declarada para las imágenes fuente. Pendiente revisar los términos de Google Gemini antes del lanzamiento.
+- **Fecha de incorporación**: 30/12/2026.
+- **Uso**: puertas de dos hojas de la cabaña y del cobertizo. Sin ellas quedan hojas lisas de madera.
+- **Estado**: pendiente de verificar en el juego.
+
 ## Optimización de peso (30/12/2026)
 
 Brazos, props y llaves se procesan con `scripts/optimize-glb.mjs`: vértices soldados y normales en 8 bits (`KHR_mesh_quantization`, sin decodificador). Hay que volver a correrlo si un generador de Python reescribe esos archivos. Las imágenes de `assets/source/` están reducidas; los originales se guardan fuera del repositorio.
