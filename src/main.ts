@@ -1,4 +1,5 @@
 import { createAmbience } from './ambience';
+import { renderBackpack } from './backpack';
 import { labels, notes } from './field-notes';
 import { createGame } from './game';
 import { act, clearProgress, createProgress, loadProgress, saveProgress, visitZone } from './progress';
@@ -33,10 +34,25 @@ const code = document.querySelector<HTMLInputElement>('#code')!;
 const codeResult = document.querySelector<HTMLElement>('#code-result')!;
 const closeInspection = document.querySelector<HTMLButtonElement>('#close-inspection')!;
 const sensitivity = document.querySelector<HTMLInputElement>('#sensitivity')!;
-const sensitivityControl = document.querySelector<HTMLElement>('#sensitivity-control')!;
-const qualityControl = document.querySelector<HTMLElement>('#quality-control')!;
+const settingsStatus = document.querySelector<HTMLElement>('#settings-status')!;
+const settingsFields = document.querySelector<HTMLElement>('#settings-fields')!;
 const qualitySelect = document.querySelector<HTMLSelectElement>('#quality')!;
 const flashlight = document.querySelector<HTMLElement>('#flashlight')!;
+
+// Fuera de boot: los modales del menú abren sin la escena. Cerrarlos vuelve al menú, sin capturar el mouse.
+function bindMenuDialog(openSelector: string, dialogSelector: string): void {
+    const opener = document.querySelector<HTMLButtonElement>(openSelector)!;
+    const dialog = document.querySelector<HTMLDialogElement>(dialogSelector)!;
+    const close = dialog.querySelector<HTMLButtonElement>('[data-close]')!;
+    opener.addEventListener('click', () => {
+        dialog.showModal();
+        close.focus();
+    });
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => opener.focus());
+}
+bindMenuDialog('#open-controls', '#controls');
+bindMenuDialog('#open-settings', '#settings');
 
 type Quality = Parameters<Awaited<ReturnType<typeof createGame>>['setQuality']>[0];
 const qualityKey = 'km77-game.quality';
@@ -53,22 +69,6 @@ function readStorage(): Storage | null {
     }
 }
 
-function inventoryText(progress: Progress): string {
-    const { items, generator, gate } = progress;
-    const belongings = [
-        items.shedKey && 'Llave del cobertizo',
-        items.basementKey && 'Llave del sótano',
-        items.fuse && !generator.fuseInstalled && 'Fusible',
-        items.fuelCan && !generator.fuelAdded && 'Bidón',
-        items.gateCrank && !gate.crankInstalled && 'Manivela'
-    ].filter(Boolean);
-    const discoveries = progress.clues.flatMap((clue) => {
-        const note = notes[clue];
-        return note ? [note.title + '\n' + note.text] : [];
-    });
-    return ['Objetos: ' + (belongings.join(', ') || 'ninguno'), ...discoveries].join('\n\n');
-}
-
 async function boot() {
     const game = await createGame(canvas, preferWebGPU);
     const storage = readStorage();
@@ -81,6 +81,8 @@ async function boot() {
     let feedbackUntil = 0;
     let hasSave = saved !== null;
     let flashlightOn = false;
+    // Resultado del código aceptado: se muestra cuando vuelve el control, con la escena a la vista.
+    let acceptedMessage: string | null = null;
 
     const setFlashlight = (on: boolean) => {
         flashlightOn = on;
@@ -106,8 +108,9 @@ async function boot() {
 
     backend.textContent = game.backend;
     start.disabled = false;
-    sensitivityControl.hidden = false;
-    qualityControl.hidden = false;
+    settingsStatus.textContent = '';
+    settingsStatus.hidden = true;
+    settingsFields.hidden = false;
     game.setProgress(progress);
     game.setCheckpoint(progress.checkpoint);
 
@@ -124,6 +127,12 @@ async function boot() {
     };
     syncMenu();
 
+    const showMenu = () => {
+        menu.hidden = false;
+        syncMenu();
+        if (!document.hidden) (progress.escaped ? newGame : start).focus();
+    };
+
     const setActive = (next: boolean) => {
         if (next === active) return;
         active = next;
@@ -134,21 +143,24 @@ async function boot() {
         hud.hidden = !next;
         audio?.setActive(next);
         if (next) {
+            if (acceptedMessage) revealAccepted(acceptedMessage);
             if (!started && diagnostics) performance.mark('km77:control');
             started = true;
         } else if (!inspection.open) {
-            syncMenu();
-            if (!document.hidden) (progress.escaped ? newGame : start).focus();
+            showMenu();
         }
     };
 
     const pause = () => {
         setActive(false);
+        // Al cerrar una nota el menú queda oculto hasta saber si se recaptura el mouse.
+        if (!inspection.open && menu.hidden) showMenu();
         if (document.pointerLockElement === canvas) document.exitPointerLock();
     };
 
     const lockError = () => {
-        status.textContent = 'No se pudo capturar el mouse. Volvé a intentarlo.';
+        showMenu();
+        status.textContent = `No se pudo capturar el mouse. Presioná «${start.textContent}».`;
     };
 
     const resume = () => {
@@ -178,6 +190,15 @@ async function boot() {
         feedbackUntil = performance.now() + 4500;
     };
 
+    const revealAccepted = (message: string) => {
+        acceptedMessage = null;
+        if (progress.gate.open) {
+            game.setProgress(progress);
+            audio?.door();
+        }
+        announce(message);
+    };
+
     const commit = (next: Progress) => {
         if (next === progress) return;
         const returnEvent = next.tensionSeen && !progress.tensionSeen;
@@ -188,14 +209,19 @@ async function boot() {
             (next.gate.open && !progress.gate.open);
         const pickedUp = next.items !== progress.items;
         const startedGenerator = next.generator.running && !progress.generator.running;
+        // El portón que se abre desde el panel espera al control: si no, se anima detrás del modal.
+        const gateBehindDialog = inspection.open && next.gate.open && !progress.gate.open;
         progress = next;
-        game.setProgress(next);
+        if (!gateBehindDialog) game.setProgress(next);
         const savedNow = storage !== null && saveProgress(storage, next);
         if (savedNow) hasSave = true;
         saveStatus.textContent = savedNow ? '' : 'El navegador no pudo guardar el progreso.';
-        if (openedDoor) audio?.door();
+        if (openedDoor && !gateBehindDialog) audio?.door();
         if (pickedUp) audio?.pickup();
-        if (startedGenerator) audio?.button();
+        if (startedGenerator) {
+            audio?.button();
+            audio?.startEngine();
+        }
         if (returnEvent) {
             audio?.returnSound();
             announce('Un golpe seco suena a tu izquierda.');
@@ -203,10 +229,16 @@ async function boot() {
         if (next.escaped) pause();
     };
 
-    const showInspection = (title: string, text: string, useKeypad = false, documentStyle = false) => {
-        inspection.toggleAttribute('data-document', documentStyle);
+    const showInspection = (
+        title: string,
+        content: string | Node,
+        useKeypad = false,
+        look: 'plain' | 'document' | 'backpack' = 'plain'
+    ) => {
+        inspection.toggleAttribute('data-document', look === 'document');
+        inspection.toggleAttribute('data-backpack', look === 'backpack');
         inspectionTitle.textContent = title;
-        inspectionBody.textContent = text;
+        inspectionBody.replaceChildren(content);
         keypad.hidden = !useKeypad;
         keypad.reset();
         codeResult.textContent = '';
@@ -214,13 +246,8 @@ async function boot() {
         pause();
         if (useKeypad) code.focus();
         else closeInspection.focus();
-    };
-
-    const closeNote = () => {
-        inspection.close();
-        menu.hidden = false;
-        syncMenu();
-        resume();
+        inspectionBody.scrollTop = 0;
+        inspection.scrollTop = 0;
     };
 
     const handleInteraction = (target: TargetId) => {
@@ -228,7 +255,7 @@ async function boot() {
         commit(outcome.progress);
         const note = notes[target];
         if (note) {
-            showInspection(note.title, note.text, false, true);
+            showInspection(note.title, note.text, false, 'document');
         } else if (target === 'gate-panel') {
             showInspection(
                 'Panel del portón',
@@ -245,6 +272,8 @@ async function boot() {
         if (!progress.escaped && !window.confirm('¿Empezar de nuevo y reemplazar la partida guardada?')) return;
         if (storage) clearProgress(storage);
         progress = createProgress();
+        audio?.stopEngine();
+        acceptedMessage = null;
         game.setProgress(progress);
         game.setCheckpoint('spawn');
         setFlashlight(false);
@@ -267,22 +296,19 @@ async function boot() {
             // El ajuste aplicado sigue activo aunque falle la persistencia.
         }
     });
-    closeInspection.addEventListener('click', closeNote);
-    inspection.addEventListener('cancel', (event) => {
-        event.preventDefault();
-        closeNote();
-    });
+    closeInspection.addEventListener('click', () => inspection.close());
+    // Botón y Esc pasan por «close»: Chrome puede cerrar con Esc sin emitir «cancel».
+    inspection.addEventListener('close', resume);
     keypad.addEventListener('submit', (event) => {
         event.preventDefault();
         const outcome = act(progress, 'gate-panel', code.value);
         commit(outcome.progress);
         audio?.button();
-        codeResult.textContent = outcome.message;
         if (progress.gate.codeAccepted) {
-            inspectionBody.textContent = outcome.message;
-            keypad.hidden = true;
-            closeInspection.focus();
+            acceptedMessage = outcome.message;
+            inspection.close();
         } else {
+            codeResult.textContent = outcome.message;
             code.select();
         }
     });
@@ -296,7 +322,7 @@ async function boot() {
         if (!active || event.repeat) return;
         if (event.code === 'Tab') {
             event.preventDefault();
-            showInspection('Mochila y pistas', inventoryText(progress));
+            showInspection('Mochila y pistas', renderBackpack(progress), false, 'backpack');
         } else if (event.code === 'KeyF') {
             setFlashlight(!flashlightOn);
             audio?.flashlight();
@@ -364,4 +390,6 @@ async function boot() {
 void boot().catch((error: unknown) => {
     console.error(error);
     status.textContent = 'No se pudo cargar la escena 3D. Verificá WebGL2 y recargá la página.';
+    // Si la escena llegó a cargar, el mensaje ya está oculto y este texto no se ve.
+    settingsStatus.textContent = 'Sin escena 3D no hay ajustes para cambiar.';
 });

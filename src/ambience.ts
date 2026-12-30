@@ -1,10 +1,45 @@
-import { CAMERA_HEIGHT, generatorPosition, isIndoors } from './levels';
+import { CAMERA_HEIGHT, generatorPosition, isInCabin, isIndoors } from './levels';
 
 interface ListenerPose {
     x: number;
     y: number;
     z: number;
     yaw: number;
+}
+
+// Motor monocilíndrico chico: una explosión por pulso.
+const ENGINE = { seconds: 4, pulsesPerSecond: 29, level: 0.4 };
+// Metros desde el generador: fuera del cobertizo suena pleno hasta `full` y se apaga en `silent`.
+const ENGINE_REACH = { full: 4, silent: 7.5 };
+
+/** Bucle de explosiones con fuerza y compás apenas irregulares; las colas dan la vuelta. */
+function engineBuffer(context: BaseAudioContext): AudioBuffer {
+    const rate = context.sampleRate;
+    const length = ENGINE.seconds * rate;
+    const buffer = context.createBuffer(1, length, rate);
+    const samples = buffer.getChannelData(0);
+    const pulses = ENGINE.seconds * ENGINE.pulsesPerSecond;
+    for (let pulse = 0; pulse < pulses; pulse += 1) {
+        const start = Math.round(((pulse + (Math.random() - 0.5) * 0.08) * length) / pulses);
+        const strength = 0.8 + Math.random() * 0.35;
+        for (let i = 0; i < 0.06 * rate; i += 1) {
+            const t = i / rate;
+            // Los modos de 230 y 640 Hz y el chasquido se oyen en parlantes chicos.
+            const value =
+                0.7 * Math.sin(2 * Math.PI * 95 * t) * Math.exp(-55 * t) +
+                0.5 * Math.sin(2 * Math.PI * 230 * t) * Math.exp(-80 * t) +
+                0.3 * Math.sin(2 * Math.PI * 640 * t) * Math.exp(-140 * t) +
+                0.7 * (Math.random() * 2 - 1) * Math.exp(-110 * t);
+            samples[(start + i + length) % length] += value * strength * Math.min(1, t / 0.001);
+        }
+    }
+    let peak = 0;
+    for (let i = 0; i < length; i += 1) {
+        samples[i] += (Math.random() - 0.5) * 0.08;
+        peak = Math.max(peak, Math.abs(samples[i]));
+    }
+    for (let i = 0; i < length; i += 1) samples[i] /= peak;
+    return buffer;
 }
 
 export function createAmbience() {
@@ -37,16 +72,14 @@ export function createAmbience() {
     windSource.connect(windGain).connect(master);
     windSource.start();
 
-    const motor = context.createOscillator();
-    const motorFilter = context.createBiquadFilter();
-    const motorGain = context.createGain();
-    const motorPan = context.createStereoPanner();
-    motor.type = 'sawtooth';
-    motor.frequency.value = 52;
-    motorFilter.frequency.value = 160;
-    motorGain.gain.value = 0;
-    motor.connect(motorFilter).connect(motorGain).connect(motorPan).connect(master);
-    motor.start();
+    // Posición del oyente respecto del generador: brillo, volumen y paneo del motor.
+    const engineSound = engineBuffer(context);
+    const engineFilter = context.createBiquadFilter();
+    const engineGain = context.createGain();
+    const enginePan = context.createStereoPanner();
+    engineGain.gain.value = 0;
+    engineFilter.connect(engineGain).connect(enginePan).connect(master);
+    let stopCurrentEngine: (() => void) | undefined;
 
     let lastPose: ListenerPose | undefined;
     let stepDistance = 0;
@@ -128,6 +161,63 @@ export function createAmbience() {
         };
     }
 
+    /** Sin efecto si ya está en marcha. Con `cranking` arranca a tirones antes de agarrar. */
+    function startEngine(cranking: boolean) {
+        if (stopCurrentEngine || context.state !== 'running') return;
+        const now = context.currentTime;
+        const source = context.createBufferSource();
+        const envelope = context.createGain();
+        const wobble = context.createOscillator();
+        const wobbleDepth = context.createGain();
+        source.buffer = engineSound;
+        source.loop = true;
+        wobble.frequency.value = 1.7;
+        wobbleDepth.gain.value = 0.015;
+        wobble.connect(wobbleDepth).connect(source.playbackRate);
+        source.connect(envelope).connect(engineFilter);
+        envelope.gain.setValueAtTime(0, now);
+        if (cranking) {
+            // [segundos, velocidad, volumen]: dos tirones que no agarran, el tercero acelera y asienta.
+            const steps: [number, number, number][] = [
+                [0.06, 0.3, 0.5],
+                [0.35, 0.44, 0.55],
+                [0.58, 0.2, 0.03],
+                [0.75, 0.3, 0.6],
+                [1.05, 0.5, 0.65],
+                [1.27, 0.24, 0.05],
+                [1.4, 0.4, 0.75],
+                [1.85, 1.28, 1.2],
+                [2.35, 1, 1]
+            ];
+            source.playbackRate.setValueAtTime(0.28, now);
+            for (const [time, speed, volume] of steps) {
+                source.playbackRate.linearRampToValueAtTime(speed, now + time);
+                envelope.gain.linearRampToValueAtTime(volume, now + time);
+            }
+            // Roce de la cuerda de arranque en cada tirón.
+            for (const delay of [0, 0.68, 1.33]) noise(1500, 0.12, 0.22, engineFilter, delay, effectsBuffer);
+        } else {
+            envelope.gain.linearRampToValueAtTime(1, now + 0.3);
+        }
+        source.start(now);
+        wobble.start(now);
+        source.onended = () => {
+            source.disconnect();
+            envelope.disconnect();
+            wobble.disconnect();
+            wobbleDepth.disconnect();
+        };
+        stopCurrentEngine = () => {
+            source.stop();
+            wobble.stop();
+        };
+    }
+
+    function stopEngine() {
+        stopCurrentEngine?.();
+        stopCurrentEngine = undefined;
+    }
+
     function update(pose: ListenerPose, running: boolean) {
         if (context.state !== 'running') return;
         const now = context.currentTime;
@@ -151,8 +241,17 @@ export function createAmbience() {
         const distance = Math.hypot(dx, dz);
         const heading = (pose.yaw * Math.PI) / 180;
         const pan = (dx * Math.cos(heading) - dz * Math.sin(heading)) / Math.max(1, distance);
-        motorPan.pan.value = pan;
-        motorGain.gain.value = running ? 0.042 * Math.max(0, 1 - distance / 13) ** 2 : 0;
+        // Pleno en el cobertizo; la cabaña y el sótano lo tapan aunque estén cerca.
+        const feet = pose.y - CAMERA_HEIGHT;
+        const inCabin = isInCabin(pose.x, pose.z, feet);
+        const far = (distance - ENGINE_REACH.full) / (ENGINE_REACH.silent - ENGINE_REACH.full);
+        const fade = Math.min(1, Math.max(0, 1 - far));
+        const reach = inCabin ? 0 : inside ? 1 : fade * fade * (3 - 2 * fade);
+        enginePan.pan.setTargetAtTime(pan, now, 0.08);
+        engineGain.gain.setTargetAtTime(ENGINE.level * reach, now, 0.12);
+        engineFilter.frequency.setTargetAtTime(450 + 3050 * reach * reach, now, 0.12);
+        if (running) startEngine(false);
+        else stopEngine();
     }
 
     return {
@@ -162,6 +261,10 @@ export function createAmbience() {
         flashlight,
         pickup,
         returnSound,
+        startEngine() {
+            startEngine(true);
+        },
+        stopEngine,
         update,
         setActive(active: boolean) {
             master.gain.setTargetAtTime(active ? 1 : 0, context.currentTime, 0.04);

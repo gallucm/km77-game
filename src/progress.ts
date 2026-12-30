@@ -1,10 +1,10 @@
-const checkpoints = ['spawn', 'gate', 'cabin', 'shed', 'basement'] as const;
+const checkpoints = ['spawn', 'gate', 'cabin', 'shed', 'basement', 'woodpile'] as const;
 const clueTargets = ['entry-plate', 'cabin-plate', 'shed-plate', 'well-plate', 'map', 'log'] as const;
 const pickups = {
     'shed-key': { item: 'shedKey', checkpoint: 'cabin', message: 'Recogiste la llave del cobertizo.' },
     'basement-key': { item: 'basementKey', checkpoint: 'cabin', message: 'Recogiste la llave del sótano.' },
     fuse: { item: 'fuse', checkpoint: 'shed', message: 'Recogiste el fusible.' },
-    fuel: { item: 'fuelCan', checkpoint: 'cabin', message: 'Recogiste el bidón de combustible.' },
+    fuel: { item: 'fuelCan', checkpoint: 'woodpile', message: 'Recogiste el bidón de combustible.' },
     crank: { item: 'gateCrank', checkpoint: 'basement', message: 'Recogiste la manivela.' }
 } as const;
 
@@ -233,7 +233,8 @@ function isConsistent(progress: Progress): boolean {
         (!progress.escaped || gate.open) &&
         (!progress.tensionSeen || generator.running) &&
         (checkpoint !== 'shed' || doors.shed) &&
-        (checkpoint !== 'basement' || doors.basement)
+        (checkpoint !== 'basement' || doors.basement) &&
+        (checkpoint !== 'woodpile' || items.fuelCan)
     );
 }
 

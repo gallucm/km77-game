@@ -138,7 +138,8 @@ export function buildGateModel(
     app: AppBase,
     fixed: Entity,
     leaf: Entity,
-    crank: Entity,
+    /** `null` si la manivela instalada llega como GLB: no se genera la de respaldo. */
+    crank: Entity | null,
     iron: StandardMaterial,
     rubber: StandardMaterial
 ): void {
@@ -223,6 +224,7 @@ export function buildGateModel(
     }
     frame.attach(app, fixed);
 
+    if (!crank) return;
     const handle = new GateMesh();
     handle.pin(iron, [0, 0, -0.037], 0.032, 0.106, 12);
     handle.bar(steel, [0, 0, -0.087], [0.16, -0.113, -0.087], 0.046, 0.044);

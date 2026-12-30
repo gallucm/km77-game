@@ -1,11 +1,16 @@
 import { Color, Entity } from 'playcanvas';
+import type { ContainerResource } from 'playcanvas';
 
 import { GATE_Z } from '../common';
 import type { LevelContext } from '../types';
 
+import { createCrank } from './crank';
 import { buildGateModel } from './gate-model';
 
-export function buildGate(ctx: LevelContext): {
+export function buildGate(
+    ctx: LevelContext,
+    crankModel?: ContainerResource
+): {
     gate: ReturnType<LevelContext['solid']>;
     gateLamp: ReturnType<LevelContext['primitive']>;
     gateLight: ReturnType<LevelContext['pointLight']>;
@@ -31,7 +36,14 @@ export function buildGate(ctx: LevelContext): {
     const crankIndicator = new Entity('Manivela instalada');
     crankIndicator.setLocalPosition(-2.65, 1.54, -0.62);
     frame.addChild(crankIndicator);
-    buildGateModel(app, frame, leaf, crankIndicator, metal, dark);
+    buildGateModel(app, frame, leaf, crankModel ? null : crankIndicator, metal, dark);
+    if (crankModel) {
+        // La punta cuadrada entra en el seguro y el brazo apunta abajo y hacia afuera.
+        const model = createCrank(crankModel, 'Modelo de manivela instalada');
+        model.setLocalPosition(0, 0, -0.063);
+        model.setLocalEulerAngles(0, 0, -35.23);
+        crankIndicator.addChild(model);
+    }
     crankIndicator.enabled = false;
     const gateLamp = ctx.primitive(frame, 'Indicador del portón', red, [2.65, 1.728, -0.624], [0.10, 0.036, 0.025]);
 

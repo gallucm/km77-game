@@ -1,7 +1,7 @@
 // Reduce los GLB sin texturas pesadas: suelda vértices idénticos y guarda las normales en 8 bits
 // (KHR_mesh_quantization, soportada por PlayCanvas sin decodificador). Posiciones, UV y colores no cambian.
 // Uso: node scripts/optimize-glb.mjs. Volver a correrlo no modifica archivos ya optimizados;
-// hay que repetirlo si un generador de Python vuelve a escribir alguno.
+// hay que repetirlo si un generador vuelve a escribir alguno.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const ASSETS = new URL('../public/assets/', import.meta.url);
@@ -12,7 +12,8 @@ const FILES = [
     'props/fusible.glb',
     'props/generador.glb',
     'keys/cobertizo.glb',
-    'keys/sotano.glb'
+    'keys/sotano.glb',
+    'crank/manivela.glb'
 ];
 const COMPONENT_BYTES = { 5120: 1, 5121: 1, 5123: 2, 5125: 4, 5126: 4 };
 const COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
