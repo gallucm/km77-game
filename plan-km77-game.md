@@ -1,7 +1,7 @@
 # KILÓMETRO 17: EL PORTÓN — Plan maestro de desarrollo
 
 > **Versión:** 1.1 · **Fecha:** 10 de noviembre de 2026  
-> **Estado:** propuesta de preproducción, lista para delegar a Codex y agentes especializados.  
+> **Estado:** propuesta de preproducción, lista para delegar a los agentes de Claude Code.  
 > **Idioma del juego (MVP):** español · **Plataforma de lanzamiento:** navegador de escritorio.  
 > **Regla del proyecto:** primero un juego completo, pequeño y estable; después más contenido y efectos.
 
@@ -13,8 +13,8 @@ Este archivo es simultáneamente **Game Design Document (GDD)**, **Technical Des
 
 1. Mantener este documento como `plan-km77-game.md` en la carpeta del proyecto.
 2. Leer primero las secciones 1–7 para aceptar el alcance, y 8–14 para las restricciones técnicas.
-3. Crear `AGENTS.md`, `README.md`, `docs/decisions/`, `docs/qa/` y el código durante la fase 0.
-4. Encomendar a Codex **una fase y un entregable a la vez**; no pedir la creación integral del juego en una sola instrucción.
+3. Crear `CLAUDE.md`, `README.md`, `docs/decisions/`, `docs/qa/` y el código durante la fase 0.
+4. Encomendar a los agentes **una fase y un entregable a la vez**; no pedir la creación integral del juego en una sola instrucción.
 5. Cada PR debe contener evidencia: build, pruebas pertinentes, prueba real en navegador y métricas cuando afecte al render.
 6. No marcar un hito como terminado porque «el código compila»: debe ser **jugable, visible y comprobado**.
 
@@ -300,7 +300,7 @@ export function canOpenGate(progress: GameProgress): boolean {
 }
 ```
 
-**Aclaración:** es un contrato de dominio orientativo. Codex debe adaptar los tipos y los nombres al motor elegido y escribir tests antes de conectar la UI.
+**Aclaración:** es un contrato de dominio orientativo. La implementación debe adaptar los tipos y los nombres al motor elegido y escribir tests antes de conectar la UI.
 
 ### 5.7 Anti-softlocks (prioridad alta)
 
@@ -450,7 +450,7 @@ El estado de una misión debe pertenecer a la capa de **dominio**, no esconderse
 
 ```text
 kilometro-17/
-├── AGENTS.md
+├── CLAUDE.md
 ├── README.md
 ├── plan-km77-game.md
 ├── package.json
@@ -786,64 +786,9 @@ Si un hito se retrasa: **primero eliminar** efectos volumétricos, SSAO, eventos
 
 ---
 
-## 14. Estrategia de Codex y agentes especializados
+## 14. Agentes y forma de trabajo
 
-### 14.1 Responsabilidades sugeridas
-
-| Agente | Rol | Tipo de tarea |
-|---|---|---|
-| **Mr. Architect** | Arquitectura y límites del motor | ADR, lifecycle, contratos, estados, decisiones de dependencia |
-| **Mr. Frontend** (especializado en videojuegos) | Gameplay/render + UI | Controlador FPS, interacciones, scenes, HUD, menús |
-| **Mr. Backend** | Solo soporte técnico si surge necesidad | Persistencia, migración de formato, serialización; **no crear backend en MVP** |
-| **Agente QA / revisor** | Calidad independiente | Tests, Playwright, evidencias, bugs, benchmark |
-| **Agente de arte técnico** (si se crea) | Pipeline y optimización de recursos | Blender/export, GLB, materiales, lightmaps, culling |
-
-No asignar cinco agentes simultáneamente al mismo archivo. Delegar contratos pequeños y revisar integraciones entre worktrees/branches.
-
-### 14.2 Reglas para `AGENTS.md`
-
-Codex deberá crear un `AGENTS.md` que incluya **como mínimo**:
-
-```md
-# AGENTS.md — Kilómetro 17
-
-- Leer plan-km77-game.md antes de implementar una fase.
-- Trabajar solo el ticket solicitado. No introducir funcionalidades futuras.
-- TypeScript estricto. Sin `any` salvo justificación documentada.
-- Motor 3D único: PlayCanvas Engine. No sumar Three.js.
-- Backend fuera de alcance para MVP; guardar en navegador.
-- Gameplay y estado independientes del renderer/UI.
-- Mantener fallback WebGL2; no depender de WebGPU.
-- No crear por código assets «finales» de baja calidad si se pidieron assets curados.
-- No usar imágenes ni audios externos sin licencia registrada.
-- No incluir secretos, claves o APIs pagas en el cliente.
-- Para cerrar una tarea: typecheck, lint, tests, build, navegar, capturar evidencia.
-- Registrar resultados de performance si cambia escena, render o carga.
-- No declarar terminado si solo compila o muestra primitives sin gameplay pedido.
-- Si un requisito requiere un asset faltante: usar placeholder explícito y reportarlo.
-```
-
-Añadir comandos reales cuando exista `package.json`; no inventar scripts.
-
-### 14.3 Prompt inicial para Codex (copiar y pegar)
-
-> Leé íntegramente `plan-km77-game.md`. Tu objetivo actual es **solo FASE 0 / G0**. Usá PlayCanvas Engine standalone, Vite y TypeScript estricto, basándote en documentación actual del proyecto y APIs instaladas, no en recuerdos de versiones anteriores. Priorizá un proyecto ejecutable y mantenible: canvas, WebGL2 como base y WebGPU optativo con fallback, suelo/cámara controlable, botón iniciar que maneje el audio y pointer lock, estructura mínima, scripts de verificación y README. Creá `AGENTS.md` con las reglas del documento y ADR-001 a ADR-004. No implementes cabaña completa ni puzzles aún. Ejecutá build, typecheck/lint/tests disponibles y **abrí el juego en un navegador real**. Entregame archivos modificados, decisiones, evidencia de pruebas, limitaciones y pasos de ejecución. Si algo no pudiste comprobar, indicá exactamente qué.
-
-### 14.4 Plantilla de tarea de cada fase
-
-```text
-CONTEXTO: Kilómetro 17, plan-km77-game.md v1.1, fase [N], gate [GN].
-OBJETIVO: [un resultado observable].
-ALCANCE: [tickets exactos].
-NO HACER: [features fuera de alcance].
-ACEPTACIÓN: [pasos que un humano puede ejecutar y resultados esperados].
-PRUEBAS: unitarias, build, consola, interacción real y FPS si aplica.
-ENTREGA: diff, evidencia, riesgos, cambios al plan si se justifican.
-```
-
-### 14.5 Uso de herramientas para agentes
-
-La documentación oficial de PlayCanvas recomienda skills para proyectos de Engine/React y verificación con navegador. Comenzar con el starter oficial `npm create playcanvas@latest` y, si faltan las skills, evaluar `npx skills add playcanvas/skills` (revisar contenido antes de instalar). Las skills solo orientan a los agentes: **no sustituyen pruebas reales**. Para test interactivo, Playwright; para perfiles de CPU/GPU, DevTools y herramientas de PlayCanvas. Fuente [S6].
+El proyecto se trabaja con Claude Code y el equipo `architect`, `pantallita`, `backencito` y `pruebita`. Las reglas y el reparto de archivos están en [CLAUDE.md](CLAUDE.md). Las skills de PlayCanvas (`.claude/skills/`) solo orientan: **no sustituyen pruebas reales**.
 
 ---
 

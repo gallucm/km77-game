@@ -2,6 +2,7 @@ import { Color, Entity } from 'playcanvas';
 
 import { GATE_Z } from '../common';
 import type { LevelContext } from '../types';
+
 import { buildGateModel } from './gate-model';
 
 export function buildGate(ctx: LevelContext): {

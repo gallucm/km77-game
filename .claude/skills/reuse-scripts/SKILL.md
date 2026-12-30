@@ -26,7 +26,7 @@ Core exports that are not scripts include `CameraFrame` for post-processing, `Pi
 ## Integrate
 
 1. Read the source for exports, `@attribute` properties, defaults, and required components.
-2. Find its official example with `find-examples`, and copy the assets, layers, scene settings, and
+2. Find its official example in the Engine repository at the installed tag, and copy the assets, layers, scene settings, and
    render setup it depends on.
 3. Adapt configuration and extension points. If nothing fits, implement only the missing part and
    say what was missing.
@@ -35,6 +35,5 @@ Core exports that are not scripts include `CameraFrame` for post-processing, `Pi
 Keep a shipped script's input mapping and damping unless asked otherwise, and verify input
 directions with real input rather than deriving signs from memory.
 
-Grouped property updates differ by surface; preserve defaults you do not change. Read only the
-reference matching the code: [direct Engine](references/direct-engine.md),
-[React](references/react.md), or [Web Components](references/web-components.md).
+Grouped property updates differ by surface; preserve defaults you do not change. See
+[direct Engine](direct-engine.md) for how to attach a script.
