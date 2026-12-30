@@ -1,16 +1,63 @@
-import { Entity } from 'playcanvas';
+import { Color, Entity } from 'playcanvas';
 import type { ContainerResource } from 'playcanvas';
 
 import { gable } from '../../level-decoration';
+import { material } from '../common';
 import { HATCH, RAMP } from '../floor';
 import type { LevelContext, LevelRefs } from '../types';
 
-import { buildDoor, doorMaterial } from './doors';
+import { buildDoor, doorMaterial, facePanel } from './doors';
 import { buildHatch } from './hatch';
 
 export interface CabinKeyModels {
     shed: ContainerResource;
     basement: ContainerResource;
+}
+
+// Alto fijo; el ancho sale de la proporción de cada imagen, sin deformarla.
+const BOARD_HEIGHT = 0.7;
+// El respaldo sin imagen.
+const PLAIN_BOARD_WIDTH = 0.56;
+
+/** Un tablero pegado a la pared: la imagen recortada o, sin ella, una tabla con una hoja. */
+function buildBoard(ctx: LevelContext, id: 'map' | 'log', side: -1 | 1, width: number): void {
+    const { app, root, trim, clue } = ctx;
+    const texture = ctx.documentTextures[id];
+    if (!texture) {
+        ctx.primitive(root, 'Tablero', trim, [side * 3.89, 1.5, -9], [0.04, BOARD_HEIGHT, width]);
+        ctx.primitive(root, 'Hoja del documento', clue, [side * 3.865, 1.5, -9], [0.02, 0.56, 0.44]);
+        return;
+    }
+    const surface = material(`Tablero · ${id}`, new Color(0.92, 0.92, 0.92));
+    surface.diffuseMap = texture;
+    // Apenas se distingue sin linterna.
+    surface.emissive = new Color(1, 1, 1);
+    surface.emissiveMap = texture;
+    surface.emissiveIntensity = 0.12;
+    surface.opacityMap = texture;
+    surface.opacityMapChannel = 'a';
+    surface.alphaTest = 0.5;
+    surface.update();
+    const mount = new Entity(`Tablero · ${id}`);
+    mount.setLocalPosition(side * 3.895, 1.5, -9);
+    mount.setLocalEulerAngles(0, -side * 90, 0);
+    root.addChild(mount);
+    const x = width / 2;
+    const y = BOARD_HEIGHT / 2;
+    facePanel(
+        app,
+        mount,
+        surface,
+        0,
+        1,
+        [
+            [-x, -y, 0, 1],
+            [x, -y, 1, 1],
+            [x, y, 1, 0],
+            [-x, y, 0, 0]
+        ],
+        [1, 1]
+    );
 }
 
 export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<LevelRefs> {
@@ -93,21 +140,11 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
         ['map', -1],
         ['log', 1]
     ] as const) {
-        const note = ctx.target(id, clue, [side * 3.83, 1.5, -9], [0.18, 0.45, 0.53]);
+        const texture = ctx.documentTextures[id];
+        const width = texture ? (BOARD_HEIGHT * texture.width) / texture.height : PLAIN_BOARD_WIDTH;
+        const note = ctx.target(id, clue, [side * 3.83, 1.5, -9], [0.18, BOARD_HEIGHT, width]);
         note.entity.render!.enabled = false;
-        ctx.primitive(root, 'Soporte del documento', trim, [side * 3.87, 1.49, -9], [0.08, 0.46, 0.56]);
-        ctx.primitive(root, 'Hoja del documento', clue, [side * 3.815, 1.51, -9], [0.035, 0.39, 0.49]);
-        for (const [line, length] of [0.27, 0.33, 0.24, 0.32].entries()) {
-            // Para quien lee, la derecha es -z en la pared oeste y +z en la este.
-            const z = -9 + side * (length / 2 - 0.18);
-            ctx.primitive(
-                root,
-                'Marca del documento',
-                dark,
-                [side * 3.795, 1.59 - line * 0.052, z],
-                [0.004, 0.009, length]
-            );
-        }
+        buildBoard(ctx, id, side, width);
     }
     // Los únicos muebles: sostienen las llaves.
     ctx.solid('Estante de cocina', furniture, [-2.5, 0.55, -12], [1.12, 1.1, 0.58]);

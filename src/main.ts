@@ -4,6 +4,7 @@ import { labels, notes } from './field-notes';
 import { createGame } from './game';
 import { act, clearProgress, createProgress, loadProgress, saveProgress, visitZone } from './progress';
 import type { Progress, TargetId } from './progress';
+import { createReadMarks } from './read-marks';
 import './style.css';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas')!;
@@ -38,6 +39,7 @@ const settingsStatus = document.querySelector<HTMLElement>('#settings-status')!;
 const settingsFields = document.querySelector<HTMLElement>('#settings-fields')!;
 const qualitySelect = document.querySelector<HTMLSelectElement>('#quality')!;
 const flashlight = document.querySelector<HTMLElement>('#flashlight')!;
+const renderReadMarks = createReadMarks(document.querySelector<HTMLElement>('#read-marks')!);
 
 // Fuera de boot: los modales del menú abren sin la escena. Cerrarlos vuelve al menú, sin capturar el mouse.
 function bindMenuDialog(openSelector: string, dialogSelector: string): void {
@@ -359,6 +361,7 @@ async function boot() {
             const goal = progress.gate.open ? 'Cruzá el portón.' : 'Encontrá una forma de abrir el portón.';
             if (objective.textContent !== goal) objective.textContent = goal;
             if (feedback.textContent && time >= feedbackUntil) feedback.textContent = '';
+            renderReadMarks(game.getReadMarks());
         }
         const pose = diagnostics || (active && audio) ? game.getPose() : null;
         if (pose && active) audio?.update(pose, progress.generator.running);

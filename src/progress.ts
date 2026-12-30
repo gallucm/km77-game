@@ -1,14 +1,22 @@
 const checkpoints = ['spawn', 'gate', 'cabin', 'shed', 'basement', 'woodpile'] as const;
 const clueTargets = ['entry-plate', 'cabin-plate', 'shed-plate', 'well-plate', 'map', 'log'] as const;
 const pickups = {
-    'shed-key': { item: 'shedKey', checkpoint: 'cabin', message: 'Recogiste la llave del cobertizo.' },
-    'basement-key': { item: 'basementKey', checkpoint: 'cabin', message: 'Recogiste la llave del sótano.' },
-    fuse: { item: 'fuse', checkpoint: 'shed', message: 'Recogiste el fusible.' },
-    fuel: { item: 'fuelCan', checkpoint: 'woodpile', message: 'Recogiste el bidón de combustible.' },
-    crank: { item: 'gateCrank', checkpoint: 'basement', message: 'Recogiste la manivela.' }
+    'shed-key': { item: 'shedKey', message: 'Recogiste la llave del cobertizo.' },
+    'basement-key': { item: 'basementKey', message: 'Recogiste la llave del sótano.' },
+    fuse: { item: 'fuse', message: 'Recogiste el fusible.' },
+    fuel: { item: 'fuelCan', message: 'Recogiste el bidón de combustible.' },
+    crank: { item: 'gateCrank', message: 'Recogiste la manivela.' }
 } as const;
+// Zonas con escondites y el checkpoint que deja recoger algo en cada una.
+const zoneCheckpoints = { shed: 'shed', basement: 'basement', yard: 'woodpile' } as const;
+const zones = ['shed', 'basement', 'yard'] as const;
+const spotNumbers = [1, 2, 3, 4] as const;
+// Dónde estaba cada objeto antes del sorteo: las partidas guardadas sin `spots` siguen así.
+const fixedSpots = { fuse: 'shed-1', fuel: 'yard-1', crank: 'basement-1' } as const;
 
 export type Checkpoint = (typeof checkpoints)[number];
+type Zone = (typeof zones)[number];
+export type SpotId = `${Zone}-${(typeof spotNumbers)[number]}`;
 export type TargetId =
     | (typeof clueTargets)[number]
     | keyof typeof pickups
@@ -28,6 +36,7 @@ export interface Progress {
     tensionSeen: boolean;
     clues: TargetId[];
     checkpoint: Checkpoint;
+    spots: { fuse: SpotId; fuel: SpotId; crank: SpotId };
 }
 
 interface ActionResult {
@@ -39,7 +48,17 @@ const saveKey = 'km77-game.progress';
 const saveVersion = 1;
 const gateCode = '2471';
 
-export function createProgress(): Progress {
+/** Cada objeto va a una zona distinta y a uno de sus escondites. */
+function drawSpots(random: () => number): Progress['spots'] {
+    const free: Zone[] = [...zones];
+    const draw = (): SpotId => {
+        const [zone] = free.splice(Math.floor(random() * free.length), 1);
+        return `${zone}-${spotNumbers[Math.floor(random() * spotNumbers.length)]}`;
+    };
+    return { fuse: draw(), fuel: draw(), crank: draw() };
+}
+
+export function createProgress(random: () => number = Math.random): Progress {
     return {
         items: { shedKey: false, basementKey: false, fuse: false, fuelCan: false, gateCrank: false },
         doors: { cabin: false, shed: false, basement: false },
@@ -48,8 +67,18 @@ export function createProgress(): Progress {
         escaped: false,
         tensionSeen: false,
         clues: [],
-        checkpoint: 'spawn'
+        checkpoint: 'spawn',
+        spots: drawSpots(random)
     };
+}
+
+function zoneOf(spot: SpotId): Zone {
+    return spot.split('-')[0] as Zone;
+}
+
+// El patio no tiene puerta.
+function isZoneOpen(progress: Progress, zone: Zone): boolean {
+    return zone === 'yard' || progress.doors[zone];
 }
 
 function isClue(target: unknown): target is (typeof clueTargets)[number] {
@@ -58,6 +87,10 @@ function isClue(target: unknown): target is (typeof clueTargets)[number] {
 
 function isPickup(target: TargetId): target is keyof typeof pickups {
     return Object.hasOwn(pickups, target);
+}
+
+function isHidden(target: TargetId): target is keyof Progress['spots'] {
+    return Object.hasOwn(fixedSpots, target);
 }
 
 function canOpenGate(progress: Progress): boolean {
@@ -94,10 +127,10 @@ function actOnGenerator(progress: Progress): ActionResult {
     return {
         progress,
         message: generator.fuseInstalled
-            ? 'Falta combustible.'
+            ? 'No arranca. El tanque suena hueco.'
             : generator.fuelAdded
-              ? 'Falta el fusible.'
-              : 'Faltan un fusible y combustible.'
+              ? 'No arranca. En el tablero falta una pieza.'
+              : 'No arranca. El tanque suena hueco y en el tablero falta una pieza.'
     };
 }
 
@@ -119,7 +152,9 @@ function actOnCrank(progress: Progress): ActionResult {
     if (progress.gate.crankInstalled) {
         return updateGate(progress, { mechanicalLockReleased: true }, 'Liberaste el seguro manual.');
     }
-    if (!progress.items.gateCrank) return { progress, message: 'Falta la manivela del seguro.' };
+    if (!progress.items.gateCrank) {
+        return { progress, message: 'El seguro no cede con la mano. Hace falta algo para hacer palanca.' };
+    }
     return updateGate(progress, { crankInstalled: true }, 'Instalaste la manivela. Volvé a interactuar para girarla.');
 }
 
@@ -135,11 +170,14 @@ export function act(progress: Progress, target: TargetId, code?: string): Action
     if (isPickup(target)) {
         const pickup = pickups[target];
         if (progress.items[pickup.item]) return { progress, message: 'Ya recogiste este objeto.' };
-        if ((target === 'fuse' && !progress.doors.shed) || (target === 'crank' && !progress.doors.basement)) {
+        const zone = isHidden(target) ? zoneOf(progress.spots[target]) : null;
+        if (zone && !isZoneOpen(progress, zone)) {
             return { progress, message: 'Todavía no podés acceder a este objeto.' };
         }
+        // Las llaves están en la cabaña.
+        const checkpoint = zone ? zoneCheckpoints[zone] : 'cabin';
         return {
-            progress: { ...progress, items: { ...progress.items, [pickup.item]: true }, checkpoint: pickup.checkpoint },
+            progress: { ...progress, items: { ...progress.items, [pickup.item]: true }, checkpoint },
             message: pickup.message
         };
     }
@@ -197,8 +235,24 @@ function hasFlags<T extends Record<string, boolean>>(value: unknown, defaults: T
     );
 }
 
+function isSpotId(value: unknown): value is SpotId {
+    return zones.some((zone) => spotNumbers.some((number) => value === `${zone}-${number}`));
+}
+
+function hasSpots(value: unknown): value is Progress['spots'] {
+    if (!isRecord(value) || Object.keys(value).length !== Object.keys(fixedSpots).length) return false;
+    const { fuse, fuel, crank } = value;
+    return (
+        isSpotId(fuse) &&
+        isSpotId(fuel) &&
+        isSpotId(crank) &&
+        new Set([fuse, fuel, crank].map(zoneOf)).size === zones.length
+    );
+}
+
 function hasProgressShape(value: unknown): value is Progress {
-    const defaults = createProgress();
+    // Solo se comparan las claves: el sorteo da igual.
+    const defaults = createProgress(() => 0);
     return (
         isRecord(value) &&
         Object.keys(value).length === Object.keys(defaults).length &&
@@ -212,18 +266,21 @@ function hasProgressShape(value: unknown): value is Progress {
         value.clues.length <= clueTargets.length &&
         value.clues.every(isClue) &&
         new Set(value.clues).size === value.clues.length &&
-        checkpoints.some((checkpoint) => checkpoint === value.checkpoint)
+        checkpoints.some((checkpoint) => checkpoint === value.checkpoint) &&
+        hasSpots(value.spots)
     );
 }
 
 function isConsistent(progress: Progress): boolean {
-    const { items, doors, generator, gate, checkpoint } = progress;
+    const { items, doors, generator, gate, checkpoint, spots } = progress;
+    const accessible = (spot: SpotId) => isZoneOpen(progress, zoneOf(spot));
     return (
         (!doors.shed || items.shedKey) &&
         (!doors.basement || items.basementKey) &&
-        (!items.fuse || doors.shed) &&
-        (!items.gateCrank || doors.basement) &&
-        (!generator.fuseInstalled || items.fuse) &&
+        (!items.fuse || accessible(spots.fuse)) &&
+        (!items.fuelCan || accessible(spots.fuel)) &&
+        (!items.gateCrank || accessible(spots.crank)) &&
+        (!generator.fuseInstalled || (doors.shed && items.fuse)) &&
         (!generator.fuelAdded || (doors.shed && items.fuelCan)) &&
         (!generator.running || (generator.fuseInstalled && generator.fuelAdded)) &&
         (!gate.crankInstalled || items.gateCrank) &&
@@ -233,15 +290,14 @@ function isConsistent(progress: Progress): boolean {
         (!progress.escaped || gate.open) &&
         (!progress.tensionSeen || generator.running) &&
         (checkpoint !== 'shed' || doors.shed) &&
-        (checkpoint !== 'basement' || doors.basement) &&
-        (checkpoint !== 'woodpile' || items.fuelCan)
+        (checkpoint !== 'basement' || doors.basement)
     );
 }
 
-// Los guardados v1 anteriores a la puerta de la cabaña no traen doors.cabin.
-function withDefaultCabinDoor(value: unknown): unknown {
+// Los guardados v1 anteriores pueden no traer doors.cabin (puerta de la cabaña) ni spots (sorteo).
+function withDefaults(value: unknown): unknown {
     if (!isRecord(value) || !isRecord(value.doors)) return value;
-    return { ...value, doors: { cabin: false, ...value.doors } };
+    return { spots: fixedSpots, ...value, doors: { cabin: false, ...value.doors } };
 }
 
 export function loadProgress(storage: Storage): Progress | null {
@@ -250,7 +306,7 @@ export function loadProgress(storage: Storage): Progress | null {
         if (!raw || raw.length > 4096) return null;
         const data: unknown = JSON.parse(raw);
         if (!isRecord(data) || data.version !== saveVersion) return null;
-        const progress = withDefaultCabinDoor(data.progress);
+        const progress = withDefaults(data.progress);
         return hasProgressShape(progress) && isConsistent(progress) ? progress : null;
     } catch {
         return null;

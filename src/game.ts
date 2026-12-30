@@ -23,7 +23,7 @@ import type { ContainerResource, Texture } from 'playcanvas';
 
 import { createFlashlightCookie } from './flashlight-cookie';
 import { CAMERA_HEIGHT, buildLevel, checkpoints, getZone } from './levels';
-import type { DoorTextures, PhotoMaps } from './levels';
+import type { DocumentTextures, DoorTextures, PhotoMaps } from './levels';
 import { createPlayerArms } from './player-arms';
 import type { ArmMaps } from './player-arms';
 import type { Checkpoint, Progress, TargetId } from './progress';
@@ -36,6 +36,8 @@ export interface Game {
     getPose(): { x: number; y: number; z: number; yaw: number; pitch: number };
     setProgress(progress: Progress): void;
     getTarget(): TargetId | null;
+    /** Posición en pantalla (píxeles CSS) de las marcas «E» sobre lo legible cercano. */
+    getReadMarks(): { x: number; y: number }[];
     getZone(): 'gate' | 'exit' | null;
     setCheckpoint(id: Checkpoint): void;
     setSensitivity(value: number): void;
@@ -54,6 +56,8 @@ const BEAM_ORIGIN = new Vec3(0.14, -0.13, -0.12);
 const BEAM_TARGET = new Vec3(0, 0, -5);
 const BEAM_LAG = 0.35;
 const MAX_BEAM_LAG = 4;
+// Alrededor de la retícula no se dibujan marcas.
+const RETICLE_CLEARANCE = 48;
 const NIGHT_SKY = new Color(0.018, 0.028, 0.041);
 const MOVEMENT_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
 
@@ -112,6 +116,21 @@ async function loadArmMaps(app: AppBase): Promise<ArmMaps> {
         )
     );
     return { leather, leatherNormal, cloth, clothNormal, metal };
+}
+
+// Los genera scripts/generate-documents.mjs; sin ellos quedan hojas lisas.
+async function loadDocumentTextures(app: AppBase): Promise<DocumentTextures> {
+    const [map, log] = await Promise.all(
+        ['croquis', 'registro'].map(async (name) => {
+            const texture = await loadTexture(app, `documents/${name}.webp`);
+            if (texture) {
+                texture.addressU = ADDRESS_CLAMP_TO_EDGE;
+                texture.addressV = ADDRESS_CLAMP_TO_EDGE;
+            }
+            return texture;
+        })
+    );
+    return { map, log };
 }
 
 // Recortes de una misma imagen: sin repetición, para que los bordes no tomen el lado opuesto.
@@ -201,6 +220,7 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
     const photoMaps = loadPhotoMaps(app);
     const armMaps = loadArmMaps(app);
     const doorMaps = loadDoorTextures(app);
+    const documentMaps = loadDocumentTextures(app);
     const fuelAsset = loadModel(app, 'props/bidon-fuel.glb').catch((error: unknown) => {
         console.warn('Se usará el indicador de combustible de respaldo.', error);
         return undefined;
@@ -226,7 +246,7 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
     let level: ReturnType<typeof buildLevel>;
     let beamRest: Quat | undefined;
     try {
-        const [forest, keyModels, grass, fuel, equipment, armsModel, torchModel, skins, photos, doors] =
+        const [forest, keyModels, grass, fuel, equipment, armsModel, torchModel, skins, photos, doors, documents] =
             await Promise.all([
                 trees,
                 keyAssets,
@@ -237,9 +257,10 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
                 torchAsset,
                 armMaps,
                 photoMaps,
-                doorMaps
+                doorMaps,
+                documentMaps
             ]);
-        level = buildLevel(app, NIGHT_SKY, forest, keyModels, grass, fuel, equipment, photos, doors);
+        level = buildLevel(app, NIGHT_SKY, forest, keyModels, grass, fuel, equipment, photos, doors, documents);
         if (armsModel) {
             const gaits = { walk: WALK_SPEED, run: RUN_SPEED };
             arms = createPlayerArms(app, camera, armsModel, gaits, torchModel, skins);
@@ -367,6 +388,19 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
         },
         getTarget() {
             return active ? level.getTarget(camera) : null;
+        },
+        getReadMarks() {
+            const lens = camera.camera!;
+            const eye = camera.getPosition();
+            const { width, height } = device.clientRect;
+            const screen = new Vec3();
+            return level.getReadMarks(camera).flatMap((point) => {
+                const world = new Vec3(...point);
+                if (new Vec3().sub2(world, eye).dot(camera.forward) <= 0) return [];
+                const { x, y } = lens.worldToScreen(world, screen);
+                if (Math.hypot(x - width / 2, y - height / 2) < RETICLE_CLEARANCE) return [];
+                return [{ x, y }];
+            });
         },
         getZone() {
             const { x, z } = camera.getPosition();

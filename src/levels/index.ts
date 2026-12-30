@@ -1,5 +1,5 @@
-import { Color, Entity, MeshInstance } from 'playcanvas';
-import type { AppBase, ContainerResource, Mesh, StandardMaterial, Vec3, Texture } from 'playcanvas';
+import { Color, Entity, MeshInstance, Vec3 } from 'playcanvas';
+import type { AppBase, ContainerResource, Mesh, StandardMaterial, Texture } from 'playcanvas';
 
 import {
     SURFACE_METERS,
@@ -24,12 +24,15 @@ import {
     stepOffHatch
 } from './common';
 import type { Box, Point } from './common';
-import type { LevelContext, LevelRefs } from './types';
+import { placement } from './spots';
+import type { HiddenObject } from './spots';
+import type { DocumentTextures, LevelContext, LevelRefs } from './types';
 import { buildBasement } from './zones/basement';
 import { buildCabin } from './zones/cabin';
 import type { CabinKeyModels } from './zones/cabin';
 import type { DoorHandle, DoorTextures } from './zones/doors';
 import { buildGate } from './zones/gate';
+import { buildHidingProps } from './zones/hiding';
 import { buildLighting } from './zones/lighting';
 import { buildPerimeter } from './zones/perimeter';
 import { buildShed } from './zones/shed';
@@ -37,7 +40,18 @@ import { buildTrees } from './zones/trees';
 import { buildWell } from './zones/well';
 
 export * from './common';
-export type { LevelContext, LevelRefs } from './types';
+
+const READ_RANGE = 3;
+// Lo que se lee y hacia dónde mira cada cara.
+const READABLE: [TargetId, Point][] = [
+    ['map', [1, 0, 0]],
+    ['log', [-1, 0, 0]],
+    ['entry-plate', [0, 0, -1]],
+    ['cabin-plate', [0, 0, 1]],
+    ['shed-plate', [0, 0, 1]],
+    ['well-plate', [0, 0, 1]]
+];
+export type { DocumentTextures, LevelContext, LevelRefs } from './types';
 export type { DoorTextures } from './zones/doors';
 
 export interface LevelHandle {
@@ -46,6 +60,8 @@ export interface LevelHandle {
     /** Dibuja el subsuelo si se puede ver (dentro o con la compuerta abierta) y lo ilumina dentro. */
     setViewer(x: number, z: number, feet: number): void;
     getTarget(camera: Entity): TargetId | null;
+    /** Puntos sobre los documentos y placas que se ven de cerca, sin paredes en el medio. */
+    getReadMarks(camera: Entity): Point[];
     setProgress(progress: Progress): void;
     /** Lugar libre para quien estorba a lo que abrió el último `setProgress`; `null` si no estorba. */
     stepAside(x: number, z: number, feet: number): { x: number; z: number } | null;
@@ -93,7 +109,8 @@ export function buildLevel(
     fuel?: ContainerResource,
     equipment?: { generator?: ContainerResource; fuse?: ContainerResource; crank?: ContainerResource },
     photos: PhotoMaps = {},
-    doorTextures: DoorTextures = {}
+    doorTextures: DoorTextures = {},
+    documentTextures: DocumentTextures = {}
 ): LevelHandle {
     const root = app.root;
     const blockers: Box[] = [];
@@ -268,6 +285,7 @@ export function buildLevel(
         root,
         sky,
         doorTextures,
+        documentTextures,
         blockers,
         targets,
         ground,
@@ -310,8 +328,10 @@ export function buildLevel(
     Object.assign(refs, buildGate(ctx, equipment?.crank));
     Object.assign(refs, buildTrees(ctx, forest));
     Object.assign(refs, buildLighting(ctx));
+    const hiding = buildHidingProps(ctx);
 
     const r = refs as LevelRefs;
+    r.underground.push(...hiding.underground);
 
     let generatorRunning = false;
     let gateOpen = false;
@@ -324,9 +344,9 @@ export function buildLevel(
     let openedDoors: DoorHandle[] = [];
     let openedHatch = false;
 
-    function rayDistance(box: Box, origin: Vec3, direction: Vec3): number {
+    function rayDistance(box: Box, origin: Vec3, direction: Vec3, range = INTERACTION_RANGE): number {
         let near = 0;
-        let far = INTERACTION_RANGE;
+        let far = range;
         for (let index = 0; index < AXES.length; index += 1) {
             const axis = AXES[index];
             const min = box.center[index] - box.size[index] / 2;
@@ -363,7 +383,20 @@ export function buildLevel(
         }
     }
 
+    function place(box: Box, object: HiddenObject, progress: Progress): void {
+        const { position, yaw } = placement(progress.spots[object], object);
+        // La escala de la entidad es el tamaño sin girar; el volumen de puntería sigue al giro.
+        const { x, y, z } = box.entity.getLocalScale();
+        box.center = position;
+        box.size = yaw % 180 ? [z, y, x] : [x, y, z];
+        box.entity.setLocalPosition(...position);
+        box.entity.setLocalEulerAngles(0, yaw, 0);
+    }
+
     function setProgress(progress: Progress): void {
+        place(r.fuse, 'fuse', progress);
+        place(r.fuel, 'fuel', progress);
+        place(r.crank, 'crank', progress);
         openedDoors = [];
         for (const [door, open] of [
             [r.cabinDoor, progress.doors.cabin],
@@ -450,11 +483,29 @@ export function buildLevel(
         return id;
     }
 
+    function getReadMarks(camera: Entity): Point[] {
+        const origin = camera.getPosition();
+        return READABLE.flatMap(([id, normal]): Point[] => {
+            const box = targets.get(id)!;
+            const [x, y, z] = box.center;
+            const toCenter = new Vec3(x, y, z).sub(origin);
+            const distance = toCenter.length();
+            if (distance >= READ_RANGE || toCenter.dot(new Vec3(...normal)) >= 0) return [];
+            const direction = toCenter.normalize();
+            const hidden = blockers.some(
+                (blocker) =>
+                    blocker.entity.enabled && rayDistance(blocker, origin, direction, distance) < distance - 0.15
+            );
+            return hidden ? [] : [[x + normal[0] * 0.08, y + box.size[1] / 2 + 0.1, z + normal[2] * 0.08]];
+        });
+    }
+
     return {
         canWalkAt: (x, z, feet) => canWalk(blockers, x, z, feet, hatchOpen),
         floorHeight: (x, z, feet) => floorAt(x, z, feet, hatchOpen),
         setViewer,
         getTarget,
+        getReadMarks,
         setProgress,
         stepAside,
         update,

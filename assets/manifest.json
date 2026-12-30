@@ -323,12 +323,12 @@
         {
             "id": "K17-TEX-001",
             "type": "texture",
-            "path": "public/assets/textures/documents/",
+            "path": "public/assets/documents/",
             "zone": "cabin-interior",
-            "sizeBytes": null,
-            "license": "TBD",
-            "origin": "TBD (propio / escaneo)",
-            "status": "pendiente",
+            "sizeBytes": 215638,
+            "license": "sin declarar",
+            "origin": "imágenes generadas con Gemini, recortadas por scripts/generate-documents.mjs",
+            "status": "pendiente de verificar",
             "dependencies": ["webgl2"]
         },
         {

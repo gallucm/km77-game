@@ -11,7 +11,7 @@ export const notes: Partial<Record<TargetId, { title: string; text: string }>> =
     },
     log: {
         title: 'Registro de guardia',
-        text: 'Ronda nocturna. Salí por Inicio. Pasé por Luz antes de revisar Techo. Dejé Agua para el final.\n\nGenerador: revisar fusible y combustible.\n\n23:47. El conductor volvió a dejar a alguien en el portón.'
+        text: 'Ronda nocturna. Salí por Inicio. Pasé por Luz antes de revisar Techo. Dejé Agua para el final.\n\nLa máquina del cobertizo anda caprichosa: con el tanque seco y el tablero incompleto no hay caso.\n\n23:47. El conductor volvió a dejar a alguien en el portón.'
     }
 };
 

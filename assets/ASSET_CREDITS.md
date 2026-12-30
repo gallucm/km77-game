@@ -216,6 +216,14 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 
 Brazos, props, llaves y manivela se procesan con `scripts/optimize-glb.mjs`: vértices soldados y normales en 8 bits (`KHR_mesh_quantization`, sin decodificador). Hay que volver a correrlo si un generador reescribe esos archivos. Las imágenes de `assets/source/` están reducidas; los originales se guardan fuera del repositorio.
 
+### K17-TEX-001 — Tableros del croquis y del registro
+
+- **Archivos**: `public/assets/documents/croquis.webp` (801 × 640 px) y `registro.webp` (757 × 640 px), 215638 bytes en total.
+- **Origen**: imágenes generadas con Gemini (`assets/source/documents/`, reducidas a 1536 × 1152; original fuera del repositorio). `scripts/generate-documents.mjs` quita el fondo magenta y recorta al tablero.
+- **Licencia**: sin declarar.
+- **Uso**: tableros de las paredes laterales de la cabaña, de 0,70 m de alto y ancho según la imagen. Sin ellos queda una tabla con una hoja lisa.
+- **Estado**: pendiente de verificar en el juego.
+
 ## Iconos de la mochila (30/12/2026)
 
 `public/assets/icons/`: cinco WebP de 192 px (26774 bytes en total) renderizados desde los GLB de llaves, fusible, bidón y manivela con `scripts/generate-icons.mjs`. Heredan el origen y la licencia de cada modelo. Hay que regenerarlos si cambia alguno.
@@ -229,16 +237,15 @@ Brazos, props, llaves y manivela se procesan con `scripts/optimize-glb.mjs`: vé
 
 Tabla de recursos futuros referenciados en `manifest.json`. Fuentes sugeridas según sección 7.3 del plan: Poly Haven (CC0) y ambientCG (CC0). Otros requieren revisión individual.
 
-| ID          | Descripción                                  | Fuente sugerida                 | Licencia esperada   | Estado    |
-| ----------- | -------------------------------------------- | ------------------------------- | ------------------- | --------- |
-| K17-GLB-004 | Árbol variante 3 (bosque perimetral)         | Poly Haven / propio             | CC0 o propio        | pendiente |
-| K17-GLB-005 | Interior de cabaña (cocina, oficina, sótano) | Poly Haven / propio             | CC0 o propio        | pendiente |
-| K17-GLB-006 | Cobertizo                                    | Poly Haven / propio             | CC0 o propio        | pendiente |
-| K17-GLB-007 | Pozo                                         | Poly Haven / propio             | CC0 o propio        | pendiente |
-| K17-GLB-008 | Camino de tierra                             | Poly Haven / ambientCG / propio | CC0 o propio        | pendiente |
-| K17-GLB-009 | Portón de hierro                             | Poly Haven / propio             | CC0 o propio        | pendiente |
-| K17-TEX-001 | Documentos y notas legibles (set)            | propio (escaneo/diseño)         | propio del proyecto | pendiente |
-| K17-AUD-001 | Sonidos 3D y ambientación                    | revisión individual             | por definir         | pendiente |
+| ID          | Descripción                                  | Fuente sugerida                 | Licencia esperada | Estado    |
+| ----------- | -------------------------------------------- | ------------------------------- | ----------------- | --------- |
+| K17-GLB-004 | Árbol variante 3 (bosque perimetral)         | Poly Haven / propio             | CC0 o propio      | pendiente |
+| K17-GLB-005 | Interior de cabaña (cocina, oficina, sótano) | Poly Haven / propio             | CC0 o propio      | pendiente |
+| K17-GLB-006 | Cobertizo                                    | Poly Haven / propio             | CC0 o propio      | pendiente |
+| K17-GLB-007 | Pozo                                         | Poly Haven / propio             | CC0 o propio      | pendiente |
+| K17-GLB-008 | Camino de tierra                             | Poly Haven / ambientCG / propio | CC0 o propio      | pendiente |
+| K17-GLB-009 | Portón de hierro                             | Poly Haven / propio             | CC0 o propio      | pendiente |
+| K17-AUD-001 | Sonidos 3D y ambientación                    | revisión individual             | por definir       | pendiente |
 
 ## Compresión y decoders (pendiente)
 

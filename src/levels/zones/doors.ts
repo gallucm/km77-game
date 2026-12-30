@@ -117,7 +117,7 @@ export function facePanel(
     geometry.normals = corners.flatMap(() => [0, 0, facing]);
     geometry.uvs = corners.flatMap(([, , px, py]) => [px / width, py / height]);
     geometry.indices = corners.slice(2).flatMap((_, i) => (facing > 0 ? [0, i + 1, i + 2] : [0, i + 2, i + 1]));
-    const entity = new Entity('Cara de puerta');
+    const entity = new Entity('Cara plana');
     const mesh = Mesh.fromGeometry(app.graphicsDevice, geometry);
     entity.addComponent('render', { meshInstances: [new MeshInstance(mesh, surface, entity)] });
     entity.setLocalPosition(0, 0, z);

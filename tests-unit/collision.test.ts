@@ -12,15 +12,15 @@ import {
     checkpoints
 } from '../src/levels/floor.ts';
 import type { LevelHandle } from '../src/levels/index.ts';
-import { createProgress } from '../src/progress.ts';
 import type { Progress } from '../src/progress.ts';
 
 import { createLevel } from './support/level.ts';
+import { newGame } from './support/progress.ts';
 import { walkable } from './support/walk.ts';
 import type { Spot } from './support/walk.ts';
 
 function withDoors(cabin: boolean, shed: boolean, basement: boolean): Progress {
-    return { ...createProgress(), doors: { cabin, shed, basement } };
+    return { ...newGame(), doors: { cabin, shed, basement } };
 }
 
 const isUnder = (spot: Spot) => spot.feet < -0.01;
@@ -105,12 +105,12 @@ describe('colisiones del nivel', () => {
     });
 
     test('el portón cerrado impide llegar a la salida', () => {
-        const closed = spotsFrom(createProgress(), checkpoints.spawn);
+        const closed = spotsFrom(newGame(), checkpoints.spawn);
         assert.equal(
             closed.some((spot) => spot.z > 8),
             false
         );
-        const progress = createProgress();
+        const progress = newGame();
         progress.gate.open = true;
         assert.ok(near(spotsFrom(progress, checkpoints.spawn), 0, 10.5, 0));
     });
