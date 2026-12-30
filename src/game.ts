@@ -36,6 +36,7 @@ export interface Game {
     getPose(): { x: number; y: number; z: number; yaw: number; pitch: number };
     setProgress(progress: Progress): void;
     getTarget(): TargetId | null;
+    isCrankTurning(): boolean;
     /** Posición en pantalla (píxeles CSS) de las marcas «E» sobre lo legible cercano. */
     getReadMarks(): { x: number; y: number }[];
     getZone(): 'gate' | 'exit' | null;
@@ -341,7 +342,7 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
     });
 
     app.on('update', (dt: number) => {
-        level.update(dt);
+        level.update(dt, active);
         const { x, y, z } = camera.getPosition();
         const feet = y - CAMERA_HEIGHT;
         level.setViewer(x, z, feet);
@@ -388,6 +389,9 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
         },
         getTarget() {
             return active ? level.getTarget(camera) : null;
+        },
+        isCrankTurning() {
+            return level.crankTurning();
         },
         getReadMarks() {
             const lens = camera.camera!;

@@ -191,6 +191,7 @@ Antes de empezar, `architect` escribe el contrato en `docs/contratos/dominio-v2.
     - Terminado cuando: dura 30–45 s, se puede omitir y no se repite al continuar. Diseño en la sección 2.1 del plan.
 - [ ] **R3-07 · Final** — `pantallita` · M · después de R3-02
     - Terminado cuando: cruzar el portón dispara E06, fundido a negro, «Kilómetro 17 — 00:18», créditos y vuelta al menú.
+    - Avance al 30/12: modal de victoria con tiempo y ranking. Faltan E06, el fundido y los créditos.
 - [ ] **R3-08 · Verificación completa** — `pruebita` · M · al final
     - Terminado cuando: la matriz de la sección 15 del plan está ejecutada, con resultados en `docs/qa/`.
 
@@ -246,6 +247,8 @@ Requiere resueltas D1 y D2 (sección 4). Cada zona se entrega completa, en su pr
 
 ## Hecho fuera de los hitos
 
+- [x] Modal de victoria y ranking local de tiempos ([contrato](docs/contratos/ranking.md)). Falta la prueba manual: [docs/qa/victoria-y-ranking.md](docs/qa/victoria-y-ranking.md).
+- [x] Manivela del portón en dos pasos visibles, con animación de giro. Falta la prueba manual del sonido.
 - [x] Fusible, bidón y manivela en 12 escondites sorteados en cada partida, con pistas menos precisas (PR #7).
 - [x] Brazos con guantes y linterna en mano (PR #5).
 - [x] Sótano subterráneo con rampa y compuerta, y casa principal despejada (ya en `development`).
