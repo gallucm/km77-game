@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const ASSETS = new URL('../public/assets/', import.meta.url);
 const FILES = [
     'player/brazos.glb',
+    'player/linterna.glb',
     'props/bidon-fuel.glb',
     'props/fusible.glb',
     'props/generador.glb',

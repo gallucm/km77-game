@@ -237,9 +237,20 @@
             "type": "model",
             "path": "public/assets/player/brazos.glb",
             "zone": "player",
-            "sizeBytes": 484160,
+            "sizeBytes": 286832,
             "license": "propio del proyecto",
-            "origin": "Generado para Kilómetro 17 con scripts/generate-arms.py",
+            "origin": "Generado para Kilómetro 17 con scripts/generate-arms.mjs",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-GLB-017",
+            "type": "model",
+            "path": "public/assets/player/linterna.glb",
+            "zone": "player",
+            "sizeBytes": 221656,
+            "license": "propio del proyecto",
+            "origin": "Generado para Kilómetro 17 con scripts/generate-arms.mjs",
             "status": "inspeccionado",
             "dependencies": ["webgl2"]
         },
@@ -374,6 +385,39 @@
             "origin": "TBD (revisión individual de licencia)",
             "status": "pendiente",
             "dependencies": ["webaudio"]
+        },
+        {
+            "id": "K17-TEX-012",
+            "type": "texture",
+            "path": "public/assets/player/cuero-guante.webp",
+            "zone": "player",
+            "sizeBytes": 61272,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-arm-textures.mjs de una imagen generada con Google Gemini por el usuario (assets/source/player/), 30/12/2026; incluye cuero-guante-normal.webp (119718 bytes)",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-013",
+            "type": "texture",
+            "path": "public/assets/player/tela-campera.webp",
+            "zone": "player",
+            "sizeBytes": 32698,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-arm-textures.mjs de una imagen generada con Google Gemini por el usuario (assets/source/player/), 30/12/2026; incluye tela-campera-normal.webp (122650 bytes)",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-014",
+            "type": "texture",
+            "path": "public/assets/player/metal-linterna.webp",
+            "zone": "player",
+            "sizeBytes": 6442,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-arm-textures.mjs de una imagen generada con Google Gemini por el usuario (assets/source/player/), 30/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
         }
     ]
 }
