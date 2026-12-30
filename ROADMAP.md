@@ -95,7 +95,7 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
     - Archivos: `src/levels/index.ts`, `src/levels/common.ts`, `src/levels/zones/basement.ts`, `src/levels/zones/perimeter.ts`.
     - Problema: hasta abrir el sótano, sus muros y su piso están deshabilitados. Rodeando la cabaña, el jugador se hunde bajo tierra (confirmado en navegador). Si abre el sótano desde ahí, los muros aparecen alrededor y puede quedar trabado (visto en simulación).
     - Terminado cuando: la colisión del sótano está siempre activa; no se puede entrar desde afuera ni con la puerta cerrada ni abierta; «Nuevo juego» deja el mapa igual que una carga limpia; la manivela no se ve ni se puede apuntar con el sótano cerrado.
-- [ ] **R1-02 · Teclado del portón** — `pantallita` · S
+- [x] **R1-02 · Teclado del portón** — `pantallita` · S
     - Archivos: `src/main.ts`.
     - Problema: al abrir el panel con E se escribe una «e». Tipear `2471` deja `e247` y el código se rechaza (confirmado en navegador).
     - Terminado cuando: el campo abre vacío y tipear `2471` con teclas reales funciona a la primera.
@@ -103,27 +103,27 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
     - Archivos: `src/game.ts`, `public/assets/cabana-g0.glb`, `assets/manifest.json`, `assets/ASSET_CREDITS.md`.
     - Problema: el modelo de la fase 0 sigue cargándose y viéndose fuera de la valla. Si falla su descarga, el juego no arranca (confirmado en navegador).
     - Terminado cuando: no se descarga ni se ve, y ningún modelo faltante impide jugar.
-- [ ] **R1-04 · Cerrar notas sin parpadeo ni bloqueo** — `pantallita` · S · después de R1-02
+- [x] **R1-04 · Cerrar notas sin parpadeo ni bloqueo** — `pantallita` · S · después de R1-02
     - Archivos: `src/main.ts`, `index.html`.
     - Problema: al cerrar con Esc, el navegador puede negarse a recapturar el mouse; el menú aparece un instante; el lector de pantalla no lee el texto de la nota.
     - Terminado cuando: si la captura falla queda «Reanudar» enfocado, el menú no parpadea y el diálogo tiene `aria-describedby`. La captura real la prueba Cristian (sección 5).
-- [ ] **R1-05 · Checkpoint del bidón** — `backencito` · S
+- [x] **R1-05 · Checkpoint del bidón** — `backencito` · S
     - Archivos: `src/progress.ts`, `tests-unit/`.
     - Problema: el bidón está junto al cobertizo, pero al recargar se reaparece en la cabaña.
     - Terminado cuando: se reaparece cerca del cobertizo y **afuera**, aunque la puerta siga cerrada. El checkpoint `shed` actual exige la puerta abierta: revisar `isConsistent`.
-- [ ] **R1-06 · Tests que detecten errores de verdad** — `backencito` · M · después de R1-01 y R1-05
+- [x] **R1-06 · Tests que detecten errores de verdad** — `backencito` · M · después de R1-01 y R1-05
     - Archivos: `tests-unit/`.
     - Terminado cuando: hay una tabla con los 8 casos del portón, un caso por regla de `isConsistent`, un recorrido de todos los estados que verifica que siempre se puede escapar, y tests de `canWalkAt` que fallan si vuelve el agujero.
-- [ ] **R1-07 · Texturas rotas y oscuridad** — `pantallita` · M · después de R1-01
+- [x] **R1-07 · Texturas rotas y oscuridad** — `pantallita` · M · después de R1-01
     - Archivos: `src/level-decoration.ts`, `src/levels/zones/lighting.ts`.
     - Problema: paredes, muebles y pisos se ven como bandas negras (visto en Windows con una RX 7800 XT). En G2 se veían bien. Sin linterna, el exterior queda casi negro.
     - Causa probable, sin confirmar: `normalTile` crea los mapas de normales con formato de color `PIXELFORMAT_SRGBA8`; deberían ser lineales.
     - Terminado cuando: la madera se ve como tablones, y desde la llegada se distinguen el portón, el camino y la cabaña sin linterna. Corregir las texturas antes de tocar las luces.
-- [ ] **R1-08 · Pino dentro del sótano** — `pantallita` · S · después de R1-01
+- [x] **R1-08 · Pino dentro del sótano** — `pantallita` · S · después de R1-01
     - Archivos: `src/levels/zones/trees.ts`.
     - Problema: la copa de un árbol atraviesa la pared del sótano (probablemente el de x -4,1; z -23,5).
     - Terminado cuando: no se ve follaje dentro de ningún ambiente.
-- [ ] **R1-09 · La mochila abre desde arriba** — `pantallita` · S · después de R1-04
+- [x] **R1-09 · La mochila abre desde arriba** — `pantallita` · S · después de R1-04
     - Archivos: `src/main.ts`, `src/style.css`.
     - Problema: con las seis pistas, abre desplazada al final y no se ven los objetos.
     - Terminado cuando: siempre abre mostrando el título y los objetos.

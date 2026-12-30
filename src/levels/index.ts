@@ -91,7 +91,7 @@ export function buildLevel(
     keys?: CabinKeyModels,
     grass?: ContainerResource,
     fuel?: ContainerResource,
-    equipment?: { generator?: ContainerResource; fuse?: ContainerResource },
+    equipment?: { generator?: ContainerResource; fuse?: ContainerResource; crank?: ContainerResource },
     photos: PhotoMaps = {},
     doorTextures: DoorTextures = {}
 ): LevelHandle {
@@ -304,10 +304,10 @@ export function buildLevel(
     const refs: Partial<LevelRefs> = {};
     Object.assign(refs, buildPerimeter(ctx, grass));
     Object.assign(refs, buildCabin(ctx, keys));
-    Object.assign(refs, buildBasement(ctx));
+    Object.assign(refs, buildBasement(ctx, equipment?.crank));
     Object.assign(refs, buildShed(ctx, fuel, equipment));
     Object.assign(refs, buildWell(ctx));
-    Object.assign(refs, buildGate(ctx));
+    Object.assign(refs, buildGate(ctx, equipment?.crank));
     Object.assign(refs, buildTrees(ctx, forest));
     Object.assign(refs, buildLighting(ctx));
 

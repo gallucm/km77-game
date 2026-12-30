@@ -1,13 +1,19 @@
-import type { Entity } from 'playcanvas';
+import { Entity } from 'playcanvas';
+import type { ContainerResource } from 'playcanvas';
 
 import { BASEMENT_DEPTH, BASEMENT_ROOM, RAMP } from '../floor';
 import type { LevelContext, LevelRefs } from '../types';
+
+import { createCrank } from './crank';
 
 // Cara inferior del suelo exterior: paredes y techo de la sala quedan por debajo.
 const WALL_TOP = -0.35;
 const WALL_BOTTOM = -BASEMENT_DEPTH - 0.2;
 
-export function buildBasement(ctx: LevelContext): Pick<LevelRefs, 'crank' | 'underground'> {
+export function buildBasement(
+    ctx: LevelContext,
+    crankModel?: ContainerResource
+): Pick<LevelRefs, 'crank' | 'underground'> {
     const { root, wood, metal, stone, marker } = ctx;
     const underground: Entity[] = [];
     const solid = (...args: Parameters<LevelContext['solid']>) => underground.push(ctx.solid(...args).entity);
@@ -71,10 +77,21 @@ export function buildBasement(ctx: LevelContext): Pick<LevelRefs, 'crank' | 'und
     const crank = ctx.target('crank', marker, [0, -1.29, -19.4], [0.44, 0.3, 0.18]);
     solid('Estantería sótano oeste', wood, [-2.0, -1.85, -17.8], [0.5, 1.5, 2.4]);
     solid('Estantería sótano este', wood, [2.0, -1.85, -17.8], [0.5, 1.5, 2.4]);
-    underground.push(
-        crank.entity,
-        ctx.primitive(root, 'Tablero eléctrico', metal, [0, -1.35, -20.34], [1.1, 1.0, 0.12])
-    );
+    if (crankModel) {
+        // El volumen de interacción conserva la escala de la caja original.
+        const pivot = new Entity('Modelo de manivela');
+        pivot.setLocalScale(1 / crank.size[0], 1 / crank.size[1], 1 / crank.size[2]);
+        crank.entity.addChild(pivot);
+        crank.entity.render!.enabled = false;
+        // Acostada sobre el cajón: el cubo apoya en la tapa y el conjunto queda centrado.
+        const model = createCrank(crankModel, 'Manivela recogible');
+        model.setLocalPosition(-0.096, -crank.size[1] / 2 + 0.0193, 0.005);
+        pivot.addChild(model);
+        underground.push(...model.findComponents('render').map((render) => render.entity));
+    } else {
+        underground.push(crank.entity);
+    }
+    underground.push(ctx.primitive(root, 'Tablero eléctrico', metal, [0, -1.35, -20.34], [1.1, 1.0, 0.12]));
 
     return { crank, underground };
 }

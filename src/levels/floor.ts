@@ -20,7 +20,9 @@ export const checkpoints = {
     gate: { x: 0, z: 5.7, yaw: 180, feet: 0 },
     cabin: { x: 0, z: -7.2, yaw: 0, feet: 0 },
     shed: { x: 9, z: -3.3, yaw: 0, feet: 0 },
-    basement: { x: 0, z: -17.2, yaw: 0, feet: -BASEMENT_DEPTH }
+    basement: { x: 0, z: -17.2, yaw: 0, feet: -BASEMENT_DEPTH },
+    // Junto al bidón, fuera del cobertizo: no depende de ninguna puerta.
+    woodpile: { x: 12.75, z: -3.2, yaw: 0, feet: 0 }
 } satisfies Record<Checkpoint, { x: number; z: number; yaw: number; feet: number }>;
 
 export interface Blocker {

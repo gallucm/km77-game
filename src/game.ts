@@ -207,10 +207,12 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
     });
     const equipmentAssets = Promise.allSettled([
         loadModel(app, 'props/generador.glb'),
-        loadModel(app, 'props/fusible.glb')
-    ]).then(([generator, fuse]) => ({
+        loadModel(app, 'props/fusible.glb'),
+        loadModel(app, 'crank/manivela.glb')
+    ]).then(([generator, fuse, crank]) => ({
         generator: generator.status === 'fulfilled' ? generator.value : undefined,
-        fuse: fuse.status === 'fulfilled' ? fuse.value : undefined
+        fuse: fuse.status === 'fulfilled' ? fuse.value : undefined,
+        crank: crank.status === 'fulfilled' ? crank.value : undefined
     }));
     const armsAsset = loadModel(app, 'player/brazos.glb').catch((error: unknown) => {
         console.warn('No se pudieron cargar los brazos del jugador.', error);

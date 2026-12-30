@@ -104,11 +104,22 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 ### K17-GLB-010 y K17-GLB-011 — Llaves antiguas
 
 - **Archivos**: `public/assets/keys/cobertizo.glb` y `public/assets/keys/sotano.glb`.
-- **Formato**: GLB 2.0, 23.480 y 23.572 bytes (optimizados).
-- **Origen y licencia**: originales del proyecto, generados por Mr. Design con `scripts/generate-keys.py`.
-- **Fecha de incorporación**: 10/11/2026 (FASE 3).
+- **Formato**: GLB 2.0, 222.672 y 260.568 bytes (optimizados). Silueta extruida con bisel, caña torneada y textura JPEG de 512 × 256 px incrustada.
+- **Origen**: geometría y textura derivadas con `scripts/generate-keys.mjs` de imágenes generadas con Google Gemini por el usuario (`assets/source/keys/`). La del sótano se tiñe a acero azulado.
+- **Licencia**: no hay una licencia declarada para las imágenes fuente. Pendiente revisar los términos de Google Gemini antes del lanzamiento.
+- **Fecha de incorporación**: 30/12/2026.
 - **Uso**: llaves recogibles en la cocina y la oficina de la cabaña.
-- **Estado**: geometría y dimensiones verificadas con el inspector de GLB.
+- **Estado**: revisadas con un render propio; pendiente de verificar en el juego.
+
+### K17-GLB-018 — Manivela del portón
+
+- **Archivo**: `public/assets/crank/manivela.glb`.
+- **Formato**: GLB 2.0, 144.484 bytes (optimizado), 4.176 triángulos. Cubo, eje y mango torneados, punta cuadrada, brazo extruido y textura JPEG de 512 × 512 px incrustada.
+- **Origen**: geometría y textura derivadas con `scripts/generate-crank.mjs` de una imagen generada con Google Gemini por el usuario (`assets/source/crank/`).
+- **Licencia**: no hay una licencia declarada para la imagen fuente. Pendiente revisar los términos de Google Gemini antes del lanzamiento.
+- **Fecha de incorporación**: 30/12/2026.
+- **Uso**: manivela recogible del sótano e instalada en el seguro del portón.
+- **Estado**: revisada con un render propio; pendiente de verificar en el juego.
 
 ### K17-GLB-012 — Pasto del bosque (color por vértice, retirado)
 
@@ -203,7 +214,11 @@ Fuentes seguras para iniciar (sección 7.3 del plan): Poly Haven (CC0), ambientC
 
 ## Optimización de peso (30/12/2026)
 
-Brazos, props y llaves se procesan con `scripts/optimize-glb.mjs`: vértices soldados y normales en 8 bits (`KHR_mesh_quantization`, sin decodificador). Hay que volver a correrlo si un generador de Python reescribe esos archivos. Las imágenes de `assets/source/` están reducidas; los originales se guardan fuera del repositorio.
+Brazos, props, llaves y manivela se procesan con `scripts/optimize-glb.mjs`: vértices soldados y normales en 8 bits (`KHR_mesh_quantization`, sin decodificador). Hay que volver a correrlo si un generador reescribe esos archivos. Las imágenes de `assets/source/` están reducidas; los originales se guardan fuera del repositorio.
+
+## Iconos de la mochila (30/12/2026)
+
+`public/assets/icons/`: cinco WebP de 192 px (26774 bytes en total) renderizados desde los GLB de llaves, fusible, bidón y manivela con `scripts/generate-icons.mjs`. Heredan el origen y la licencia de cada modelo. Hay que regenerarlos si cambia alguno.
 
 ## Pendientes
 

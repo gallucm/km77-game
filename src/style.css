@@ -110,9 +110,15 @@ button:focus-visible {
     outline-offset: 5px;
 }
 
-.controls {
-    color: #cbc6bc;
-    font-size: 0.85rem;
+.menu-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: min(100%, 14rem);
+}
+
+.menu-actions button {
+    min-height: 2.75rem;
 }
 
 #reticle {
@@ -130,16 +136,6 @@ button:focus-visible {
 .secondary {
     background: #131b1d;
     color: #f1dfc4;
-}
-
-#sensitivity-control,
-#quality-control {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
-    align-items: center;
-    margin-top: 1rem;
-    font-size: 0.875rem;
 }
 
 #hud {
@@ -185,14 +181,54 @@ dialog {
     border: 1px solid #927452;
 }
 
+/* Título y botón quedan a la vista; si el texto no entra, se desplaza solo el cuerpo. */
+dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+#close-inspection,
+dialog [data-close] {
+    flex-shrink: 0;
+    align-self: flex-start;
+}
+
+dialog h2 {
+    margin-top: 0;
+}
+
 dialog::backdrop {
     background: #050a0abf;
 }
 
 #inspection-body {
+    min-height: 6rem;
+    overflow-y: auto;
     white-space: pre-wrap;
     margin-bottom: 1.25rem;
     line-height: 1.5;
+}
+
+.dialog-body {
+    overflow-y: auto;
+    margin-bottom: 1.25rem;
+    line-height: 1.5;
+}
+
+#controls-body dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.5rem 1rem;
+    margin: 0;
+}
+
+#controls-body dt {
+    font-family: ui-monospace, monospace;
+    font-weight: 650;
+}
+
+#controls-body dd {
+    margin: 0;
 }
 
 #keypad {
@@ -213,19 +249,37 @@ dialog::backdrop {
         monospace;
 }
 
-#quality-control {
-    margin-top: 0.75rem;
+#settings-status {
+    margin: 0;
+}
+
+#settings-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+#quality,
+#sensitivity {
+    min-height: 2.75rem;
 }
 
 #quality {
-    min-width: 7rem;
     padding: 0.35rem 0.6rem;
-    color: #f4ede1;
-    background: #131b1d;
+    margin-bottom: 0.75rem;
+    color: #251f16;
+    background: #f7efdc;
     border: 1px solid #927452;
     font: inherit;
 }
 
+#sensitivity {
+    width: 100%;
+    margin: 0;
+    accent-color: #7a5730;
+}
+
+#inspection-body:focus-visible,
 #quality:focus-visible,
 #sensitivity:focus-visible,
 #code:focus-visible {
@@ -259,6 +313,10 @@ dialog[data-document] h2 {
         serif;
 }
 
+dialog[data-document] #inspection-body:focus-visible,
+#controls-body:focus-visible,
+#quality:focus-visible,
+#sensitivity:focus-visible,
 dialog[data-document] button:focus-visible {
     outline-color: #342619;
 }
@@ -266,6 +324,137 @@ dialog[data-document] button:focus-visible {
 #inspection-body {
     overflow-wrap: anywhere;
     max-inline-size: 66ch;
+}
+
+/* Mochila: lona abierta. Para usar una imagen propia, cambiar solo --backpack-cloth. */
+dialog[data-backpack] {
+    --backpack-cloth: url('/assets/player/tela-campera.webp');
+
+    width: min(33rem, calc(100% - 1.5rem));
+    max-height: 92dvh;
+    padding: 1.5rem 1.25rem;
+    background:
+        radial-gradient(ellipse at 50% 40%, #fff2, transparent 60%, #0007),
+        var(--backpack-cloth) center / 20rem,
+        #343d2e;
+    border: 4px solid #262c20;
+    border-radius: 1.4rem 1.1rem 1.6rem 1.2rem;
+    /* Pespunte. */
+    outline: 2px dashed #b9a67c;
+    outline-offset: -11px;
+    box-shadow:
+        0 1.5rem 3rem #000b,
+        inset 0 0 2.5rem #0009;
+}
+
+dialog[data-backpack] h2 {
+    font:
+        1.6rem Georgia,
+        serif;
+    text-align: center;
+    text-shadow: 0 2px 3px #000;
+}
+
+dialog[data-backpack] #close-inspection {
+    align-self: center;
+}
+
+dialog[data-backpack] #inspection-body {
+    white-space: normal;
+}
+
+.slots {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 5.5rem));
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+}
+
+.slots li {
+    aspect-ratio: 1;
+    background: #0e120b66;
+    border: 1px dashed #b9a67c80;
+    border-radius: 0.6rem;
+    box-shadow: inset 0 2px 8px #0008;
+}
+
+.slot {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    padding: 0.25rem;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: default;
+}
+
+.slot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 3px 3px #000a);
+}
+
+.slot-name {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 0.15rem 0.2rem;
+    border-radius: 0 0 0.6rem 0.6rem;
+    background: #10140df2;
+    color: #f4ede1;
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.2;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.slot:focus-visible {
+    outline-offset: 1px;
+}
+
+.slot:focus-visible .slot-name {
+    opacity: 1;
+}
+
+@media (hover: hover) {
+    .slot:hover .slot-name {
+        opacity: 1;
+    }
+}
+
+.backpack-empty {
+    margin: 0.75rem 0 0;
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
+}
+
+/* Las pistas son papeles sueltos sobre la lona. */
+.clue {
+    margin: 1rem 4px 4px;
+    padding: 0.75rem 0.9rem;
+    color: #251f16;
+    background: #eee2c8;
+    border-radius: 2px;
+    box-shadow: 0 3px 8px #0009;
+    white-space: pre-line;
+}
+
+.clue h3 {
+    margin: 0 0 0.35rem;
+    font:
+        1.05rem Georgia,
+        serif;
+}
+
+.clue p {
+    margin: 0;
 }
 
 @media (max-height: 38rem) {
