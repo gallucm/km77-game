@@ -325,7 +325,7 @@
             "type": "texture",
             "path": "public/assets/documents/",
             "zone": "cabin-interior",
-            "sizeBytes": 215638,
+            "sizeBytes": 194018,
             "license": "sin declarar",
             "origin": "imágenes generadas con Gemini, recortadas por scripts/generate-documents.mjs",
             "status": "pendiente de verificar",
@@ -482,6 +482,50 @@
             "sizeBytes": 6442,
             "license": "sin licencia declarada: ver origen",
             "origin": "Derivada con scripts/generate-arm-textures.mjs de una imagen generada con Google Gemini por el usuario (assets/source/player/), 30/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-015",
+            "type": "texture",
+            "path": "public/assets/surfaces/valla-tablones.webp",
+            "zone": "forest",
+            "sizeBytes": 185902,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-surfaces.mjs de una imagen generada con Google Gemini por el usuario (assets/source/surfaces/), 31/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-016",
+            "type": "texture",
+            "path": "public/assets/cabin/ventana.webp",
+            "zone": "cabin-exterior",
+            "sizeBytes": 55486,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-props.mjs de una imagen generada con Google Gemini por el usuario (assets/source/cabin/), 31/12/2026; incluye el mapa emisivo ventana-luz.webp (16506 bytes)",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-017",
+            "type": "texture",
+            "path": "public/assets/cabin/mapa-pared.webp",
+            "zone": "cabin-interior",
+            "sizeBytes": 76644,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-props.mjs de una imagen generada con Google Gemini por el usuario (assets/source/cabin/), 31/12/2026",
+            "status": "pendiente de verificar",
+            "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-TEX-018",
+            "type": "texture",
+            "path": "public/assets/signs/chapa-posta.webp",
+            "zone": "global",
+            "sizeBytes": 13064,
+            "license": "sin licencia declarada: ver origen",
+            "origin": "Derivada con scripts/generate-props.mjs de una imagen generada con Google Gemini por el usuario (assets/source/signs/), 31/12/2026",
             "status": "pendiente de verificar",
             "dependencies": ["webgl2"]
         }

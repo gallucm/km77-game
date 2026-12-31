@@ -11,12 +11,22 @@ export interface DocumentTextures {
     log?: Texture;
 }
 
+export interface WallArt {
+    window?: Texture;
+    /** Lo que brilla de la ventana. */
+    windowGlow?: Texture;
+    poster?: Texture;
+    /** Fondo esmaltado de las placas de postas. */
+    plate?: Texture;
+}
+
 export interface LevelContext {
     app: AppBase;
     root: Entity;
     sky: Color;
     doorTextures: DoorTextures;
     documentTextures: DocumentTextures;
+    wallArt: WallArt;
     blockers: Box[];
     targets: Map<TargetId, Box>;
     ground: StandardMaterial;
@@ -25,6 +35,7 @@ export interface LevelContext {
     siding: StandardMaterial;
     furniture: StandardMaterial;
     dark: StandardMaterial;
+    fence: StandardMaterial;
     plaster: StandardMaterial;
     ceiling: StandardMaterial;
     metal: StandardMaterial;

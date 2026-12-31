@@ -37,7 +37,7 @@ export function worldTiled(
 }
 
 export function buildPerimeter(ctx: LevelContext, grass?: ContainerResource): Partial<LevelRefs> {
-    const { root, ground, path, dark } = ctx;
+    const { root, ground, path, fence } = ctx;
 
     // Cuatro sectores dejan libre solo el hueco de la rampa, dentro de la cabaña.
     for (const piece of floors) {
@@ -50,13 +50,13 @@ export function buildPerimeter(ctx: LevelContext, grass?: ContainerResource): Pa
     }
     if (grass) buildGrass(ctx, grass, roads);
 
-    ctx.solid('Valla oeste', dark, [-16, 0.75, -9], [0.18, 1.5, 34]);
-    ctx.solid('Valla este', dark, [16, 0.75, -9], [0.18, 1.5, 34]);
-    ctx.solid('Valla norte', dark, [0, 0.75, -26], [32, 1.5, 0.18]);
-    ctx.solid('Valla del portón oeste', dark, [-9.2, 0.75, 8], [13.6, 1.5, 0.18]);
-    ctx.solid('Valla del portón este', dark, [9.2, 0.75, 8], [13.6, 1.5, 0.18]);
-    ctx.solid('Corredor de salida oeste', dark, [-2.35, 0.7, 10.5], [0.18, 1.4, 5]);
-    ctx.solid('Corredor de salida este', dark, [2.35, 0.7, 10.5], [0.18, 1.4, 5]);
+    ctx.solid('Valla oeste', fence, [-16, 0.75, -9], [0.18, 1.5, 34]);
+    ctx.solid('Valla este', fence, [16, 0.75, -9], [0.18, 1.5, 34]);
+    ctx.solid('Valla norte', fence, [0, 0.75, -26], [32, 1.5, 0.18]);
+    ctx.solid('Valla del portón oeste', fence, [-9.2, 0.75, 8], [13.6, 1.5, 0.18]);
+    ctx.solid('Valla del portón este', fence, [9.2, 0.75, 8], [13.6, 1.5, 0.18]);
+    ctx.solid('Corredor de salida oeste', fence, [-2.35, 0.7, 10.5], [0.18, 1.4, 5]);
+    ctx.solid('Corredor de salida este', fence, [2.35, 0.7, 10.5], [0.18, 1.4, 5]);
 
     return {};
 }
