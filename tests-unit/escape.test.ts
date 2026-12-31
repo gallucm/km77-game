@@ -112,7 +112,7 @@ describe('partida con los objetos escondidos', () => {
 
         const results: Progress[] = [];
         for (const [id, aim] of aimsFor(progress)) {
-            const outcome = act(progress, id, '2471').progress;
+            const outcome = act(progress, id, progress.code).progress;
             if (outcome === progress) continue;
             const key = `${scene} ${id}`;
             const reachable = aimed.get(key) ?? canAim(progress, id, aim);

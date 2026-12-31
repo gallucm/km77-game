@@ -134,7 +134,7 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
         cabin && doorMaterial('Puerta de la cabaña', cabin),
         interior && doorMaterial('Interior de la puerta de la cabaña', interior)
     );
-    ctx.numberPlate('cabin-plate', -2.5, 1.55, -5.85, 4);
+    ctx.numberPlate('cabin-plate', -2.5, 1.55, -5.85);
     // Documentos colgados en las paredes laterales: el croquis al oeste y el registro al este.
     for (const [id, side] of [
         ['map', -1],

@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { act, clearProgress, createProgress, loadProgress, saveProgress, visitZone } from '../src/progress.ts';
+import {
+    act,
+    clearProgress,
+    createProgress,
+    loadProgress,
+    plateDigits,
+    saveProgress,
+    visitZone
+} from '../src/progress.ts';
 import type { Progress, SpotId, TargetId } from '../src/progress.ts';
 
 import { arrangements, hidden, initialSpots, newGame, spotNumbers, zones } from './support/progress.ts';
@@ -10,7 +18,7 @@ import { createStorage } from './support/storage.ts';
 const saveKey = 'km77-game.progress';
 
 function apply(progress: Progress, ...targets: TargetId[]): Progress {
-    return targets.reduce((current, target) => act(current, target, '2471').progress, progress);
+    return targets.reduce((current, target) => act(current, target, current.code).progress, progress);
 }
 
 const powered = () => apply(newGame(), 'shed-key', 'shed-door', 'fuse', 'fuel', 'generator', 'generator', 'generator');
@@ -199,6 +207,17 @@ describe('guardado: forma y compatibilidad', () => {
         }
     });
 
+    test('una partida sin code carga con el código de antes', () => {
+        const { code: _code, ...previous } = enterCode(release(powered()));
+        assert.deepEqual(load(previous), { ...previous, code: '2471' });
+    });
+
+    test('rechaza un code que no sean cuatro cifras distintas', () => {
+        for (const code of [null, 2471, '', '247', '24710', '2472', '1111', 'abcd', ' 247', '2471\n']) {
+            assert.equal(load({ ...newGame(), code }), null, JSON.stringify(code));
+        }
+    });
+
     test('rechaza claves de más o de menos, tipos incorrectos y pistas inválidas', () => {
         const base = newGame();
         const { escaped: _escaped, ...missing } = base;
@@ -286,6 +305,40 @@ describe('sorteo de escondites', () => {
     });
 });
 
+describe('sorteo del código', () => {
+    test('los extremos del azar dan cuatro cifras distintas, que se pueden guardar', () => {
+        for (const [value, code] of [
+            [0, '0123'],
+            [0.999999, '9876']
+        ] as const) {
+            const progress = createProgress(() => value);
+            assert.equal(progress.code, code);
+            assert.deepEqual(load(progress), progress);
+        }
+    });
+
+    test('cambia de una partida a otra sin repetir cifras', () => {
+        const codes = new Set<string>();
+        for (let index = 0; index < 500; index += 1) {
+            const { code } = createProgress();
+            assert.match(code, /^\d{4}$/);
+            assert.equal(new Set(code).size, 4, code);
+            codes.add(code);
+        }
+        // Hay 5040 códigos posibles.
+        assert.ok(codes.size > 400, `${codes.size}`);
+    });
+
+    test('cada placa muestra la cifra de su posición en el código', () => {
+        assert.deepEqual(plateDigits({ ...newGame(), code: '5092' }), {
+            'entry-plate': 5,
+            'cabin-plate': 0,
+            'shed-plate': 9,
+            'well-plate': 2
+        });
+    });
+});
+
 describe('escondites: acceso y checkpoint según la zona', () => {
     const openZone: Record<(typeof zones)[number], TargetId[]> = {
         shed: ['shed-key', 'shed-door'],
@@ -349,11 +402,24 @@ describe('reglas de juego', () => {
 
     test('el panel rechaza sin corriente y con código distinto', () => {
         const initial = newGame();
-        assert.equal(act(initial, 'gate-panel', '2471').progress, initial);
+        assert.equal(act(initial, 'gate-panel', initial.code).progress, initial);
         const running = powered();
-        for (const code of [undefined, '', '1234', ' 2471', '24710']) {
-            assert.equal(act(running, 'gate-panel', code).progress, running);
+        const { code } = running;
+        for (const wrong of [undefined, '', '2471', '3210', ` ${code}`, `${code}0`]) {
+            assert.equal(act(running, 'gate-panel', wrong).progress, running, wrong);
         }
+    });
+
+    test('el panel acepta el código de la partida y pide la clave si falta', () => {
+        const running = { ...powered(), code: '5092' };
+        assert.equal(act(running, 'gate-panel').message, 'Ingresá la clave de la ronda.');
+        assert.equal(act(running, 'gate-panel', '5092').progress.gate.codeAccepted, true);
+    });
+
+    test('el papel tirado se registra una vez y se guarda con las demás pistas', () => {
+        const progress = apply(newGame(), 'round-note', 'round-note');
+        assert.deepEqual(progress.clues, ['round-note']);
+        assert.deepEqual(load(progress), progress);
     });
 
     test('el seguro pide la manivela', () => {
