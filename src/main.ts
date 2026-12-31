@@ -2,6 +2,8 @@ import { createAmbience } from './ambience';
 import { isCarrying, renderBackpack } from './backpack';
 import { noteFor, objectiveFor, promptFor } from './field-notes';
 import { createGame } from './game';
+import { createNotepad } from './notepad';
+import { withSymbols } from './post-symbol';
 import {
     act,
     addPlayTime,
@@ -55,6 +57,7 @@ const settingsStatus = document.querySelector<HTMLElement>('#settings-status')!;
 const settingsFields = document.querySelector<HTMLElement>('#settings-fields')!;
 const qualitySelect = document.querySelector<HTMLSelectElement>('#quality')!;
 const flashlight = document.querySelector<HTMLElement>('#flashlight')!;
+const renderNotepad = createNotepad();
 const renderReadMarks = createReadMarks(document.querySelector<HTMLElement>('#read-marks')!);
 
 // Fuera de boot: los modales del menú abren sin la escena. Cerrarlos vuelve al menú, sin capturar el mouse.
@@ -396,6 +399,7 @@ async function boot() {
         const content = renderBackpack(
             progress,
             objectiveFor(progress, game.isCrankTurning()),
+            renderNotepad,
             need && { message: need.message, onUse: (item) => applyItem(need.target, item) }
         );
         showInspection('Mochila y pistas', content, false, 'backpack');
@@ -419,14 +423,24 @@ async function boot() {
         }
         const note = noteFor(target, progress);
         if (note) {
-            showInspection(note.title, note.text, false, 'document');
+            const content = withSymbols(note.text);
+            if (note.image) {
+                const picture = document.createElement('img');
+                picture.className = 'note-image';
+                picture.src = `${import.meta.env.BASE_URL}assets/${note.image.path}`;
+                picture.alt = note.image.alt;
+                content.prepend(picture);
+            }
+            showInspection(note.title, content, false, 'document');
         } else if (target === 'gate-panel') {
-            showInspection(
-                'Panel del portón',
+            const askCode = progress.generator.running && !progress.gate.codeAccepted;
+            const content = document.createDocumentFragment();
+            content.append(
                 outcome.message +
-                    '\n\nPlaca fija: «La clave son los números de las cuatro postas, en el orden de la ronda.»',
-                progress.generator.running && !progress.gate.codeAccepted
+                    '\n\nPlaca fija: «La clave son los números de las cuatro postas, en el orden de la ronda.»'
             );
+            if (askCode) content.append(renderNotepad(progress));
+            showInspection('Panel del portón', content, askCode);
         } else {
             announce(outcome.message);
         }

@@ -114,6 +114,10 @@ function isClue(target: unknown): target is (typeof clueTargets)[number] {
     return clueTargets.some((clue) => clue === target);
 }
 
+export function isPlate(target: TargetId): target is PlateId {
+    return plateTargets.some((plate) => plate === target);
+}
+
 function isPickup(target: TargetId): target is keyof typeof pickups {
     return Object.hasOwn(pickups, target);
 }
@@ -167,7 +171,8 @@ function actOnPanel(progress: Progress, code?: string): ActionResult {
     if (progress.gate.open) return { progress, message: 'El portón ya está abierto.' };
     if (progress.gate.codeAccepted) return { progress, message: 'Código aceptado. El seguro manual sigue puesto.' };
     if (code === undefined) return { progress, message: 'Ingresá la clave de la ronda.' };
-    if (code !== progress.code) return { progress, message: 'Código incorrecto.' };
+    if (code !== progress.code)
+        return { progress, message: 'Código incorrecto. Revisá los números y el orden de la ronda.' };
     return updateGate(
         progress,
         { codeAccepted: true },

@@ -1,4 +1,7 @@
 import { noteFor } from './field-notes';
+import { hasNotes } from './notepad';
+import { withSymbols } from './post-symbol';
+import { isPlate } from './progress';
 import type { ItemId, Progress } from './progress';
 
 const SLOTS = 6;
@@ -15,6 +18,8 @@ interface ItemUse {
     /** `null` si el objeto se usó; si no, por qué no. */
     onUse(item: ItemId): string | null;
 }
+
+type Notepad = (progress: Progress) => HTMLElement;
 
 /** Lo que se lleva encima: lo ya usado en una puerta, en el generador o en el portón deja de estar en la mochila. */
 function belongings({ items, doors, generator, gate }: Progress): Belonging[] {
@@ -70,7 +75,12 @@ function onActivate(button: HTMLButtonElement, activate: () => void): void {
     });
 }
 
-export function renderBackpack(progress: Progress, objective: string, use?: ItemUse): DocumentFragment {
+export function renderBackpack(
+    progress: Progress,
+    objective: string,
+    notepad: Notepad,
+    use?: ItemUse
+): DocumentFragment {
     const carried = belongings(progress);
     const grid = element('ul', 'slots');
     grid.setAttribute('aria-label', 'Objetos');
@@ -100,11 +110,16 @@ export function renderBackpack(progress: Progress, objective: string, use?: Item
     content.append(grid);
     if (use) content.append(element('p', 'backpack-hint', 'Doble clic en un objeto para usarlo'), result);
     if (!carried.length) content.append(element('p', 'backpack-empty', 'No llevás ningún objeto.'));
+    if (hasNotes(progress)) content.append(notepad(progress));
     for (const clue of progress.clues) {
+        // Las placas ya están en el anotador.
+        if (isPlate(clue)) continue;
         const note = noteFor(clue, progress);
         if (!note) continue;
         const paper = element('article', 'clue');
-        paper.append(element('h3', '', note.title), element('p', '', note.text));
+        const text = element('p', '');
+        text.append(withSymbols(note.text));
+        paper.append(element('h3', '', note.title), text);
         content.append(paper);
     }
     return content;

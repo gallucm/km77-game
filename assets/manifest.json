@@ -325,7 +325,7 @@
             "type": "texture",
             "path": "public/assets/documents/",
             "zone": "cabin-interior",
-            "sizeBytes": 194018,
+            "sizeBytes": 152230,
             "license": "sin declarar",
             "origin": "imágenes generadas con Gemini, recortadas por scripts/generate-documents.mjs",
             "status": "pendiente de verificar",

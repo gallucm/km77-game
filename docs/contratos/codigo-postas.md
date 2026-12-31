@@ -3,7 +3,7 @@
 ## Comportamiento
 
 - Cada partida sortea un código de cuatro cifras distintas. Cada cifra está en una placa.
-- El jugador deduce el orden con el registro. Ninguna pista dice dónde están las postas ni da la secuencia resuelta.
+- El jugador deduce el orden con el registro. El croquis dice dónde está cada posta; ninguna pista da la secuencia resuelta.
 
 | Nombre  | Placa (`TargetId`) | Lugar                   | Posición en el código |
 | ------- | ------------------ | ----------------------- | --------------------- |
@@ -33,12 +33,15 @@ export function plateDigits(progress: Progress): Record<PlateId, number>;
 ## Textos y escena (dueña: `pantallita`)
 
 - **Placa fija del panel:** «La clave son los números de las cuatro postas, en el orden de la ronda.»
-- **Placas:** muestran la cifra sorteada y se actualizan con «Nuevo juego». Sin nombre de posta. El texto al leerlas dice «Posta de guardia: n» y qué hay al lado, sin usar los cuatro nombres. La mochila muestra la cifra de la partida.
+- **Símbolos** (`src/posts.ts`): Entrada es un portón; Luz, un farol; Máquina, un engranaje; Agua, una gota. Son los mismos en placas, papeles, croquis y anotador.
+- **Placas:** símbolo arriba y cifra sorteada abajo; se actualizan con «Nuevo juego». El texto al leerlas dice «Posta de guardia: n», qué símbolo tiene y qué hay al lado, sin el apodo.
 - **Registro**, antes de la pista del generador y de la nota de las 23:47, que se conservan:
-    - «La ronda nunca empieza por la Luz: a esa hora todavía se ve.»
-    - «De la Luz voy derecho a la Máquina, sin desviarme.»
-    - «Al Agua no me acerco hasta haber revisado la Máquina.»
-- **Croquis:** conserva la orientación y quita la lista de nombres y lugares. Suma, como anotación del guardia: «A cada posta la llamo por lo que tiene al lado.»
-- **Papel tirado** (`round-note`): una hoja visible en el suelo, legible con E, con las palabras `Agua · Máquina · Entrada · Luz`. El orden está mezclado a propósito. Sin números ni flechas.
+    - «Salgo de la Entrada antes de prender la Luz.»
+    - «De la Luz voy derecho a la Máquina.»
+    - «El Agua queda para el final.»
+- **Croquis:** plano con las medidas del nivel y las cuatro postas marcadas con su símbolo. Al leerlo se ve en grande, con la orientación y la anotación «A cada posta la llamo por lo que tiene al lado.»
+- **Papel tirado** (`round-note`): las cuatro palabras con su símbolo, en el orden mezclado de `posts`. Sin números ni flechas.
+- **Anotador** (`src/notepad.ts`): en la mochila desde la primera pista leída y en el panel mientras pide el código. Muestra cada posta con su cifra, o «?» si no se leyó la placa. Las postas empiezan mezcladas y el jugador las cambia de lugar para probar el orden. Con el registro leído suma sus tres reglas. Nunca dice si el orden está bien. El orden armado vive en memoria: se pierde al recargar y se reinicia con cada partida.
+- **Código equivocado:** «Código incorrecto. Revisá los números y el orden de la ronda.»
 
 Las tres reglas tienen una sola solución: Entrada, Luz, Máquina, Agua.

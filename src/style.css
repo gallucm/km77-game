@@ -736,3 +736,115 @@ dialog[data-document] button.secondary {
         }
     }
 }
+
+/* Postas: símbolos en los textos y anotador de la ronda. */
+.post-symbol {
+    width: 1.15em;
+    height: 1.15em;
+    vertical-align: -0.2em;
+    fill: currentcolor;
+}
+
+.note-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-bottom: 0.75rem;
+}
+
+.notepad {
+    margin: 1rem 4px 4px;
+    padding: 0.75rem 0.9rem;
+    color: #251f16;
+    background: #eee2c8;
+    border-radius: 2px;
+    white-space: normal;
+}
+
+.notepad h3 {
+    margin: 0 0 0.5rem;
+    font:
+        1.05rem Georgia,
+        serif;
+}
+
+.notepad-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.notepad-row button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.35rem 0.1rem;
+    color: inherit;
+    background: #f7efdc;
+    border: 1px solid #927452;
+    border-radius: 2px;
+    font-size: 0.8125rem;
+    font-weight: 400;
+}
+
+.notepad-row button[aria-pressed='true'] {
+    background: #e3bd84;
+    border-color: #342619;
+    box-shadow: 0 0 0 1px #342619;
+}
+
+.notepad-row button:focus-visible {
+    outline: 2px solid #342619;
+    outline-offset: 1px;
+}
+
+.notepad-row .post-symbol {
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.notepad-row strong {
+    font-size: 1.5rem;
+    line-height: 1.1;
+}
+
+.notepad-hint,
+.notepad-missing,
+.notepad-rules {
+    margin: 0.5rem 0 0;
+    font-size: 0.875rem;
+}
+
+.notepad-rules {
+    padding-inline-start: 1.1rem;
+}
+
+/* El panel con el anotador y el croquis necesitan más lugar que una nota. */
+#inspection:has(.notepad, .note-image):not([data-backpack]) {
+    width: min(40rem, calc(100% - 1.5rem));
+    max-height: 96dvh;
+    padding: 1rem 1.25rem;
+}
+
+#inspection:has(.notepad) #keypad:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+#inspection:has(.notepad) #keypad :is(label, #code-result) {
+    width: 100%;
+    margin: 0;
+}
+
+#inspection:has(.notepad) #code {
+    margin: 0;
+}
