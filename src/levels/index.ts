@@ -65,7 +65,10 @@ export interface LevelHandle {
     setProgress(progress: Progress): void;
     /** Lugar libre para quien estorba a lo que abrió el último `setProgress`; `null` si no estorba. */
     stepAside(x: number, z: number, feet: number): { x: number; z: number } | null;
-    update(dt: number): void;
+    /** Con `playing` en falso, el giro de la manivela queda detenido donde está. */
+    update(dt: number, playing?: boolean): void;
+    /** La manivela todavía está girando; el portón espera a que termine. */
+    crankTurning(): boolean;
     settle(): void;
     basementAccessible(): boolean;
 }
@@ -79,6 +82,10 @@ export interface PhotoMaps {
     stone?: Texture;
     floor?: Texture;
 }
+
+// Segundos del giro y ángulo final: tres cuartos de vuelta, horario para quien la mira.
+const CRANK_SECONDS = 1;
+const CRANK_ANGLE = 270;
 
 // Con foto el tinte solo atenúa para la noche; el color lo aporta la textura. Sin ella el
 // material conserva su color y su relieve.
@@ -336,6 +343,8 @@ export function buildLevel(
     let generatorRunning = false;
     let gateOpen = false;
     let gateMotion = 0;
+    let lockReleased = false;
+    let crankMotion = 0;
     let hatchOpen = false;
     let hatchMotion = 0;
     let tensionSeen = false;
@@ -364,8 +373,19 @@ export function buildLevel(
         return near;
     }
 
-    function update(dt: number): void {
-        if (gateOpen && gateMotion < 1) {
+    function poseCrank(): void {
+        const eased = crankMotion * crankMotion * (3 - 2 * crankMotion);
+        r.crankIndicator.setLocalEulerAngles(0, 0, eased * CRANK_ANGLE);
+    }
+
+    const crankTurning = (): boolean => lockReleased && crankMotion < 1;
+
+    function update(dt: number, playing = true): void {
+        if (playing && crankTurning()) {
+            crankMotion = Math.min(1, crankMotion + dt / CRANK_SECONDS);
+            poseCrank();
+        }
+        if (gateOpen && !crankTurning() && gateMotion < 1) {
             gateMotion = Math.min(1, gateMotion + dt * 0.85);
             r.gate.entity.setLocalPosition(0, 1.23 + gateMotion * 3, GATE_Z);
             r.gate.center[1] = 1.23 + gateMotion * 3;
@@ -419,6 +439,11 @@ export function buildLevel(
         r.fuel.entity.enabled = !progress.items.fuelCan;
         r.crank.entity.enabled = !progress.items.gateCrank;
         r.crankIndicator.enabled = progress.gate.crankInstalled;
+        const released = progress.gate.mechanicalLockReleased;
+        // Solo gira cuando se libera jugando: al cargar o reiniciar queda directamente en su posición.
+        if (released !== lockReleased) crankMotion = released && !hasProgress ? 1 : 0;
+        lockReleased = released;
+        poseCrank();
         generatorRunning = progress.generator.running;
         r.generatorLamp.render!.material = generatorRunning ? green : red;
         r.gateLamp.render!.material = generatorRunning ? green : red;
@@ -509,6 +534,7 @@ export function buildLevel(
         setProgress,
         stepAside,
         update,
+        crankTurning,
         settle() {
             tensionTime = 0;
             update(2);

@@ -138,6 +138,22 @@ export function createAmbience() {
         noise(900, 0.5, 0.03, context.destination, 0.03, effectsBuffer);
     }
 
+    /** Trinquete mientras gira la manivela: dura lo que el giro. */
+    function ratchet() {
+        if (context.state !== 'running') return;
+        for (let tooth = 0; tooth < 7; tooth += 1) {
+            noise(1700, 0.7, 0.03, context.destination, tooth * 0.13, effectsBuffer);
+            noise(420, 0.5, 0.05, context.destination, tooth * 0.13 + 0.012, effectsBuffer);
+        }
+    }
+
+    /** Golpe metálico de la traba al soltarse. */
+    function latch() {
+        if (context.state !== 'running') return;
+        noise(1400, 1.1, 0.05, context.destination, 0, effectsBuffer);
+        noise(240, 1.2, 0.22, context.destination, 0.02, effectsBuffer);
+    }
+
     function returnSound() {
         if (context.state !== 'running') return;
         const now = context.currentTime;
@@ -259,7 +275,9 @@ export function createAmbience() {
         button,
         door,
         flashlight,
+        latch,
         pickup,
+        ratchet,
         returnSound,
         startEngine() {
             startEngine(true);

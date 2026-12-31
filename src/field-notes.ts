@@ -1,4 +1,4 @@
-import type { TargetId } from './progress';
+import type { Progress, TargetId } from './progress';
 
 export const notes: Partial<Record<TargetId, { title: string; text: string }>> = {
     'entry-plate': { title: 'Cartel del kilómetro', text: 'KM 17 · Propiedad forestal.\nPlaca de guardia: 2.' },
@@ -15,7 +15,7 @@ export const notes: Partial<Record<TargetId, { title: string; text: string }>> =
     }
 };
 
-export const labels: Record<TargetId, string> = {
+const labels: Record<TargetId, string> = {
     'entry-plate': 'Examinar cartel del kilómetro',
     'cabin-plate': 'Examinar placa del porche',
     'shed-plate': 'Examinar chapa del cobertizo',
@@ -34,3 +34,11 @@ export const labels: Record<TargetId, string> = {
     'gate-panel': 'Examinar panel del portón',
     'gate-crank': 'Usar seguro manual'
 };
+
+/** Cartel de lo que se está mirando. El seguro manual cambia según el paso. */
+export function promptFor(target: TargetId, { items, gate }: Progress): string {
+    if (target !== 'gate-crank') return 'E · ' + labels[target];
+    if (gate.mechanicalLockReleased) return 'Seguro manual liberado';
+    if (gate.crankInstalled) return 'E · Girar manivela';
+    return 'E · ' + (items.gateCrank ? 'Colocar manivela' : labels[target]);
+}

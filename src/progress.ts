@@ -37,6 +37,8 @@ export interface Progress {
     clues: TargetId[];
     checkpoint: Checkpoint;
     spots: { fuse: SpotId; fuel: SpotId; crank: SpotId };
+    /** Milisegundos jugados. null: no se puede rankear (guardado anterior) o ya se anotó. */
+    playMs: number | null;
 }
 
 interface ActionResult {
@@ -68,7 +70,8 @@ export function createProgress(random: () => number = Math.random): Progress {
         tensionSeen: false,
         clues: [],
         checkpoint: 'spawn',
-        spots: drawSpots(random)
+        spots: drawSpots(random),
+        playMs: 0
     };
 }
 
@@ -155,7 +158,7 @@ function actOnCrank(progress: Progress): ActionResult {
     if (!progress.items.gateCrank) {
         return { progress, message: 'El seguro no cede con la mano. Hace falta algo para hacer palanca.' };
     }
-    return updateGate(progress, { crankInstalled: true }, 'Instalaste la manivela. Volvé a interactuar para girarla.');
+    return updateGate(progress, { crankInstalled: true }, 'Colocaste la manivela. Apretá E para girarla.');
 }
 
 export function act(progress: Progress, target: TargetId, code?: string): ActionResult {
@@ -222,6 +225,18 @@ export function visitZone(progress: Progress, zone: 'gate' | 'exit' | null): Pro
     return progress;
 }
 
+/** Suma tiempo jugado. El total se guarda en milisegundos enteros. */
+export function addPlayTime(progress: Progress, ms: number): Progress {
+    if (progress.playMs === null || progress.escaped || !Number.isFinite(ms) || ms <= 0) return progress;
+    return { ...progress, playMs: Math.min(Math.round(progress.playMs + ms), Number.MAX_SAFE_INTEGER) };
+}
+
+/** Toma el tiempo de una partida ganada una sola vez. */
+export function claimPlayTime(progress: Progress): { progress: Progress; timeMs: number } | null {
+    if (!progress.escaped || progress.playMs === null) return null;
+    return { progress: { ...progress, playMs: null }, timeMs: progress.playMs };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -250,6 +265,10 @@ function hasSpots(value: unknown): value is Progress['spots'] {
     );
 }
 
+function isPlayTime(value: unknown): value is Progress['playMs'] {
+    return value === null || (typeof value === 'number' && Number.isInteger(value) && value >= 0);
+}
+
 function hasProgressShape(value: unknown): value is Progress {
     // Solo se comparan las claves: el sorteo da igual.
     const defaults = createProgress(() => 0);
@@ -267,7 +286,8 @@ function hasProgressShape(value: unknown): value is Progress {
         value.clues.every(isClue) &&
         new Set(value.clues).size === value.clues.length &&
         checkpoints.some((checkpoint) => checkpoint === value.checkpoint) &&
-        hasSpots(value.spots)
+        hasSpots(value.spots) &&
+        isPlayTime(value.playMs)
     );
 }
 
@@ -294,10 +314,10 @@ function isConsistent(progress: Progress): boolean {
     );
 }
 
-// Los guardados v1 anteriores pueden no traer doors.cabin (puerta de la cabaña) ni spots (sorteo).
+// Los guardados v1 anteriores pueden no traer doors.cabin (puerta de la cabaña), spots (sorteo) ni playMs (tiempo).
 function withDefaults(value: unknown): unknown {
     if (!isRecord(value) || !isRecord(value.doors)) return value;
-    return { spots: fixedSpots, ...value, doors: { cabin: false, ...value.doors } };
+    return { spots: fixedSpots, playMs: null, ...value, doors: { cabin: false, ...value.doors } };
 }
 
 export function loadProgress(storage: Storage): Progress | null {

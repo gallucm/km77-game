@@ -1,11 +1,23 @@
 import { createAmbience } from './ambience';
 import { renderBackpack } from './backpack';
-import { labels, notes } from './field-notes';
+import { notes, promptFor } from './field-notes';
 import { createGame } from './game';
-import { act, clearProgress, createProgress, loadProgress, saveProgress, visitZone } from './progress';
+import {
+    act,
+    addPlayTime,
+    claimPlayTime,
+    clearProgress,
+    createProgress,
+    loadProgress,
+    saveProgress,
+    visitZone
+} from './progress';
 import type { Progress, TargetId } from './progress';
+import { createLocalRanking } from './ranking';
+import { renderRanking } from './ranking-view';
 import { createReadMarks } from './read-marks';
 import './style.css';
+import { createVictory } from './victory';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas')!;
 const menu = document.querySelector<HTMLElement>('#menu')!;
@@ -22,6 +34,7 @@ canvas.dataset.active = 'false';
 canvas.dataset.audioState = 'suspended';
 
 const newGame = document.querySelector<HTMLButtonElement>('#new-game')!;
+const recordTime = document.querySelector<HTMLButtonElement>('#record-time')!;
 const hud = document.querySelector<HTMLElement>('#hud')!;
 const objective = document.querySelector<HTMLElement>('#objective')!;
 const saveStatus = document.querySelector<HTMLElement>('#save-status')!;
@@ -55,9 +68,16 @@ function bindMenuDialog(openSelector: string, dialogSelector: string): void {
 }
 bindMenuDialog('#open-controls', '#controls');
 bindMenuDialog('#open-settings', '#settings');
+bindMenuDialog('#open-ranking', '#ranking');
+
+const ranking = createLocalRanking(readStorage());
+document.querySelector('#open-ranking')!.addEventListener('click', () => {
+    void renderRanking(document.querySelector<HTMLElement>('#ranking-body')!, ranking);
+});
 
 type Quality = Parameters<Awaited<ReturnType<typeof createGame>>['setQuality']>[0];
 const qualityKey = 'km77-game.quality';
+const timeSaveInterval = 5000;
 
 function readQuality(value: string | null): Quality {
     return value === 'low' || value === 'high' ? value : 'medium';
@@ -85,6 +105,38 @@ async function boot() {
     let flashlightOn = false;
     // Resultado del código aceptado: se muestra cuando vuelve el control, con la escena a la vista.
     let acceptedMessage: string | null = null;
+    // Resultado de girar la manivela: se muestra cuando termina el giro.
+    let turnMessage: string | null = null;
+    // Reloj de la partida: desde cuándo corre, y qué tiempo quedó guardado.
+    let playingSince: number | null = null;
+    let savedPlayMs = progress.playMs;
+    let timeSavedAt = 0;
+
+    // Una nota, la mochila o el teclado del portón son parte del juego; el menú y la pestaña oculta, no.
+    const tickClock = () => {
+        const now = performance.now();
+        if (playingSince !== null) {
+            const elapsed = Math.floor(now - playingSince);
+            progress = addPlayTime(progress, elapsed);
+            playingSince += elapsed;
+        }
+        if (document.hidden || progress.escaped || !(active || inspection.open)) playingSince = null;
+        else playingSince ??= now;
+    };
+
+    const store = () => {
+        const stored = storage !== null && saveProgress(storage, progress);
+        if (stored) {
+            hasSave = true;
+            savedPlayMs = progress.playMs;
+        }
+        saveStatus.textContent = stored ? '' : 'El navegador no pudo guardar el progreso.';
+    };
+
+    const persistTime = () => {
+        tickClock();
+        if (progress.playMs !== savedPlayMs) store();
+    };
 
     const setFlashlight = (on: boolean) => {
         flashlightOn = on;
@@ -126,13 +178,20 @@ async function boot() {
             start.textContent = started ? 'Reanudar' : hasSave ? 'Continuar' : 'Iniciar';
         }
         newGame.hidden = !started && !hasSave && !progress.escaped;
+        recordTime.hidden = !progress.escaped || progress.playMs === null;
     };
     syncMenu();
+
+    // Con un tiempo sin anotar, el foco no cae en «Nuevo juego», que lo descartaría.
+    const focusMenu = () => {
+        if (!recordTime.hidden) recordTime.focus();
+        else (progress.escaped ? newGame : start).focus();
+    };
 
     const showMenu = () => {
         menu.hidden = false;
         syncMenu();
-        if (!document.hidden) (progress.escaped ? newGame : start).focus();
+        if (!document.hidden) focusMenu();
     };
 
     const setActive = (next: boolean) => {
@@ -144,6 +203,7 @@ async function boot() {
         reticle.hidden = !next;
         hud.hidden = !next;
         audio?.setActive(next);
+        tickClock();
         if (next) {
             if (acceptedMessage) revealAccepted(acceptedMessage);
             if (!started && diagnostics) performance.mark('km77:control');
@@ -158,6 +218,7 @@ async function boot() {
         // Al cerrar una nota el menú queda oculto hasta saber si se recaptura el mouse.
         if (!inspection.open && menu.hidden) showMenu();
         if (document.pointerLockElement === canvas) document.exitPointerLock();
+        persistTime();
     };
 
     const lockError = () => {
@@ -213,12 +274,12 @@ async function boot() {
         const startedGenerator = next.generator.running && !progress.generator.running;
         // El portón que se abre desde el panel espera al control: si no, se anima detrás del modal.
         const gateBehindDialog = inspection.open && next.gate.open && !progress.gate.open;
+        // El portón que libera la manivela suena cuando termina el giro.
+        const turningCrank = next.gate.mechanicalLockReleased && !progress.gate.mechanicalLockReleased;
         progress = next;
         if (!gateBehindDialog) game.setProgress(next);
-        const savedNow = storage !== null && saveProgress(storage, next);
-        if (savedNow) hasSave = true;
-        saveStatus.textContent = savedNow ? '' : 'El navegador no pudo guardar el progreso.';
-        if (openedDoor && !gateBehindDialog) audio?.door();
+        store();
+        if (openedDoor && !gateBehindDialog && !turningCrank) audio?.door();
         if (pickedUp) audio?.pickup();
         if (startedGenerator) {
             audio?.button();
@@ -228,7 +289,10 @@ async function boot() {
             audio?.returnSound();
             announce('Un golpe seco suena a tu izquierda.');
         }
-        if (next.escaped) pause();
+        if (next.escaped) {
+            pause();
+            victory.open(progress.playMs);
+        }
     };
 
     const showInspection = (
@@ -252,9 +316,23 @@ async function boot() {
         inspection.scrollTop = 0;
     };
 
+    const finishCrankTurn = (message: string) => {
+        turnMessage = null;
+        audio?.latch();
+        if (progress.gate.open) audio?.door();
+        announce(message);
+    };
+
     const handleInteraction = (target: TargetId) => {
         const outcome = act(progress, target);
+        const turningCrank = outcome.progress.gate.mechanicalLockReleased && !progress.gate.mechanicalLockReleased;
         commit(outcome.progress);
+        if (turningCrank) {
+            turnMessage = outcome.message;
+            feedback.textContent = '';
+            audio?.ratchet();
+            return;
+        }
         const note = notes[target];
         if (note) {
             showInspection(note.title, note.text, false, 'document');
@@ -269,13 +347,13 @@ async function boot() {
         }
     };
 
-    start.addEventListener('click', resume);
-    newGame.addEventListener('click', () => {
+    const startOver = () => {
         if (!progress.escaped && !window.confirm('¿Empezar de nuevo y reemplazar la partida guardada?')) return;
         if (storage) clearProgress(storage);
         progress = createProgress();
         audio?.stopEngine();
         acceptedMessage = null;
+        turnMessage = null;
         game.setProgress(progress);
         game.setCheckpoint('spawn');
         setFlashlight(false);
@@ -285,9 +363,29 @@ async function boot() {
         saveStatus.textContent = '';
         started = false;
         hasSave = false;
+        playingSince = null;
+        savedPlayMs = progress.playMs;
         syncMenu();
         start.focus();
+    };
+
+    const victory = createVictory({
+        ranking,
+        storage,
+        onSaved: () => {
+            const claimed = claimPlayTime(progress);
+            if (!claimed) return;
+            progress = claimed.progress;
+            store();
+            syncMenu();
+        },
+        onNewGame: startOver,
+        onClose: focusMenu
     });
+
+    start.addEventListener('click', resume);
+    newGame.addEventListener('click', startOver);
+    recordTime.addEventListener('click', () => victory.open(progress.playMs));
     sensitivity.addEventListener('input', () => game.setSensitivity(sensitivity.valueAsNumber));
     qualitySelect.addEventListener('change', () => {
         const quality = readQuality(qualitySelect.value);
@@ -328,7 +426,7 @@ async function boot() {
         } else if (event.code === 'KeyF') {
             setFlashlight(!flashlightOn);
             audio?.flashlight();
-        } else if (event.code === 'KeyE') {
+        } else if (event.code === 'KeyE' && !game.isCrankTurning()) {
             const target = game.getTarget();
             if (target) handleInteraction(target);
         }
@@ -343,22 +441,31 @@ async function boot() {
     });
     document.addEventListener('pointerlockerror', lockError);
     document.addEventListener('visibilitychange', () => {
+        // pause() también corta el reloj y guarda el tiempo, incluso con una nota abierta.
         if (document.hidden) pause();
     });
     window.addEventListener('blur', pause);
+    window.addEventListener('pagehide', persistTime);
 
     renderStats.hidden = !diagnostics;
     let statsStart = performance.now();
     let statsFrames = 0;
     const update = (time: number) => {
+        // Antes de visitar la zona: al escapar el tiempo deja de sumar.
+        tickClock();
+        if (time - timeSavedAt >= timeSaveInterval) {
+            timeSavedAt = time;
+            persistTime();
+        }
         if (active) {
             commit(visitZone(progress, game.getZone()));
-            const target = game.getTarget();
-            if (target !== currentTarget) {
-                currentTarget = target;
-                prompt.textContent = target ? 'E · ' + labels[target] : '';
-            }
-            const goal = progress.gate.open ? 'Cruzá el portón.' : 'Encontrá una forma de abrir el portón.';
+            const turning = game.isCrankTurning();
+            if (turnMessage !== null && !turning) finishCrankTurn(turnMessage);
+            currentTarget = game.getTarget();
+            // El cartel cambia con el progreso aunque la mira siga en el mismo lugar.
+            const hint = currentTarget && !turning ? promptFor(currentTarget, progress) : '';
+            if (prompt.textContent !== hint) prompt.textContent = hint;
+            const goal = progress.gate.open && !turning ? 'Cruzá el portón.' : 'Encontrá una forma de abrir el portón.';
             if (objective.textContent !== goal) objective.textContent = goal;
             if (feedback.textContent && time >= feedbackUntil) feedback.textContent = '';
             renderReadMarks(game.getReadMarks());
