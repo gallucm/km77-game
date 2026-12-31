@@ -18,6 +18,7 @@ import type { ItemId, Progress, TargetId } from './progress';
 import { createLocalRanking } from './ranking';
 import { renderRanking } from './ranking-view';
 import { createReadMarks } from './read-marks';
+import { createResumeScreen } from './resume-screen';
 import './style.css';
 import { createVictory } from './victory';
 
@@ -72,6 +73,11 @@ bindMenuDialog('#open-controls', '#controls');
 bindMenuDialog('#open-settings', '#settings');
 bindMenuDialog('#open-ranking', '#ranking');
 
+// Dejar Esc apretado no debe cerrar de paso lo que aparece después: cada cierre pide una pulsación nueva.
+window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && event.repeat) event.preventDefault();
+});
+
 const ranking = createLocalRanking(readStorage());
 document.querySelector('#open-ranking')!.addEventListener('click', () => {
     void renderRanking(document.querySelector<HTMLElement>('#ranking-body')!, ranking);
@@ -111,6 +117,9 @@ async function boot() {
     let feedbackUntil = 0;
     let hasSave = saved !== null;
     let flashlightOn = false;
+    // Se cerró un modal de juego o la pausa y todavía no volvió el control: el menú no corresponde.
+    let returning = false;
+    let escapeHeld = false;
     // Lo resuelto con un modal abierto (código, objeto usado) se ve y se oye cuando vuelve el control.
     let pendingReveal: (() => void) | null = null;
     // Resultado de girar la manivela: se muestra cuando termina el giro.
@@ -210,7 +219,15 @@ async function boot() {
         else (progress.escaped ? newGame : start).focus();
     };
 
+    const resumeScreen = createResumeScreen({ onResume: () => resume(), onMenu: () => showMenu() });
+
+    const leaveReturn = () => {
+        returning = false;
+        resumeScreen.hide();
+    };
+
     const showMenu = () => {
+        leaveReturn();
         menu.hidden = false;
         syncMenu();
         if (!document.hidden) focusMenu();
@@ -228,6 +245,7 @@ async function boot() {
         if (!next) audio?.pour(null);
         tickClock();
         if (next) {
+            leaveReturn();
             const reveal = pendingReveal;
             pendingReveal = null;
             reveal?.();
@@ -247,6 +265,12 @@ async function boot() {
     };
 
     const lockError = () => {
+        // Un rechazo que llega tarde no debe tapar el control ni un modal recién abierto.
+        if (active || inspection.open) return;
+        if (returning) {
+            resumeScreen.show();
+            return;
+        }
         showMenu();
         status.textContent = `No se pudo capturar el mouse. Presioná «${start.textContent}».`;
     };
@@ -465,8 +489,17 @@ async function boot() {
         storeSetting(qualityKey, quality);
     });
     closeInspection.addEventListener('click', () => inspection.close());
-    // Botón y Esc pasan por «close»: Chrome puede cerrar con Esc sin emitir «cancel».
-    inspection.addEventListener('close', resume);
+    // Botón, Tab y Esc pasan por «close»: Chrome puede cerrar con Esc sin emitir «cancel».
+    inspection.addEventListener('close', () => {
+        returning = true;
+        // Con Esc todavía apretado, su autorepetición soltaría el mouse recién capturado: se espera a que suba.
+        if (!escapeHeld) resume();
+    });
+    window.addEventListener('keyup', (event) => {
+        if (event.key !== 'Escape' || !escapeHeld) return;
+        escapeHeld = false;
+        if (returning && !resumeScreen.isOpen()) resume();
+    });
     keypad.addEventListener('submit', (event) => {
         event.preventDefault();
         const outcome = act(progress, 'gate-panel', code.value);
@@ -490,6 +523,21 @@ async function boot() {
     window.addEventListener('keydown', (event) => {
         // La E que abre el panel (y su autorepetición) no debe escribirse en el campo recién enfocado.
         if (event.code === 'KeyE' && (active || event.repeat)) event.preventDefault();
+        if (event.key === 'Escape') {
+            escapeHeld = true;
+            // Un modal abierto se cierra solo, y dejar Esc apretado no encadena pasos.
+            if (event.repeat || document.querySelector('dialog[open]')) return;
+            // Desde la espera, un Esc nuevo pide el menú.
+            if (returning) showMenu();
+            else if (!menu.hidden && started && !progress.escaped) {
+                // Como al cerrar un modal: el mouse se pide al soltar Esc y, si se niega, queda la espera.
+                menu.hidden = true;
+                returning = true;
+            }
+            return;
+        }
+        // Jugando, Tab no recorre la página; tampoco su autorepetición después de cerrar la mochila.
+        if (event.code === 'Tab' && (active || (returning && event.repeat))) event.preventDefault();
         // Tab también cierra la mochila. Shift+Tab queda libre para recorrerla con el teclado.
         const backpackOpen = inspection.open && inspection.hasAttribute('data-backpack');
         const modified = event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
@@ -501,7 +549,6 @@ async function boot() {
         }
         if (!active || event.repeat) return;
         if (event.code === 'Tab') {
-            event.preventDefault();
             openBackpack();
         } else if (event.code === 'KeyF') {
             setFlashlight(!flashlightOn);
@@ -514,10 +561,14 @@ async function boot() {
     });
 
     document.addEventListener('pointerlockchange', () => {
-        if (document.pointerLockElement === canvas && !document.hidden && !inspection.open && !progress.escaped) {
-            setActive(true);
-        } else {
+        if (document.pointerLockElement === canvas) {
+            if (!document.hidden && !inspection.open && !progress.escaped) setActive(true);
+            else pause();
+        } else if (active) {
             pause();
+        } else if (returning && !escapeHeld) {
+            // La liberación pedida al abrir el modal llegó después de cerrarlo.
+            resumeScreen.show();
         }
     });
     document.addEventListener('pointerlockerror', lockError);
@@ -525,7 +576,11 @@ async function boot() {
         // pause() también corta el reloj y guarda el tiempo, incluso con una nota abierta.
         if (document.hidden) pause();
     });
-    window.addEventListener('blur', pause);
+    window.addEventListener('blur', () => {
+        // Sin foco no llega el «keyup».
+        escapeHeld = false;
+        pause();
+    });
     window.addEventListener('pagehide', persistTime);
 
     renderStats.hidden = !diagnostics;
