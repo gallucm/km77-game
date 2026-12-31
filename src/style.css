@@ -411,6 +411,13 @@ dialog[data-backpack] #inspection-body {
     border-radius: inherit;
     background: transparent;
     cursor: default;
+    /* El doble clic (o doble toque) usa el objeto: sin zoom ni selección de texto. */
+    touch-action: manipulation;
+    user-select: none;
+}
+
+.slots[data-usable] .slot {
+    cursor: pointer;
 }
 
 .slot img {
@@ -446,6 +453,38 @@ dialog[data-backpack] #inspection-body {
     .slot:hover .slot-name {
         opacity: 1;
     }
+}
+
+.backpack-goal {
+    margin: 0 0 0.75rem;
+    font-weight: 650;
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
+}
+
+.backpack-need,
+.backpack-hint,
+.backpack-result {
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
+}
+
+.backpack-need {
+    margin: 0 0 0.75rem;
+}
+
+.backpack-hint {
+    margin: 0.75rem 0 0;
+    font-size: 0.875rem;
+}
+
+.backpack-result {
+    margin: 0.5rem 0 0;
+    font-weight: 650;
+}
+
+.backpack-result:empty {
+    margin: 0;
 }
 
 .backpack-empty {

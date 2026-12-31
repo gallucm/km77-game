@@ -9,7 +9,8 @@ interface VictoryOptions {
     storage: Storage | null;
     /** El tiempo quedó anotado: la partida ya no lo tiene que ofrecer. */
     onSaved(): void;
-    onNewGame(): void;
+    /** false: se canceló y la partida ganada sigue como estaba. */
+    onNewGame(): boolean;
     onClose(): void;
 }
 
@@ -86,8 +87,8 @@ export function createVictory({ ranking, storage, onSaved, onNewGame, onClose }:
         void submit();
     });
     restart.addEventListener('click', () => {
-        dialog.close();
-        onNewGame();
+        // Si se cancela, el modal queda abierto con lo que se haya escrito.
+        if (onNewGame()) dialog.close();
     });
     close.addEventListener('click', () => dialog.close());
     // Cerrar vuelve al menú: no se recaptura el mouse.

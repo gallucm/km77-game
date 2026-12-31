@@ -30,6 +30,8 @@ export type TargetId =
     | 'gate-panel'
     | 'gate-crank';
 
+export type ItemId = keyof Progress['items'];
+
 export interface Progress {
     items: { shedKey: boolean; basementKey: boolean; fuse: boolean; fuelCan: boolean; gateCrank: boolean };
     doors: { cabin: boolean; shed: boolean; basement: boolean };
@@ -137,19 +139,18 @@ function updateGate(progress: Progress, updates: Partial<Progress['gate']>, mess
     return { progress: next, message };
 }
 
-function actOnGenerator(progress: Progress): ActionResult {
-    const { generator, items } = progress;
-    if (generator.running) return { progress, message: 'El generador está funcionando.' };
-
-    const update = (changes: Partial<Progress['generator']>, message: string): ActionResult => ({
-        progress: { ...progress, generator: { ...generator, ...changes }, checkpoint: 'shed' },
+function updateGenerator(progress: Progress, changes: Partial<Progress['generator']>, message: string): ActionResult {
+    return {
+        progress: { ...progress, generator: { ...progress.generator, ...changes }, checkpoint: 'shed' },
         message
-    });
+    };
+}
 
-    if (!generator.fuseInstalled && items.fuse) return update({ fuseInstalled: true }, 'Instalaste el fusible.');
-    if (!generator.fuelAdded && items.fuelCan) return update({ fuelAdded: true }, 'Cargaste combustible.');
+function actOnGenerator(progress: Progress): ActionResult {
+    const { generator } = progress;
+    if (generator.running) return { progress, message: 'El generador está funcionando.' };
     if (generator.fuseInstalled && generator.fuelAdded) {
-        return update({ running: true }, 'Encendiste el generador. El portón tiene corriente.');
+        return updateGenerator(progress, { running: true }, 'Encendiste el generador. El portón tiene corriente.');
     }
     return {
         progress,
@@ -179,10 +180,7 @@ function actOnCrank(progress: Progress): ActionResult {
     if (progress.gate.crankInstalled) {
         return updateGate(progress, { mechanicalLockReleased: true }, 'Liberaste el seguro manual.');
     }
-    if (!progress.items.gateCrank) {
-        return { progress, message: 'El seguro no cede con la mano. Hace falta algo para hacer palanca.' };
-    }
-    return updateGate(progress, { crankInstalled: true }, 'Colocaste la manivela. Apretá E para girarla.');
+    return { progress, message: 'El seguro no cede con la mano. Hace falta algo para hacer palanca.' };
 }
 
 export function act(progress: Progress, target: TargetId, code?: string): ActionResult {
@@ -218,18 +216,10 @@ export function act(progress: Progress, target: TargetId, code?: string): Action
             };
         case 'shed-door':
             if (progress.doors.shed) return { progress, message: 'El cobertizo ya está abierto.' };
-            if (!progress.items.shedKey) return { progress, message: 'Necesitás la llave del cobertizo.' };
-            return {
-                progress: { ...progress, doors: { ...progress.doors, shed: true } },
-                message: 'Abriste el cobertizo.'
-            };
+            return { progress, message: 'El cobertizo está cerrado con llave.' };
         case 'basement-door':
             if (progress.doors.basement) return { progress, message: 'El sótano ya está abierto.' };
-            if (!progress.items.basementKey) return { progress, message: 'Necesitás la llave del sótano.' };
-            return {
-                progress: { ...progress, doors: { ...progress.doors, basement: true } },
-                message: 'Abriste el sótano.'
-            };
+            return { progress, message: 'El sótano está cerrado con llave.' };
         case 'generator':
             if (!progress.doors.shed) return { progress, message: 'El generador está en el cobertizo cerrado.' };
             return actOnGenerator(progress);
@@ -238,6 +228,63 @@ export function act(progress: Progress, target: TargetId, code?: string): Action
         case 'gate-crank':
             return actOnCrank(progress);
     }
+}
+
+/** Lo que a `target` todavía le falta, se lleve o no. Vacío si no necesita nada ahora. */
+export function requiredItems(progress: Progress, target: TargetId): ItemId[] {
+    if (progress.escaped) return [];
+    const { doors, generator, gate } = progress;
+    switch (target) {
+        case 'shed-door':
+            return doors.shed ? [] : ['shedKey'];
+        case 'basement-door':
+            return doors.basement ? [] : ['basementKey'];
+        case 'generator': {
+            if (!doors.shed) return [];
+            const missing: ItemId[] = [];
+            if (!generator.fuseInstalled) missing.push('fuse');
+            if (!generator.fuelAdded) missing.push('fuelCan');
+            return missing;
+        }
+        case 'gate-crank':
+            return gate.crankInstalled ? [] : ['gateCrank'];
+        default:
+            return [];
+    }
+}
+
+/** Lo que pasa al poner cada objeto donde hace falta. */
+function applyItem(progress: Progress, item: ItemId): ActionResult {
+    switch (item) {
+        case 'shedKey':
+            return {
+                progress: { ...progress, doors: { ...progress.doors, shed: true } },
+                message: 'Abriste el cobertizo.'
+            };
+        case 'basementKey':
+            return {
+                progress: { ...progress, doors: { ...progress.doors, basement: true } },
+                message: 'Abriste el sótano.'
+            };
+        case 'fuse':
+            return updateGenerator(progress, { fuseInstalled: true }, 'Instalaste el fusible.');
+        case 'fuelCan':
+            return updateGenerator(progress, { fuelAdded: true }, 'Cargaste combustible.');
+        case 'gateCrank':
+            return updateGate(progress, { crankInstalled: true }, 'Colocaste la manivela. Apretá E para girarla.');
+    }
+}
+
+/** Usa un objeto sobre `target`. Sin cambios y `used: false` si no se lleva, no sirve ahí o ya se usó. */
+export function useItem(
+    progress: Progress,
+    target: TargetId,
+    item: ItemId
+): { progress: Progress; message: string; used: boolean } {
+    if (!progress.items[item] || !requiredItems(progress, target).includes(item)) {
+        return { progress, message: 'Eso no sirve acá.', used: false };
+    }
+    return { ...applyItem(progress, item), used: true };
 }
 
 export function visitZone(progress: Progress, zone: 'gate' | 'exit' | null): Progress {

@@ -12,14 +12,10 @@ import {
 } from '../src/progress.ts';
 import type { Progress, SpotId, TargetId } from '../src/progress.ts';
 
-import { arrangements, hidden, initialSpots, newGame, spotNumbers, zones } from './support/progress.ts';
+import { apply, arrangements, hidden, initialSpots, newGame, spotNumbers, zones } from './support/progress.ts';
 import { createStorage } from './support/storage.ts';
 
 const saveKey = 'km77-game.progress';
-
-function apply(progress: Progress, ...targets: TargetId[]): Progress {
-    return targets.reduce((current, target) => act(current, target, current.code).progress, progress);
-}
 
 const powered = () => apply(newGame(), 'shed-key', 'shed-door', 'fuse', 'fuel', 'generator', 'generator', 'generator');
 const release = (progress: Progress) =>

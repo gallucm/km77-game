@@ -1,6 +1,14 @@
 // Partidas con el sorteo fijado, para que los tests no dependan del azar.
-import { createProgress } from '../../src/progress.ts';
-import type { Progress, SpotId } from '../../src/progress.ts';
+import { act, createProgress, requiredItems, useItem } from '../../src/progress.ts';
+import type { Progress, SpotId, TargetId } from '../../src/progress.ts';
+
+/** Juega sobre cada objetivo: usa de la mochila lo primero que sirva y, si no hay nada, aprieta E. */
+export function apply(progress: Progress, ...targets: TargetId[]): Progress {
+    return targets.reduce((current, target) => {
+        const item = requiredItems(current, target).find((needed) => current.items[needed]);
+        return item ? useItem(current, target, item).progress : act(current, target, current.code).progress;
+    }, progress);
+}
 
 /** Las posiciones de siempre: también las de las partidas guardadas sin sorteo. */
 export const initialSpots: Progress['spots'] = { fuse: 'shed-1', fuel: 'yard-1', crank: 'basement-1' };
