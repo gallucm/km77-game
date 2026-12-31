@@ -19,7 +19,7 @@ import {
     Vec3,
     createGraphicsDevice
 } from 'playcanvas';
-import type { ContainerResource, Texture } from 'playcanvas';
+import type { ContainerResource, GraphicsDevice, Texture } from 'playcanvas';
 
 import { createFlashlightCookie } from './flashlight-cookie';
 import { CAMERA_HEIGHT, buildLevel, checkpoints, getZone } from './levels';
@@ -65,6 +65,16 @@ const RETICLE_CLEARANCE = 48;
 const NIGHT_SKY = new Color(0.018, 0.028, 0.041);
 const MOVEMENT_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
 
+const SCENE_TEXTURE = 'textura-escena';
+
+/** Nitidez de las texturas vistas de costado; en placas viejas o integradas cuesta caro. */
+function setAnisotropy(app: AppBase, level: number): void {
+    const value = Math.min(level, app.graphicsDevice.maxAnisotropy);
+    for (const { resource } of app.assets.findByTag(SCENE_TEXTURE)) {
+        if (resource) (resource as Texture).anisotropy = value;
+    }
+}
+
 function loadModel(app: AppBase, path: string): Promise<ContainerResource> {
     const url = `${import.meta.env.BASE_URL}assets/${path}`;
     return new Promise<ContainerResource>((resolve, reject) => {
@@ -84,9 +94,9 @@ function loadTexture(app: AppBase, path: string, srgb = true): Promise<Texture |
     const url = `${import.meta.env.BASE_URL}assets/${path}`;
     return new Promise((resolve) => {
         const asset = new Asset(path, 'texture', { url }, { srgb });
+        asset.tags.add(SCENE_TEXTURE);
         asset.once('load', () => {
             const texture = asset.resource as Texture;
-            texture.anisotropy = Math.min(4, app.graphicsDevice.maxAnisotropy);
             resolve(texture);
         });
         asset.once('error', (error: unknown) => {
@@ -162,12 +172,20 @@ function constrain(value: number, low: number, high: number): number {
     return Math.max(low, Math.min(high, value));
 }
 
+// El motor fija el antialiasing al crear el dispositivo, pero rehace el buffer de pantalla con `samples`
+// cada vez que cambia la resolución. Hay que asignarlo antes de `resizeCanvas`.
+function setAntialias(device: GraphicsDevice, on: boolean): void {
+    if (device.deviceType !== DEVICETYPE_WEBGL2) return;
+    (device as { samples: number }).samples = on ? device.maxSamples : 1;
+    device.backBufferSize.set(-1, -1);
+}
+
 export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolean): Promise<Game> {
     const device = await createGraphicsDevice(canvas, {
         deviceTypes: preferWebGPU ? [DEVICETYPE_WEBGPU, DEVICETYPE_WEBGL2] : [DEVICETYPE_WEBGL2],
         antialias: true
     });
-    device.maxPixelRatio = QUALITY_PIXEL_RATIO.medium;
+    device.maxPixelRatio = QUALITY_PIXEL_RATIO.low;
 
     const options = new AppOptions();
     options.graphicsDevice = device;
@@ -447,6 +465,9 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
         setQuality(quality) {
             device.maxPixelRatio = QUALITY_PIXEL_RATIO[quality];
             flashlight.light!.castShadows = quality === 'high';
+            setAntialias(device, quality !== 'low');
+            setAnisotropy(app, quality === 'low' ? 1 : 4);
+            level.setSimplified(quality === 'low');
             app.resizeCanvas();
         },
         getDiagnostics() {

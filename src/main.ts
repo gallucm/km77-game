@@ -93,7 +93,7 @@ const sensitivityKey = 'km77-game.sensitivity';
 const timeSaveInterval = 5000;
 
 function readQuality(value: string | null): Quality {
-    return value === 'low' || value === 'high' ? value : 'medium';
+    return value === 'medium' || value === 'high' ? value : 'low';
 }
 
 function readSensitivity(value: string | null): number {

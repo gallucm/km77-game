@@ -13,12 +13,15 @@ export interface GroundStrip {
     depth: number;
 }
 
+// Parte de las matas que se dibuja en calidad Baja.
+const SIMPLE_SHARE = 0.4;
+
 type Variety = 'pasto_rastrero' | 'pasto_mixto' | 'pasto_espigado';
 
 interface GrassBatch {
     source: GrassSource;
     bounds: BoundingBox;
-    matrices: number[];
+    matrices: Float32Array[];
 }
 
 interface GrassSource {
@@ -107,15 +110,23 @@ export function buildGrass(ctx: LevelContext, resource: ContainerResource, roads
                 batch = { source, bounds: transformedBounds.clone(), matrices: [] };
                 batches.set(key, batch);
             }
-            batch.matrices.push(...transform.data);
+            batch.matrices.push(transform.data.slice());
         }
     }
 
     for (const [key, { source, matrices, bounds }] of batches) {
         const entity = new Entity(`Pasto · ${key}`);
-        const buffer = new VertexBuffer(device, format, matrices.length / 16, { data: new Float32Array(matrices) });
+        // Mezcladas, las primeras quedan repartidas por todo el sector: Baja dibuja solo esas.
+        for (let i = matrices.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(random() * (i + 1));
+            [matrices[i], matrices[j]] = [matrices[j], matrices[i]];
+        }
+        const data = new Float32Array(matrices.length * 16);
+        for (const [index, matrix] of matrices.entries()) data.set(matrix, index * 16);
+        const buffer = new VertexBuffer(device, format, matrices.length, { data });
         const instance = new MeshInstance(source.mesh, source.material, entity);
         instance.setInstancing(buffer, true);
+        ctx.thinOut(instance, Math.ceil(matrices.length * SIMPLE_SHARE));
         entity.addComponent('render', { meshInstances: [instance], castShadows: false });
         entity.render!.customAabb = bounds;
         ctx.root.addChild(entity);

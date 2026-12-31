@@ -73,6 +73,8 @@ export interface LevelHandle {
     /** Puntos sobre los documentos y placas que se ven de cerca, sin paredes en el medio. */
     getReadMarks(camera: Entity): Point[];
     setProgress(progress: Progress): void;
+    /** Calidad Baja: menos pasto y menos árboles fuera del predio. */
+    setSimplified(simplified: boolean): void;
     /** Lugar libre para quien estorba a lo que abrió el último `setProgress`; `null` si no estorba. */
     stepAside(x: number, z: number, feet: number): { x: number; z: number } | null;
     /** Con `playing` en falso, el giro de la manivela, la carga de combustible, el encastre del fusible y el motor quedan detenidos. */
@@ -388,6 +390,21 @@ export function buildLevel(
         }
     }
 
+    const thinned: { instance: MeshInstance; full: number; simple: number }[] = [];
+
+    function thinOut(instance: MeshInstance, simpleCount: number): void {
+        thinned.push({ instance, full: instance.instancingCount, simple: simpleCount });
+    }
+
+    /** Solo cambia la vegetación que se dibuja: las colisiones y los objetos son los mismos. */
+    function setSimplified(simplified: boolean): void {
+        for (const { instance, full, simple } of thinned) {
+            instance.instancingCount = simplified ? simple : full;
+            // Sin instancias, el motor igual emitiría la llamada de dibujo.
+            instance.visible = instance.instancingCount > 0;
+        }
+    }
+
     const ctx: LevelContext = {
         app,
         root,
@@ -427,6 +444,7 @@ export function buildLevel(
         primitive,
         solid,
         target,
+        thinOut,
         pointLight,
         numberPlate
     };
@@ -655,6 +673,7 @@ export function buildLevel(
         getTarget,
         getReadMarks,
         setProgress,
+        setSimplified,
         stepAside,
         update,
         crankTurning,

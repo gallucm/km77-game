@@ -1,4 +1,4 @@
-import type { AppBase, Color, Entity, StandardMaterial, Texture } from 'playcanvas';
+import type { AppBase, Color, Entity, MeshInstance, StandardMaterial, Texture } from 'playcanvas';
 
 import type { SurfaceOptions } from '../level-decoration';
 import type { PlateId, Progress, TargetId } from '../progress';
@@ -67,6 +67,8 @@ export interface LevelContext {
     ) => Entity;
     solid: (name: string, surface: StandardMaterial, center: Point, size: Point, options?: SurfaceOptions) => Box;
     target: (id: TargetId, surface: StandardMaterial, center: Point, size: Point, blocks?: boolean) => Box;
+    /** Registra qué instancias se dibujan en calidad Baja; en las demás se dibujan todas. */
+    thinOut: (instance: MeshInstance, simpleCount: number) => void;
     pointLight: (name: string, color: Color, position: Point, intensity: number, range: number) => Entity;
     numberPlate: (id: PlateId, x: number, y: number, z: number, facing?: number) => void;
 }
