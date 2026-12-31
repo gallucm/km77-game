@@ -7,8 +7,8 @@ import type { Entity } from 'playcanvas';
 import { CAMERA_HEIGHT, checkpoints, getZone } from '../src/levels/floor.ts';
 import type { LevelHandle } from '../src/levels/index.ts';
 import { placement } from '../src/levels/spots.ts';
-import { act, loadProgress, saveProgress, visitZone } from '../src/progress.ts';
-import type { Progress, SpotId, TargetId } from '../src/progress.ts';
+import { act, loadProgress, saveProgress, useItem, visitZone } from '../src/progress.ts';
+import type { ItemId, Progress, SpotId, TargetId } from '../src/progress.ts';
 
 import { createLevel } from './support/level.ts';
 import { arrangements, hidden, newGame, spotNumbers, zones } from './support/progress.ts';
@@ -112,12 +112,16 @@ describe('partida con los objetos escondidos', () => {
 
         const results: Progress[] = [];
         for (const [id, aim] of aimsFor(progress)) {
-            const outcome = act(progress, id, progress.code).progress;
-            if (outcome === progress) continue;
+            // Apretar E o elegir cualquier objeto de la mochila, sirva o no.
+            const outcomes = [
+                act(progress, id, progress.code).progress,
+                ...(Object.keys(items) as ItemId[]).map((item) => useItem(progress, id, item).progress)
+            ].filter((outcome) => outcome !== progress);
+            if (!outcomes.length) continue;
             const key = `${scene} ${id}`;
             const reachable = aimed.get(key) ?? canAim(progress, id, aim);
             aimed.set(key, reachable);
-            if (reachable) results.push(outcome);
+            if (reachable) results.push(...outcomes);
         }
         for (const zone of ['gate', 'exit'] as const) {
             const outcome = visitZone(progress, zone);

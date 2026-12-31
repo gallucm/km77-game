@@ -69,10 +69,23 @@ const labels: Record<TargetId, string> = {
     'gate-crank': 'Usar seguro manual'
 };
 
-/** Cartel de lo que se está mirando. El seguro manual cambia según el paso. */
-export function promptFor(target: TargetId, { items, gate }: Progress): string {
+function generatorPrompt({ generator }: Progress): string {
+    if (generator.running) return 'Generador en marcha';
+    // Mientras falte algo, el cartel no adelanta qué objeto es.
+    return 'E · ' + (generator.fuseInstalled && generator.fuelAdded ? 'Encender generador' : labels.generator);
+}
+
+/** Objetivo actual: lo muestran el HUD y la mochila. */
+export function objectiveFor({ gate }: Progress, crankTurning: boolean): string {
+    // El portón se da por abierto recién cuando la manivela termina de girar.
+    return gate.open && !crankTurning ? 'Cruzá el portón.' : 'Encontrá una forma de abrir el portón.';
+}
+
+/** Cartel de lo que se está mirando. El generador y el seguro manual cambian según el paso. */
+export function promptFor(target: TargetId, progress: Progress): string {
+    if (target === 'generator') return generatorPrompt(progress);
     if (target !== 'gate-crank') return 'E · ' + labels[target];
+    const { gate } = progress;
     if (gate.mechanicalLockReleased) return 'Seguro manual liberado';
-    if (gate.crankInstalled) return 'E · Girar manivela';
-    return 'E · ' + (items.gateCrank ? 'Colocar manivela' : labels[target]);
+    return 'E · ' + (gate.crankInstalled ? 'Girar manivela' : labels[target]);
 }

@@ -246,6 +246,8 @@ Requiere resueltas D1 y D2 (sección 4). Cada zona se entrega completa, en su pr
 
 ## Hecho fuera de los hitos
 
+- [x] Objetos que se usan desde la mochila con doble clic ([contrato](docs/contratos/usar-objetos.md)). Probado a mano: [docs/qa/usabilidad-y-objetos.md](docs/qa/usabilidad-y-objetos.md).
+- [x] Mochila que abre y cierra con Tab, con objetivo y sin objetos ya usados; sensibilidad guardada y confirmación antes de perder un tiempo sin anotar.
 - [x] Lámparas visibles en porche, leñera, cobertizo y comedor, y generador en marcha con vibración, humo y medidor. Probado a mano: [docs/qa/lamparas-y-motor.md](docs/qa/lamparas-y-motor.md).
 - [x] Arte, tanda 1: vallas, ventana, lámina, placas y registro con imágenes de Gemini. Probado a mano: [docs/qa/arte-tanda-1.md](docs/qa/arte-tanda-1.md).
 - [x] Fusible visible con su portafusible y sonido, y carga de combustible animada con sonido de líquido. Probado a mano: [docs/qa/generador.md](docs/qa/generador.md).
