@@ -6,7 +6,9 @@ import type { LevelContext } from '../types';
 
 type Tree = [x: number, z: number, height: number];
 
-function addModelForest(ctx: LevelContext, forest: ContainerResource[], trees: Tree[]) {
+/** `inner` son los árboles con colisión: se dibujan siempre y van primero en cada grupo. */
+function addModelForest(ctx: LevelContext, forest: ContainerResource[], inner: Tree[], backdrop: Tree[]) {
+    const trees = [...inner, ...backdrop];
     const device = ctx.app.graphicsDevice;
     const format = VertexFormat.getDefaultInstancingFormat(device);
     const groups = new Map<number, Tree[]>();
@@ -28,6 +30,9 @@ function addModelForest(ctx: LevelContext, forest: ContainerResource[], trees: T
     for (const [key, group] of groups) {
         const sector = new Entity(`Bosque GLB · sector ${key}`);
         const template = templates[key % forest.length];
+        const fixed = group.filter((tree) => inner.includes(tree)).length;
+        // En calidad Baja queda la mitad de los que están detrás de la valla.
+        const simpleCount = fixed + Math.ceil((group.length - fixed) / 2);
         const instances: MeshInstance[] = [];
         const bounds = new BoundingBox();
         let hasBounds = false;
@@ -51,6 +56,7 @@ function addModelForest(ctx: LevelContext, forest: ContainerResource[], trees: T
                 const buffer = new VertexBuffer(device, format, group.length, { data });
                 const instance = new MeshInstance(mesh, material, sector);
                 instance.setInstancing(buffer, true);
+                ctx.thinOut(instance, simpleCount);
                 instances.push(instance);
                 ctx.app.once('destroy', () => buffer.destroy());
             }
@@ -113,7 +119,7 @@ export function buildTrees(ctx: LevelContext, forest?: ContainerResource[]): Rec
         [16.1, -29.4, 7.6]
     ];
     if (forest?.length) {
-        addModelForest(ctx, forest, [...trees, ...backdrop]);
+        addModelForest(ctx, forest, trees, backdrop);
     } else {
         for (const [x, z] of backdrop) {
             ctx.primitive(root, 'Tronco exterior', bark, [x, 0.85, z], [0.32, 1.7, 0.32], 'cylinder');
