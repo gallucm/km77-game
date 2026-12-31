@@ -51,6 +51,8 @@ export interface LevelContext {
     red: StandardMaterial;
     green: StandardMaterial;
     amber: StandardMaterial;
+    ironwork: StandardMaterial;
+    lampGlass: StandardMaterial;
     porchFloor: StandardMaterial;
     cabinFloor: StandardMaterial;
     basementFloor: StandardMaterial;
@@ -79,6 +81,7 @@ export interface LevelRefs {
     fuel: Box;
     crank: Box;
     crankIndicator: Entity;
+    generator: Box;
     generatorLamp: Entity;
     gateLamp: Entity;
     gate: Box;

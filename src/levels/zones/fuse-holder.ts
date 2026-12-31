@@ -14,6 +14,7 @@ const SEAT = 0.046;
 const TRAVEL = 0.2;
 
 export interface FuseHolder {
+    entity: Entity;
     /** Con `animate`, un fusible recién instalado entra hasta hacer tope; si no, ya está puesto. */
     set(installed: boolean, animate: boolean): void;
     update(dt: number): void;
@@ -73,6 +74,7 @@ export function buildFuseHolder(ctx: LevelContext, generatorModel: boolean, fuse
     }
 
     return {
+        entity: holder,
         set(next, animate) {
             if (next === installed) return;
             installed = next;
