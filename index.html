@@ -25,6 +25,17 @@
                 </div>
             </section>
         </main>
+        <dialog id="intro" aria-label="Cómo llegaste al Kilómetro 17">
+            <div class="intro-frame">
+                <canvas id="intro-board" aria-hidden="true"></canvas>
+                <div class="intro-light" aria-hidden="true"></div>
+            </div>
+            <p id="intro-text" aria-live="polite"></p>
+            <div class="intro-actions">
+                <button id="intro-skip" class="secondary" type="button">Saltar intro</button>
+                <button id="intro-next" type="button">Mostrar todo</button>
+            </div>
+        </dialog>
         <dialog id="controls" aria-labelledby="controls-title" aria-describedby="controls-body" data-document>
             <h2 id="controls-title">Controles</h2>
             <div id="controls-body" class="dialog-body" tabindex="0">

@@ -237,6 +237,17 @@ Brazos, props, llaves y manivela se procesan con `scripts/optimize-glb.mjs`: vé
 
 `public/assets/icons/`: cinco WebP de 192 px (26774 bytes en total) renderizados desde los GLB de llaves, fusible, bidón y manivela con `scripts/generate-icons.mjs`. Heredan el origen y la licencia de cada modelo. Hay que regenerarlos si cambia alguno.
 
+## Letras de la intro (31/12/2026)
+
+Se usan solo en la pizarra de la intro (`src/chalkboard.ts`). Archivos «latin» sin modificar, tomados de los paquetes `@fontsource` 6.0.0.
+
+| ID           | Archivo                            | Fuente y autoría                           | Licencia   | Uso             |
+| ------------ | ---------------------------------- | ------------------------------------------ | ---------- | --------------- |
+| K17-FONT-001 | `public/assets/fonts/tiza.woff2`   | Covered By Your Grace, de Kimberly Geswein | OFL 1.1    | Texto en tiza   |
+| K17-FONT-002 | `public/assets/fonts/sangre.woff2` | Rock Salt, de Sideshow                     | Apache 2.0 | Texto en sangre |
+
+La pizarra, el grano de la tiza, la sangre y los sonidos de escritura se generan en el cliente y son propios del proyecto.
+
 ## Pendientes
 
 - Registrar cada GLB, imagen, audio o fuente externa que se incorpore en FASE 3 con su licencia individual.

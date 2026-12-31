@@ -2,6 +2,7 @@ import { createAmbience } from './ambience';
 import { isCarrying, renderBackpack } from './backpack';
 import { noteFor, objectiveFor, promptFor } from './field-notes';
 import { createGame } from './game';
+import { createIntro } from './intro';
 import { createNotepad } from './notepad';
 import { withSymbols } from './post-symbol';
 import {
@@ -131,6 +132,8 @@ async function boot() {
     let pourMessage: string | null = null;
     // Reloj de la partida: desde cuándo corre, y qué tiempo quedó guardado.
     let playingSince: number | null = null;
+    // La intro abre cada partida nueva una sola vez, aunque después falle la captura del mouse.
+    let introSeen = false;
     let savedPlayMs = progress.playMs;
     let timeSavedAt = 0;
 
@@ -278,8 +281,8 @@ async function boot() {
         status.textContent = `No se pudo capturar el mouse. Presioná «${start.textContent}».`;
     };
 
-    const resume = () => {
-        if (progress.escaped) return;
+    /** Hay que llamarla desde un clic o una tecla: antes, el navegador no deja sonar nada. */
+    const wakeAudio = () => {
         try {
             audio ??= createAmbience();
             void audio.context.resume().then(
@@ -293,6 +296,11 @@ async function boot() {
         } catch {
             canvas.dataset.audioState = 'unavailable';
         }
+    };
+
+    const resume = () => {
+        if (progress.escaped) return;
+        wakeAudio();
         try {
             void canvas.requestPointerLock()?.catch(lockError);
         } catch {
@@ -468,11 +476,32 @@ async function boot() {
         feedback.textContent = '';
         saveStatus.textContent = '';
         started = false;
+        introSeen = false;
         hasSave = false;
         playingSince = null;
         savedPlayMs = progress.playMs;
         syncMenu();
         start.focus();
+        return true;
+    };
+
+    const intro = createIntro({
+        onLetter: (ink) => audio?.scrawl(ink),
+        onEnter: () => {
+            introSeen = true;
+            resume();
+        },
+        onCancel: focusMenu
+    });
+
+    const openIntro = () => {
+        wakeAudio();
+        void intro.open();
+    };
+
+    const startNewGame = (): boolean => {
+        if (!startOver()) return false;
+        openIntro();
         return true;
     };
 
@@ -486,12 +515,15 @@ async function boot() {
             store();
             syncMenu();
         },
-        onNewGame: startOver,
+        onNewGame: startNewGame,
         onClose: focusMenu
     });
 
-    start.addEventListener('click', resume);
-    newGame.addEventListener('click', startOver);
+    start.addEventListener('click', () => {
+        if (started || hasSave || introSeen) resume();
+        else openIntro();
+    });
+    newGame.addEventListener('click', startNewGame);
     recordTime.addEventListener('click', () => victory.open(progress.playMs));
     sensitivity.addEventListener('input', () => {
         game.setSensitivity(sensitivity.valueAsNumber);
