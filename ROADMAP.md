@@ -246,6 +246,7 @@ Requiere resueltas D1 y D2 (sección 4). Cada zona se entrega completa, en su pr
 
 ## Hecho fuera de los hitos
 
+- [x] Lámparas visibles en porche, leñera, cobertizo y comedor, y generador en marcha con vibración, humo y medidor. Probado a mano: [docs/qa/lamparas-y-motor.md](docs/qa/lamparas-y-motor.md).
 - [x] Arte, tanda 1: vallas, ventana, lámina, placas y registro con imágenes de Gemini. Probado a mano: [docs/qa/arte-tanda-1.md](docs/qa/arte-tanda-1.md).
 - [x] Fusible visible con su portafusible y sonido, y carga de combustible animada con sonido de líquido. Probado a mano: [docs/qa/generador.md](docs/qa/generador.md).
 - [x] Modal de victoria y ranking local de tiempos ([contrato](docs/contratos/ranking.md)). Falta la prueba manual: [docs/qa/victoria-y-ranking.md](docs/qa/victoria-y-ranking.md).

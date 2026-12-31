@@ -2,10 +2,12 @@ import { Color, Entity } from 'playcanvas';
 import type { ContainerResource, StandardMaterial } from 'playcanvas';
 
 import { generatorPosition } from '../common';
+import type { Point } from '../common';
 import type { LevelContext } from '../types';
 
 import { DOOR_ART, buildDoor, doorMaterial, facePanel } from './doors';
 import type { DoorHandle } from './doors';
+import { beacon, postLantern } from './lamps';
 import { worldTiled } from './perimeter';
 
 const DOOR = { x: 9, z: -4.87, width: 1.59, bottom: 0.008, top: 2.245, opening: 1.6 };
@@ -95,9 +97,10 @@ export function buildShed(
     shedDoor: DoorHandle;
     fuse: ReturnType<LevelContext['target']>;
     fuel: ReturnType<LevelContext['target']>;
+    generator: ReturnType<LevelContext['target']>;
     generatorLamp: ReturnType<LevelContext['primitive']>;
 } {
-    const { root, siding, furniture, metal, marker, amber, trim, roof } = ctx;
+    const { root, siding, furniture, metal, marker, trim, roof } = ctx;
 
     // Los laterales van entre el frente y el fondo, que cubren las esquinas.
     ctx.solid('Cobertizo oeste', siding, [6, 1.4, -7.5], [0.18, 2.8, 4.82]);
@@ -133,7 +136,7 @@ export function buildShed(
         }
     );
     ctx.solid('Techo cobertizo', roof, [9, 2.85, -7.5], [6.5, 0.16, 5.5]);
-    ctx.primitive(root, 'Baliza del cobertizo', amber, [9, 2.48, -4.86], [0.36, 0.27, 0.14]);
+    beacon(ctx, [9, 2.53], -4.91);
     ctx.numberPlate('shed-plate', 11, 1.55, -4.86);
     const { shed, interior } = ctx.doorTextures;
     const front = shed && doorMaterial('Puerta del cobertizo', shed);
@@ -180,8 +183,10 @@ export function buildShed(
 
     if (fuelModel) {
         replaceModel(fuel, fuelModel, 'Modelo del bidón FUEL');
-        ctx.pointLight('Luz exterior de la leñera', new Color(1, 0.78, 0.56), [12.55, 2.05, -3.95], 1.6, 3.1);
+        const woodpile: Point = [12.55, 2.05, -3.95];
+        ctx.pointLight('Luz exterior de la leñera', new Color(1, 0.78, 0.56), woodpile, 1.6, 3.1);
+        postLantern(ctx, woodpile, [12.55, 0.64, -5.38]);
     }
 
-    return { shedDoor, fuse, fuel, generatorLamp };
+    return { shedDoor, fuse, fuel, generator, generatorLamp };
 }

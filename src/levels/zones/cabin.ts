@@ -96,7 +96,7 @@ function buildPoster(ctx: LevelContext): void {
 }
 
 export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<LevelRefs> {
-    const { app, root, siding, furniture, dark, ceiling, stone, trim, clue, marker, amber, roof, porchFloor } = ctx;
+    const { app, root, siding, furniture, ceiling, stone, trim, clue, marker, roof, porchFloor } = ctx;
 
     // Los laterales van entre el frente y el fondo, que cubren las esquinas.
     ctx.solid('Cabaña lateral oeste', siding, [-4, 1.5, -10.5], [0.18, 3, 8.8]);
@@ -153,8 +153,6 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
     ctx.primitive(root, 'Dintel del marco exterior', trim, [0, 2.38, -5.81], [2.42, 0.16, 0.16], 'box', {
         uvTurns: 1
     });
-    ctx.primitive(root, 'Lámpara del comedor', dark, [0, 2.86, -10.45], [0.47, 0.22, 0.47], 'cylinder');
-    ctx.primitive(root, 'Difusor ámbar', amber, [0, 2.73, -10.45], [0.4, 0.06, 0.4], 'cylinder');
     const { cabin, interior } = ctx.doorTextures;
     // Cara exterior apenas delante de las jambas: las bisagras apoyan sobre ellas.
     const cabinDoor = buildDoor(

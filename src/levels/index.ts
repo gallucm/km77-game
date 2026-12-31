@@ -37,6 +37,7 @@ import { buildFuseHolder } from './zones/fuse-holder';
 import { buildGate } from './zones/gate';
 import { buildHidingProps } from './zones/hiding';
 import { buildLighting } from './zones/lighting';
+import { buildMotor } from './zones/motor';
 import { buildPerimeter } from './zones/perimeter';
 import { buildRefuel } from './zones/refuel';
 import { ROUND_NOTE_MARK, buildRoundNote } from './zones/round-note';
@@ -71,7 +72,7 @@ export interface LevelHandle {
     setProgress(progress: Progress): void;
     /** Lugar libre para quien estorba a lo que abrió el último `setProgress`; `null` si no estorba. */
     stepAside(x: number, z: number, feet: number): { x: number; z: number } | null;
-    /** Con `playing` en falso, el giro de la manivela, la carga de combustible y el encastre del fusible quedan detenidos. */
+    /** Con `playing` en falso, el giro de la manivela, la carga de combustible, el encastre del fusible y el motor quedan detenidos. */
     update(dt: number, playing?: boolean): void;
     /** La manivela todavía está girando; el portón espera a que termine. */
     crankTurning(): boolean;
@@ -177,6 +178,9 @@ export function buildLevel(
     ink.useMetalness = false;
     ink.gloss = 0;
     ink.update();
+    // Hierro pintado de las lámparas y vidrio encendido.
+    const ironwork = material('Hierro de farol', new Color(0.09, 0.1, 0.09));
+    const lampGlass = material('Vidrio encendido', new Color(1, 0.76, 0.43), 1);
 
     const porchLightmap = paintMaterials(app, {
         ground,
@@ -395,6 +399,8 @@ export function buildLevel(
         red,
         green,
         amber,
+        ironwork,
+        lampGlass,
         porchFloor,
         cabinFloor,
         basementFloor,
@@ -418,6 +424,8 @@ export function buildLevel(
     const hiding = buildHidingProps(ctx);
     const refuel = buildRefuel(ctx, fuel);
     const fuseHolder = buildFuseHolder(ctx, Boolean(equipment?.generator), equipment?.fuse);
+    const shaken = [refs.generator!.entity, fuseHolder.entity, refs.generatorLamp!];
+    const motor = buildMotor(ctx, shaken, Boolean(equipment?.generator));
 
     const r = refs as LevelRefs;
     r.underground.push(...hiding.underground);
@@ -469,6 +477,7 @@ export function buildLevel(
         if (playing) {
             refuel.update(dt);
             fuseHolder.update(dt);
+            motor.update(dt);
         }
         if (playing && crankTurning()) {
             crankMotion = Math.min(1, crankMotion + dt / CRANK_SECONDS);
@@ -542,6 +551,7 @@ export function buildLevel(
         generatorRunning = progress.generator.running;
         r.generatorLamp.render!.material = generatorRunning ? green : red;
         r.gateLamp.render!.material = generatorRunning ? green : red;
+        motor.set(generatorRunning);
         if (hasProgress && progress.tensionSeen && !tensionSeen) tensionTime = 1.35;
         tensionSeen = progress.tensionSeen;
         gateOpen = progress.gate.open;
@@ -571,6 +581,7 @@ export function buildLevel(
 
     function setViewer(x: number, z: number, feet: number): void {
         viewer = { x, z };
+        motor.face(x, z);
         const inside = isInCabin(x, z, feet);
         if (inside !== viewerInCabin) {
             viewerInCabin = inside;
