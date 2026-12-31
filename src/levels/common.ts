@@ -11,6 +11,16 @@ export interface Box {
     entity: Entity;
 }
 
+/** Lleva un volumen de puntería y su entidad a otro lugar, girado de a cuartos de vuelta. */
+export function placeBox(box: Box, position: Point, yaw: number): void {
+    // La escala de la entidad es el tamaño sin girar; el volumen sigue al giro.
+    const { x, y, z } = box.entity.getLocalScale();
+    box.center = position;
+    box.size = yaw % 180 ? [z, y, x] : [x, y, z];
+    box.entity.setLocalPosition(...position);
+    box.entity.setLocalEulerAngles(0, yaw, 0);
+}
+
 export * from './floor';
 
 export const GATE_Z = 8;

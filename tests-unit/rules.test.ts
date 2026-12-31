@@ -12,7 +12,17 @@ import {
 } from '../src/progress.ts';
 import type { Progress, SpotId, TargetId } from '../src/progress.ts';
 
-import { apply, arrangements, hidden, initialSpots, newGame, spotNumbers, zones } from './support/progress.ts';
+import {
+    apply,
+    arrangements,
+    hidden,
+    initialKeySpots,
+    initialSpots,
+    keySpotIds,
+    newGame,
+    spotNumbers,
+    zones
+} from './support/progress.ts';
 import { createStorage } from './support/storage.ts';
 
 const saveKey = 'km77-game.progress';
@@ -185,6 +195,45 @@ describe('guardado: forma y compatibilidad', () => {
             const { spots: _spots, ...previous } = state;
             assert.deepEqual(load(previous), { ...state, spots: initialSpots });
         }
+    });
+
+    test('una partida sin keySpots carga con las llaves sobre los muebles', () => {
+        const { keySpots: _keySpots, ...previous } = newGame();
+        assert.deepEqual(load(previous), { ...newGame(), keySpots: initialKeySpots });
+    });
+
+    test('rechaza lugares de llaves que no existen, incompletos o repetidos', () => {
+        for (const keySpots of [
+            null,
+            {},
+            { shed: 'house-1' },
+            { ...initialKeySpots, extra: 'house-3' },
+            { ...initialKeySpots, shed: 'house-9' },
+            { ...initialKeySpots, shed: 'yard-1' },
+            { shed: 'house-3', basement: 'house-3' }
+        ]) {
+            assert.equal(load({ ...newGame(), keySpots }), null, JSON.stringify(keySpots));
+        }
+    });
+
+    test('el sorteo usa todos los lugares y nunca pone las dos llaves juntas', () => {
+        const pairs = new Set<string>();
+        for (let first = 0; first < keySpotIds.length; first += 1) {
+            for (let second = 0; second < keySpotIds.length - 1; second += 1) {
+                // Las llaves son lo último que se sortea: fusible, bidón y manivela gastan 6 tiradas y el código, 4.
+                const rolls = [...Array<number>(10).fill(0), first / 8 + 0.01, second / 7 + 0.01];
+                const { keySpots } = createProgress(() => rolls.shift()!);
+                assert.notEqual(keySpots.shed, keySpots.basement);
+                pairs.add(`${keySpots.shed} ${keySpots.basement}`);
+            }
+        }
+        assert.equal(pairs.size, 56);
+    });
+
+    test('la llave de afuera guarda el checkpoint exterior y la de la casa, el de la cabaña', () => {
+        const start: Progress = { ...newGame(), keySpots: { shed: 'outside-1', basement: 'house-4' } };
+        assert.equal(apply(start, 'shed-key').checkpoint, 'woodpile');
+        assert.equal(apply(start, 'basement-key').checkpoint, 'cabin');
     });
 
     test('rechaza escondites que no existen, incompletos o con dos objetos en una zona', () => {

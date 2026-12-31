@@ -255,6 +255,7 @@ Requiere resueltas D1 y D2 (sección 4). Cada zona se entrega completa, en su pr
 - [x] Modal de victoria y ranking local de tiempos ([contrato](docs/contratos/ranking.md)). Falta la prueba manual: [docs/qa/victoria-y-ranking.md](docs/qa/victoria-y-ranking.md).
 - [x] Manivela del portón en dos pasos visibles, con animación de giro. Falta la prueba manual del sonido.
 - [x] Código del portón sorteado en cada partida y acertijo de las postas ([contrato](docs/contratos/codigo-postas.md)). Probado a mano por Cristian.
+- [x] Llaves en 8 lugares iluminados sorteados en cada partida, dentro de la casa y afuera ([contrato](docs/contratos/objetos-escondidos.md#llaves)). Falta la prueba manual: [docs/qa/objetos-escondidos.md](docs/qa/objetos-escondidos.md).
 - [x] Fusible, bidón y manivela en 12 escondites sorteados en cada partida, con pistas menos precisas (PR #7).
 - [x] Brazos con guantes y linterna en mano (PR #5).
 - [x] Sótano subterráneo con rampa y compuerta, y casa principal despejada (ya en `development`).

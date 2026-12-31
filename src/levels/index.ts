@@ -22,6 +22,7 @@ import {
     floorAt,
     isInCabin,
     material,
+    placeBox,
     stepOffDoor,
     stepOffHatch
 } from './common';
@@ -522,12 +523,7 @@ export function buildLevel(
 
     function place(box: Box, object: HiddenObject, progress: Progress): void {
         const { position, yaw } = placement(progress.spots[object], object);
-        // La escala de la entidad es el tamaño sin girar; el volumen de puntería sigue al giro.
-        const { x, y, z } = box.entity.getLocalScale();
-        box.center = position;
-        box.size = yaw % 180 ? [z, y, x] : [x, y, z];
-        box.entity.setLocalPosition(...position);
-        box.entity.setLocalEulerAngles(0, yaw, 0);
+        placeBox(box, position, yaw);
     }
 
     function setProgress(progress: Progress): void {
@@ -535,6 +531,7 @@ export function buildLevel(
         place(r.fuse, 'fuse', progress);
         place(r.fuel, 'fuel', progress);
         place(r.crank, 'crank', progress);
+        r.placeKeys(progress.keySpots);
         openedDoors = [];
         for (const [door, open] of [
             [r.cabinDoor, progress.doors.cabin],
