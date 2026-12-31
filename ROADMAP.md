@@ -246,6 +246,7 @@ Requiere resueltas D1 y D2 (sección 4). Cada zona se entrega completa, en su pr
 
 ## Hecho fuera de los hitos
 
+- [x] Fusible visible con su portafusible y sonido, y carga de combustible animada con sonido de líquido. Probado a mano: [docs/qa/generador.md](docs/qa/generador.md).
 - [x] Modal de victoria y ranking local de tiempos ([contrato](docs/contratos/ranking.md)). Falta la prueba manual: [docs/qa/victoria-y-ranking.md](docs/qa/victoria-y-ranking.md).
 - [x] Manivela del portón en dos pasos visibles, con animación de giro. Falta la prueba manual del sonido.
 - [x] Código del portón sorteado en cada partida y acertijo de las postas ([contrato](docs/contratos/codigo-postas.md)). Probado a mano por Cristian.
