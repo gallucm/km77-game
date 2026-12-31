@@ -149,6 +149,18 @@ export function createAmbience() {
         noise(900, 0.5, 0.03, context.destination, 0.03, effectsBuffer);
     }
 
+    /** Una letra de la intro: raspón de tiza, o dedo mojado arrastrando sangre. */
+    function scrawl(ink: 'chalk' | 'blood') {
+        if (context.state !== 'running') return;
+        const vary = 0.75 + Math.random() * 0.5;
+        if (ink === 'chalk') {
+            noise(3400 * vary, 0.16 * vary, 0.05, context.destination, 0, effectsBuffer);
+            noise(1100 * vary, 0.1, 0.018, context.destination, 0, effectsBuffer);
+        } else {
+            noise(420 * vary, 0.3 * vary, 0.13, context.destination, 0, effectsBuffer);
+        }
+    }
+
     /** Trinquete mientras gira la manivela: dura lo que el giro. */
     function ratchet() {
         if (context.state !== 'running') return;
@@ -334,6 +346,7 @@ export function createAmbience() {
         pour,
         ratchet,
         returnSound,
+        scrawl,
         startEngine() {
             startEngine(true);
         },

@@ -848,3 +848,125 @@ dialog[data-document] button.secondary {
 #inspection:has(.notepad) #code {
     margin: 0;
 }
+
+/* Intro: pizarra que se escribe sola, con la escena del bosque detrás. */
+@font-face {
+    font-family: 'K17 Tiza';
+    src: url('/assets/fonts/tiza.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'K17 Sangre';
+    src: url('/assets/fonts/sangre.woff2') format('woff2');
+}
+
+body:has(#intro[open]) #menu {
+    visibility: hidden;
+}
+
+#intro {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(0.6rem, 2dvh, 1.25rem);
+    padding: clamp(0.6rem, 3dvh, 2rem) clamp(0.6rem, 3vw, 2.5rem);
+    background: radial-gradient(ellipse at 50% 45%, #05080866, #030505e6 85%);
+    border: 0;
+}
+
+.intro-frame {
+    position: relative;
+    box-sizing: border-box;
+    flex: 0 1 46rem;
+    width: min(100%, 74rem);
+    min-height: 0;
+    padding: clamp(0.6rem, 1.6vw, 1.25rem);
+    background:
+        linear-gradient(#1a0f0799, #1a0f07b3),
+        url('/assets/surfaces/madera-marcos.webp') center / 24rem,
+        #3a2718;
+    border-radius: 3px;
+    box-shadow:
+        0 1.5rem 4rem #000c,
+        inset 0 1px 0 #ffe2b433,
+        inset 0 0 0.6rem #000c;
+}
+
+#intro-board {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #141b19;
+    box-shadow: 0 0 0 2px #0009;
+}
+
+/* La linterna que alumbra la pizarra: deja los bordes en sombra y parpadea apenas. */
+.intro-light {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 45% 42%, #ffdca812, transparent 45%, #0009 100%);
+    pointer-events: none;
+}
+
+#intro-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.intro-actions {
+    /* Por encima de la sombra del marco. */
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: min(100%, 74rem);
+}
+
+.intro-actions button {
+    min-width: min(11rem, 48%);
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #intro[open] {
+        animation: intro-in 0.8s ease-out;
+    }
+
+    .intro-light {
+        animation: intro-flicker 7s linear infinite;
+    }
+
+    @keyframes intro-in {
+        from {
+            opacity: 0;
+        }
+    }
+
+    @keyframes intro-flicker {
+        0%,
+        52%,
+        56%,
+        83%,
+        90%,
+        100% {
+            opacity: 1;
+        }
+
+        54% {
+            opacity: 0.6;
+        }
+
+        86% {
+            opacity: 0.75;
+        }
+    }
+}
