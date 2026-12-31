@@ -3,7 +3,9 @@ import { describe, test } from 'node:test';
 
 import {
     act,
+    backupProgress,
     clearProgress,
+    completeIntro,
     createProgress,
     loadProgress,
     plateDigits,
@@ -23,20 +25,17 @@ import {
     spotNumbers,
     zones
 } from './support/progress.ts';
+import { backupKey, loadAs, loaded, realV1, storageWith, toV1 } from './support/saves.ts';
 import { createStorage } from './support/storage.ts';
-
-const saveKey = 'km77-game.progress';
 
 const powered = () => apply(newGame(), 'shed-key', 'shed-door', 'fuse', 'fuel', 'generator', 'generator', 'generator');
 const release = (progress: Progress) =>
     apply(progress, 'basement-key', 'basement-door', 'crank', 'gate-crank', 'gate-crank');
 const enterCode = (progress: Progress) => apply(progress, 'gate-panel');
 
-function load(progress: unknown): Progress | null {
-    const storage = createStorage();
-    storage.setItem(saveKey, JSON.stringify({ version: 1, progress }));
-    return loadProgress(storage);
-}
+const load = (progress: unknown) => loadAs(2, progress);
+const loadV1 = (progress: unknown) => loadAs(1, progress);
+const migrated = (progress: Progress): Progress => ({ ...progress, introCompleted: true });
 
 describe('portón: abre solo con corriente, seguro liberado y código', () => {
     //      corriente, seguro, código, abierto
@@ -89,7 +88,7 @@ interface Patch {
     generator?: Partial<Progress['generator']>;
     gate?: Partial<Progress['gate']>;
     escaped?: boolean;
-    tensionSeen?: boolean;
+    triggeredEvents?: Progress['triggeredEvents'];
     checkpoint?: Progress['checkpoint'];
 }
 
@@ -134,7 +133,7 @@ describe('guardado: cada regla de coherencia', () => {
         ['portón completo debe estar abierto', open, { gate: { open: false } }],
         ['portón abierto exige el código', open, { gate: { codeAccepted: false } }],
         ['escapar exige portón abierto', visitZone(running, 'gate'), { escaped: true }],
-        ['tensión exige corriente', fresh, { tensionSeen: true }],
+        ['el susurro (E05) exige corriente', fresh, { triggeredEvents: ['E05'] }],
         ['checkpoint shed exige cobertizo abierto', patch(shed, { checkpoint: 'shed' }), { doors: { shed: false } }],
         [
             'checkpoint basement exige sótano abierto',
@@ -176,8 +175,9 @@ describe('guardado: forma y compatibilidad', () => {
     });
 
     test('una partida sin doors.cabin carga con la cabaña cerrada', () => {
-        const { doors, ...rest } = newGame();
-        assert.deepEqual(load({ ...rest, doors: { shed: doors.shed, basement: doors.basement } }), newGame());
+        const { doors, ...rest } = toV1(newGame());
+        const previous = { ...rest, doors: { shed: doors.shed, basement: doors.basement } };
+        assert.deepEqual(loadV1(previous), migrated(newGame()));
     });
 
     test('una partida sin spots carga con los objetos donde estaban', () => {
@@ -192,14 +192,14 @@ describe('guardado: forma y compatibilidad', () => {
             'fuel'
         );
         for (const state of [newGame(), progress]) {
-            const { spots: _spots, ...previous } = state;
-            assert.deepEqual(load(previous), { ...state, spots: initialSpots });
+            const { spots: _spots, ...previous } = toV1(state);
+            assert.deepEqual(loadV1(previous), migrated({ ...state, spots: initialSpots }));
         }
     });
 
     test('una partida sin keySpots carga con las llaves sobre los muebles', () => {
-        const { keySpots: _keySpots, ...previous } = newGame();
-        assert.deepEqual(load(previous), { ...newGame(), keySpots: initialKeySpots });
+        const { keySpots: _keySpots, ...previous } = toV1(newGame());
+        assert.deepEqual(loadV1(previous), migrated({ ...newGame(), keySpots: initialKeySpots }));
     });
 
     test('rechaza lugares de llaves que no existen, incompletos o repetidos', () => {
@@ -253,8 +253,9 @@ describe('guardado: forma y compatibilidad', () => {
     });
 
     test('una partida sin code carga con el código de antes', () => {
-        const { code: _code, ...previous } = enterCode(release(powered()));
-        assert.deepEqual(load(previous), { ...previous, code: '2471' });
+        const progress = enterCode(release(powered()));
+        const { code: _code, ...previous } = toV1(progress);
+        assert.deepEqual(loadV1(previous), migrated({ ...progress, code: '2471' }));
     });
 
     test('rechaza un code que no sean cuatro cifras distintas', () => {
@@ -274,7 +275,11 @@ describe('guardado: forma y compatibilidad', () => {
             { ...base, generator: { ...base.generator, running: 0 } },
             { ...base, gate: { open: false } },
             { ...base, escaped: 'no' },
-            { ...base, tensionSeen: null },
+            { ...base, introCompleted: null },
+            { ...base, tensionSeen: false },
+            { ...base, triggeredEvents: 'E05' },
+            { ...base, triggeredEvents: ['E07'] },
+            { ...base, triggeredEvents: ['E01', 'E01'] },
             { ...base, clues: 'map' },
             { ...base, clues: ['map', 'map'] },
             { ...base, clues: ['fuel'] },
@@ -284,19 +289,54 @@ describe('guardado: forma y compatibilidad', () => {
         }
     });
 
-    test('rechaza JSON roto, otra versión y entradas gigantes', () => {
-        const storage = createStorage();
-        const valid = JSON.stringify({ version: 1, progress: newGame() });
-        for (const raw of ['{', 'null', valid.replace('"version":1', '"version":2'), valid + ' '.repeat(4096)]) {
-            storage.setItem(saveKey, raw);
-            assert.equal(loadProgress(storage), null);
+    test('una partida v1 real carga sin perder nada y se termina', () => {
+        const { tensionSeen: _tension, ...before } = JSON.parse(realV1).progress;
+        const progress = loaded(storageWith(realV1))!;
+        assert.deepEqual(progress, { ...before, introCompleted: true, triggeredEvents: ['E05'] });
+        assert.equal(visitZone(enterCode(release(progress)), 'exit').escaped, true);
+    });
+
+    test('una partida v1 imposible o sin tensionSeen no carga', () => {
+        const { tensionSeen: _tension, ...incomplete } = toV1(newGame());
+        for (const progress of [incomplete, { ...toV1(newGame()), tensionSeen: true }, null]) {
+            assert.equal(loadV1(progress), null);
         }
+    });
+
+    test('distingue si no hay partida, si está dañada o si es de una versión más nueva', () => {
+        const valid = JSON.stringify({ version: 2, progress: newGame() });
+        const status = (raw: string) => loadProgress(storageWith(raw)).status;
+        const withVersion = (version: string) => valid.replace('"version":2', `"version":${version}`);
+        assert.equal(loadProgress(createStorage()).status, 'none');
+        assert.equal(status(valid), 'valid');
+        for (const raw of ['', '{', 'null', '[]', valid + ' '.repeat(4096)]) assert.equal(status(raw), 'corrupt');
+        for (const version of ['0', '-1', '1.5', '2.5', '"2"', 'null']) {
+            assert.equal(status(withVersion(version)), 'corrupt', version);
+        }
+        assert.equal(status(withVersion('3')), 'incompatible');
+        assert.equal(status(withVersion('3') + ' '.repeat(4096)), 'incompatible');
+    });
+
+    test('la copia es idéntica a lo guardado, y sin partida no pisa la anterior', () => {
+        const storage = storageWith('{rota');
+        assert.equal(backupProgress(storage), true);
+        assert.equal(storage.getItem(backupKey), '{rota');
+        clearProgress(storage);
+        assert.equal(backupProgress(storage), true);
+        assert.equal(storage.getItem(backupKey), '{rota');
+    });
+
+    test('la intro se completa una sola vez', () => {
+        const seen = completeIntro(newGame());
+        assert.equal(newGame().introCompleted, false);
+        assert.equal(completeIntro(seen), seen);
+        assert.deepEqual(load(seen), seen);
     });
 
     test('guarda, borra y tolera un almacenamiento bloqueado', () => {
         const storage = createStorage();
         assert.equal(saveProgress(storage, powered()), true);
-        assert.deepEqual(loadProgress(storage), powered());
+        assert.deepEqual(loaded(storage), powered());
         clearProgress(storage);
         assert.equal(storage.length, 0);
 
@@ -304,7 +344,8 @@ describe('guardado: forma y compatibilidad', () => {
             throw new Error('Storage bloqueado');
         };
         Object.assign(storage, { getItem: blocked, setItem: blocked, removeItem: blocked });
-        assert.equal(loadProgress(storage), null);
+        assert.equal(loadProgress(storage).status, 'none');
+        assert.equal(backupProgress(storage), false);
         assert.equal(saveProgress(storage, newGame()), false);
         assert.doesNotThrow(() => clearProgress(storage));
     });
@@ -479,7 +520,7 @@ describe('reglas de juego', () => {
         const running = powered();
         assert.equal(visitZone(running, null), running);
         const tense = visitZone(running, 'gate');
-        assert.equal(tense.tensionSeen, true);
+        assert.deepEqual(tense.triggeredEvents, ['E05']);
         assert.equal(tense.checkpoint, 'gate');
         assert.equal(visitZone(tense, 'gate'), tense);
 

@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { addPlayTime, claimPlayTime, createProgress, loadProgress, saveProgress } from '../src/progress.ts';
+import { addPlayTime, claimPlayTime, createProgress, saveProgress } from '../src/progress.ts';
 import type { Progress } from '../src/progress.ts';
 
 import { newGame } from './support/progress.ts';
+import { loadAs, loaded, storageWith, toV1 } from './support/saves.ts';
 import { createStorage } from './support/storage.ts';
-
-const saveKey = 'km77-game.progress';
 
 // Partida ganada y coherente: corriente, seguro, código y portón abierto.
 const escaped = (playMs: number | null): Progress => ({
@@ -20,12 +19,6 @@ const escaped = (playMs: number | null): Progress => ({
     checkpoint: 'gate',
     playMs
 });
-
-function loadRaw(raw: string): Progress | null {
-    const storage = createStorage();
-    storage.setItem(saveKey, raw);
-    return loadProgress(storage);
-}
 
 describe('tiempo jugado', () => {
     test('una partida nueva arranca en cero', () => {
@@ -58,7 +51,7 @@ describe('tiempo jugado', () => {
 
         const storage = createStorage();
         saveProgress(storage, claim!.progress);
-        assert.deepEqual(loadProgress(storage), claim!.progress);
+        assert.deepEqual(loaded(storage), claim!.progress);
     });
 
     test('no hay tiempo para tomar sin escapar o sin contador', () => {
@@ -68,18 +61,15 @@ describe('tiempo jugado', () => {
 
     test('un guardado anterior sin playMs carga con null', () => {
         for (const progress of [newGame(), escaped(0)]) {
-            const { playMs: _playMs, ...previous } = progress;
-            assert.deepEqual(loadRaw(JSON.stringify({ version: 1, progress: previous })), {
-                ...progress,
-                playMs: null
-            });
+            const { playMs: _playMs, ...previous } = toV1(progress);
+            assert.deepEqual(loadAs(1, previous), { ...progress, introCompleted: true, playMs: null });
         }
     });
 
     test('rechaza tiempos inválidos', () => {
-        const raw = JSON.stringify({ version: 1, progress: { ...newGame(), playMs: 7 } });
+        const raw = JSON.stringify({ version: 2, progress: { ...newGame(), playMs: 7 } });
         for (const value of ['-1', '1.5', '"7"', 'true', '{}', '[]', '1e999']) {
-            assert.equal(loadRaw(raw.replace('"playMs":7', `"playMs":${value}`)), null, value);
+            assert.equal(loaded(storageWith(raw.replace('"playMs":7', `"playMs":${value}`))), null, value);
         }
     });
 });
