@@ -528,6 +528,28 @@
             "origin": "Derivada con scripts/generate-props.mjs de una imagen generada con Google Gemini por el usuario (assets/source/signs/), 31/12/2026",
             "status": "pendiente de verificar",
             "dependencies": ["webgl2"]
+        },
+        {
+            "id": "K17-FONT-001",
+            "type": "font",
+            "path": "public/assets/fonts/tiza.woff2",
+            "zone": "global",
+            "sizeBytes": 15992,
+            "license": "OFL-1.1",
+            "origin": "Covered By Your Grace, de Kimberly Geswein (@fontsource 6.0.0)",
+            "status": "verificado",
+            "dependencies": []
+        },
+        {
+            "id": "K17-FONT-002",
+            "type": "font",
+            "path": "public/assets/fonts/sangre.woff2",
+            "zone": "global",
+            "sizeBytes": 57744,
+            "license": "Apache-2.0",
+            "origin": "Rock Salt, de Sideshow (@fontsource 6.0.0)",
+            "status": "verificado",
+            "dependencies": []
         }
     ]
 }

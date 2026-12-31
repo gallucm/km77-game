@@ -40,7 +40,7 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
 | Imagen             | Corregida           | Texturas y relieve arreglados                                                                                                                                                       |
 | Arte               | Avanzado            | Texturas nuevas en construcciones, puertas, suelo y tableros; árboles, pasto, llaves, manivela, brazos y linterna. Sin revisar contra el gate de R5: pozo, vallas, muebles y placas |
 | Audio              | Provisional         | Todo sintetizado, incluido el motor del generador con distancia. Sin control de volumen                                                                                             |
-| Narrativa          | Casi toda pendiente | Sin intro ni final. De los eventos E01–E06, solo una versión parcial de E05                                                                                                         |
+| Narrativa          | Casi toda pendiente | Intro en pizarra; sin viaje en auto ni final. De los eventos E01–E06, solo una versión parcial de E05                                                                               |
 | Menús y opciones   | Básico              | Menú con Iniciar, Controles y Ajustes (calidad y sensibilidad, esta no se guarda); mochila con iconos. Faltan volumen, brillo, reducir efectos y subtítulos                         |
 | Tests              | Parcial             | Unit tests de reglas, guardado, colisiones y escondites. La interfaz se prueba a mano                                                                                               |
 | Herramientas       | Lista               | `npm run check` y CI en cada PR                                                                                                                                                     |
@@ -188,6 +188,7 @@ Antes de empezar, `architect` escribe el contrato en `docs/contratos/dominio-v2.
     - Avance al 30/12: las puertas tienen hojas y animación de apertura. Faltan el sonido del portón y los cuatro carteles.
 - [ ] **R3-06 · Intro del auto** — `pantallita` · M · después de R3-03
     - Terminado cuando: dura 30–45 s, se puede omitir y no se repite al continuar. Diseño en la sección 2.1 del plan.
+    - Avance al 31/12: intro en pizarra con tiza y sangre al empezar una partida nueva, en tres tandas y con «Saltar intro». Faltan el viaje en auto y `introCompleted` en el guardado.
 - [ ] **R3-07 · Final** — `pantallita` · M · después de R3-02
     - Terminado cuando: cruzar el portón dispara E06, fundido a negro, «Kilómetro 17 — 00:18», créditos y vuelta al menú.
     - Avance al 30/12: modal de victoria con tiempo y ranking. Faltan E06, el fundido y los créditos.
