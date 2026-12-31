@@ -1,6 +1,6 @@
 # ROADMAP — Kilómetro 17: El Portón
 
-**Actualizado:** 30/12/2026 · **Base auditada:** `development` en `576ad8a` · **R1 cerrado; hito en curso: R0**
+**Actualizado:** 31/12/2026 · **Base auditada:** `development` en `576ad8a` · **R0 y R1 cerrados; próximo hito: R2**
 
 Este archivo dice **qué se hace, en qué orden y cómo se sabe que está terminado**.
 
@@ -43,7 +43,7 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
 | Narrativa          | Casi toda pendiente | Sin intro ni final. De los eventos E01–E06, solo una versión parcial de E05                                                                                                         |
 | Menús y opciones   | Básico              | Menú con Iniciar, Controles y Ajustes (calidad y sensibilidad, esta no se guarda); mochila con iconos. Faltan volumen, brillo, reducir efectos y subtítulos                         |
 | Tests              | Parcial             | Unit tests de reglas, guardado, colisiones y escondites. La interfaz se prueba a mano                                                                                               |
-| Herramientas       | En cierre           | `npm run check` y workflow de CI listos; falta verlo pasar en GitHub                                                                                                                |
+| Herramientas       | Lista               | `npm run check` y CI en cada PR                                                                                                                                                     |
 
 **Sobre los gates anteriores:** G0 y G1 siguen valiendo. **G2 queda reabierto en parte:** nunca se hicieron el playtest con personas ni la escucha del audio, los «lightmaps» son degradados generados en el cliente, y las métricas y la guía visual son anteriores a los modelos actuales. Eso se resuelve en R4 y R5.
 
@@ -51,7 +51,7 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
 
 | Hito                                | Resultado                                                | Depende de |
 | ----------------------------------- | -------------------------------------------------------- | ---------- |
-| **R0 · Base confiable**             | Los chequeos corren solos y no molestan al usuario       | —          |
+| **R0 · Base confiable** (cerrado)   | Los chequeos corren solos y no molestan al usuario       | —          |
 | **R1 · Errores visibles** (cerrado) | Nadie se cae del mapa ni pelea con el teclado del portón | —          |
 | **R2 · Cimientos**                  | Se puede sumar contenido sin romper partidas             | R1         |
 | **R3 · Juego completo**             | Intro, eventos, opciones y final, con arte provisional   | R2         |
@@ -73,12 +73,11 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
     - Archivos: `package.json`, `package-lock.json`.
     - Problema: 8 vulnerabilidades, todas de desarrollo; producción tiene 0.
     - Terminado cuando: `npm audit` no informa críticas ni altas, sin saltos de versión mayor.
-- [ ] **R0-05 · Comando único y CI** — `backencito` · S · después de R0-04
+- [x] **R0-05 · Comando único y CI** — `backencito` · S · después de R0-04
     - Archivos: `package.json`, `.github/workflows/`, `README.md`.
     - Terminado cuando: `npm run check` corre typecheck, lint, fmt, unit y build; GitHub lo ejecuta en cada PR; el README enlaza este roadmap.
-    - Avance al 30/12: `check` y workflow listos; falta la primera corrida en GitHub.
 
-**Gate R0:** un PR muestra todos los chequeos en verde en GitHub.
+**Gate R0 (cumplido el 30/12):** un PR muestra todos los chequeos en verde en GitHub.
 
 ---
 
@@ -249,6 +248,7 @@ Requiere resueltas D1 y D2 (sección 4). Cada zona se entrega completa, en su pr
 
 - [x] Modal de victoria y ranking local de tiempos ([contrato](docs/contratos/ranking.md)). Falta la prueba manual: [docs/qa/victoria-y-ranking.md](docs/qa/victoria-y-ranking.md).
 - [x] Manivela del portón en dos pasos visibles, con animación de giro. Falta la prueba manual del sonido.
+- [x] Código del portón sorteado en cada partida y acertijo de las postas ([contrato](docs/contratos/codigo-postas.md)). Probado a mano por Cristian.
 - [x] Fusible, bidón y manivela en 12 escondites sorteados en cada partida, con pistas menos precisas (PR #7).
 - [x] Brazos con guantes y linterna en mano (PR #5).
 - [x] Sótano subterráneo con rampa y compuerta, y casa principal despejada (ya en `development`).

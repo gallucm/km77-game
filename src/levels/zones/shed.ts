@@ -134,7 +134,7 @@ export function buildShed(
     );
     ctx.solid('Techo cobertizo', roof, [9, 2.85, -7.5], [6.5, 0.16, 5.5]);
     ctx.primitive(root, 'Baliza del cobertizo', amber, [9, 2.48, -4.86], [0.36, 0.27, 0.14]);
-    ctx.numberPlate('shed-plate', 11, 1.55, -4.86, 7);
+    ctx.numberPlate('shed-plate', 11, 1.55, -4.86);
     const { shed, interior } = ctx.doorTextures;
     const front = shed && doorMaterial('Puerta del cobertizo', shed);
     const leaves = buildDoor(

@@ -10,7 +10,8 @@ import {
     photoNormal
 } from '../level-decoration';
 import type { SurfaceOptions } from '../level-decoration';
-import type { Progress, TargetId } from '../progress';
+import { plateDigits } from '../progress';
+import type { PlateId, Progress, TargetId } from '../progress';
 
 import {
     AXES,
@@ -35,6 +36,7 @@ import { buildGate } from './zones/gate';
 import { buildHidingProps } from './zones/hiding';
 import { buildLighting } from './zones/lighting';
 import { buildPerimeter } from './zones/perimeter';
+import { ROUND_NOTE_MARK, buildRoundNote } from './zones/round-note';
 import { buildShed } from './zones/shed';
 import { buildTrees } from './zones/trees';
 import { buildWell } from './zones/well';
@@ -42,14 +44,15 @@ import { buildWell } from './zones/well';
 export * from './common';
 
 const READ_RANGE = 3;
-// Lo que se lee y hacia dónde mira cada cara.
-const READABLE: [TargetId, Point][] = [
+// Lo que se lee, hacia dónde mira cada cara y, si no va encima del volumen, dónde va la marca «E».
+const READABLE: [TargetId, Point, Point?][] = [
     ['map', [1, 0, 0]],
     ['log', [-1, 0, 0]],
     ['entry-plate', [0, 0, -1]],
     ['cabin-plate', [0, 0, 1]],
     ['shed-plate', [0, 0, 1]],
-    ['well-plate', [0, 0, 1]]
+    ['well-plate', [0, 0, 1]],
+    ['round-note', [0, 1, 0], ROUND_NOTE_MARK]
 ];
 export type { DocumentTextures, LevelContext, LevelRefs } from './types';
 export type { DoorTextures } from './zones/doors';
@@ -86,6 +89,20 @@ export interface PhotoMaps {
 // Segundos del giro y ángulo final: tres cuartos de vuelta, horario para quien la mira.
 const CRANK_SECONDS = 1;
 const CRANK_ANGLE = 270;
+
+// Segmentos encendidos de cada cifra: 0 arriba, 1 y 2 a la derecha, 3 abajo, 4 y 5 a la izquierda, 6 medio.
+const DIGIT_SEGMENTS: readonly (readonly number[])[] = [
+    [0, 1, 2, 3, 4, 5],
+    [1, 2],
+    [0, 1, 6, 4, 3],
+    [0, 1, 6, 2, 3],
+    [5, 6, 1, 2],
+    [0, 5, 6, 2, 3],
+    [0, 5, 4, 3, 2, 6],
+    [0, 1, 2],
+    [0, 1, 2, 3, 4, 5, 6],
+    [0, 1, 2, 3, 5, 6]
+];
 
 // Con foto el tinte solo atenúa para la noche; el color lo aporta la textura. Sin ella el
 // material conserva su color y su relieve.
@@ -269,7 +286,10 @@ export function buildLevel(
         return light;
     }
 
-    function numberPlate(id: TargetId, x: number, y: number, z: number, digit: 1 | 2 | 4 | 7, facing = 1): void {
+    // Los siete segmentos de cada placa; la cifra de la partida decide cuáles se ven.
+    const plates = new Map<PlateId, Entity[]>();
+
+    function numberPlate(id: PlateId, x: number, y: number, z: number, facing = 1): void {
         target(id, dark, [x, y, z], [0.54, 0.65, 0.1]);
         const segments: [number, number, number, number][] = [
             [0, 0.24, 0.26, 0.042],
@@ -280,10 +300,25 @@ export function buildLevel(
             [-0.13, 0.12, 0.042, 0.21],
             [0, 0, 0.26, 0.042]
         ];
-        const activeSegments = { 1: [1, 2], 2: [0, 1, 6, 4, 3], 4: [5, 6, 1, 2], 7: [0, 1, 2] } as const;
-        for (const index of activeSegments[digit]) {
-            const [dx, dy, width, height] = segments[index];
-            primitive(root, `${id} cifra`, digits, [x + dx * facing, y + dy, z + 0.06 * facing], [width, height, 0.02]);
+        plates.set(
+            id,
+            segments.map(([dx, dy, width, height]) =>
+                primitive(
+                    root,
+                    `${id} cifra`,
+                    digits,
+                    [x + dx * facing, y + dy, z + 0.06 * facing],
+                    [width, height, 0.02]
+                )
+            )
+        );
+    }
+
+    function showDigits(progress: Progress): void {
+        const shown = plateDigits(progress);
+        for (const [id, segments] of plates) {
+            const lit = DIGIT_SEGMENTS[shown[id]];
+            for (const [index, segment] of segments.entries()) segment.enabled = lit.includes(index);
         }
     }
 
@@ -332,6 +367,7 @@ export function buildLevel(
     Object.assign(refs, buildBasement(ctx, equipment?.crank));
     Object.assign(refs, buildShed(ctx, fuel, equipment));
     Object.assign(refs, buildWell(ctx));
+    buildRoundNote(ctx);
     Object.assign(refs, buildGate(ctx, equipment?.crank));
     Object.assign(refs, buildTrees(ctx, forest));
     Object.assign(refs, buildLighting(ctx));
@@ -414,6 +450,7 @@ export function buildLevel(
     }
 
     function setProgress(progress: Progress): void {
+        showDigits(progress);
         place(r.fuse, 'fuse', progress);
         place(r.fuel, 'fuel', progress);
         place(r.crank, 'crank', progress);
@@ -510,7 +547,7 @@ export function buildLevel(
 
     function getReadMarks(camera: Entity): Point[] {
         const origin = camera.getPosition();
-        return READABLE.flatMap(([id, normal]): Point[] => {
+        return READABLE.flatMap(([id, normal, mark]): Point[] => {
             const box = targets.get(id)!;
             const [x, y, z] = box.center;
             const toCenter = new Vec3(x, y, z).sub(origin);
@@ -521,7 +558,7 @@ export function buildLevel(
                 (blocker) =>
                     blocker.entity.enabled && rayDistance(blocker, origin, direction, distance) < distance - 0.15
             );
-            return hidden ? [] : [[x + normal[0] * 0.08, y + box.size[1] / 2 + 0.1, z + normal[2] * 0.08]];
+            return hidden ? [] : [mark ?? [x + normal[0] * 0.08, y + box.size[1] / 2 + 0.1, z + normal[2] * 0.08]];
         });
     }
 

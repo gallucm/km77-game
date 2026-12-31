@@ -1,4 +1,4 @@
-import { notes } from './field-notes';
+import { noteFor } from './field-notes';
 import type { Progress } from './progress';
 
 const SLOTS = 6;
@@ -55,7 +55,7 @@ export function renderBackpack(progress: Progress): DocumentFragment {
     content.append(grid);
     if (!carried.length) content.append(element('p', 'backpack-empty', 'No llevás ningún objeto.'));
     for (const clue of progress.clues) {
-        const note = notes[clue];
+        const note = noteFor(clue, progress);
         if (!note) continue;
         const paper = element('article', 'clue');
         paper.append(element('h3', '', note.title), element('p', '', note.text));

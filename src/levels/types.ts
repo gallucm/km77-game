@@ -1,7 +1,7 @@
 import type { AppBase, Color, Entity, StandardMaterial, Texture } from 'playcanvas';
 
 import type { SurfaceOptions } from '../level-decoration';
-import type { TargetId } from '../progress';
+import type { PlateId, TargetId } from '../progress';
 
 import type { Box, Point } from './common';
 import type { DoorHandle, DoorTextures } from './zones/doors';
@@ -55,7 +55,7 @@ export interface LevelContext {
     solid: (name: string, surface: StandardMaterial, center: Point, size: Point, options?: SurfaceOptions) => Box;
     target: (id: TargetId, surface: StandardMaterial, center: Point, size: Point, blocks?: boolean) => Box;
     pointLight: (name: string, color: Color, position: Point, intensity: number, range: number) => Entity;
-    numberPlate: (id: TargetId, x: number, y: number, z: number, digit: 1 | 2 | 4 | 7, facing?: number) => void;
+    numberPlate: (id: PlateId, x: number, y: number, z: number, facing?: number) => void;
 }
 
 export interface LevelRefs {

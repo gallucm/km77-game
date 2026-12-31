@@ -1,5 +1,7 @@
 const checkpoints = ['spawn', 'gate', 'cabin', 'shed', 'basement', 'woodpile'] as const;
-const clueTargets = ['entry-plate', 'cabin-plate', 'shed-plate', 'well-plate', 'map', 'log'] as const;
+// En el orden en que forman el código.
+const plateTargets = ['entry-plate', 'cabin-plate', 'shed-plate', 'well-plate'] as const;
+const clueTargets = [...plateTargets, 'map', 'log', 'round-note'] as const;
 const pickups = {
     'shed-key': { item: 'shedKey', message: 'Recogiste la llave del cobertizo.' },
     'basement-key': { item: 'basementKey', message: 'Recogiste la llave del sótano.' },
@@ -17,6 +19,7 @@ const fixedSpots = { fuse: 'shed-1', fuel: 'yard-1', crank: 'basement-1' } as co
 export type Checkpoint = (typeof checkpoints)[number];
 type Zone = (typeof zones)[number];
 export type SpotId = `${Zone}-${(typeof spotNumbers)[number]}`;
+export type PlateId = (typeof plateTargets)[number];
 export type TargetId =
     | (typeof clueTargets)[number]
     | keyof typeof pickups
@@ -37,6 +40,8 @@ export interface Progress {
     clues: TargetId[];
     checkpoint: Checkpoint;
     spots: { fuse: SpotId; fuel: SpotId; crank: SpotId };
+    /** Cuatro cifras distintas, en el orden de la ronda. */
+    code: string;
     /** Milisegundos jugados. null: no se puede rankear (guardado anterior) o ya se anotó. */
     playMs: number | null;
 }
@@ -48,7 +53,8 @@ interface ActionResult {
 
 const saveKey = 'km77-game.progress';
 const saveVersion = 1;
-const gateCode = '2471';
+// El código era fijo antes del sorteo: las partidas guardadas sin `code` siguen así.
+const legacyCode = '2471';
 
 /** Cada objeto va a una zona distinta y a uno de sus escondites. */
 function drawSpots(random: () => number): Progress['spots'] {
@@ -58,6 +64,12 @@ function drawSpots(random: () => number): Progress['spots'] {
         return `${zone}-${spotNumbers[Math.floor(random() * spotNumbers.length)]}`;
     };
     return { fuse: draw(), fuel: draw(), crank: draw() };
+}
+
+/** Saca cada cifra de las que quedan, así no se repiten. */
+function drawCode(random: () => number): string {
+    const free = [...'0123456789'];
+    return plateTargets.map(() => free.splice(Math.floor(random() * free.length), 1)[0]).join('');
 }
 
 export function createProgress(random: () => number = Math.random): Progress {
@@ -71,7 +83,19 @@ export function createProgress(random: () => number = Math.random): Progress {
         clues: [],
         checkpoint: 'spawn',
         spots: drawSpots(random),
+        code: drawCode(random),
         playMs: 0
+    };
+}
+
+/** La cifra (0 a 9) que muestra cada placa en esta partida. */
+export function plateDigits(progress: Progress): Record<PlateId, number> {
+    const digit = (plate: PlateId) => Number(progress.code[plateTargets.indexOf(plate)]);
+    return {
+        'entry-plate': digit('entry-plate'),
+        'cabin-plate': digit('cabin-plate'),
+        'shed-plate': digit('shed-plate'),
+        'well-plate': digit('well-plate')
     };
 }
 
@@ -141,8 +165,8 @@ function actOnPanel(progress: Progress, code?: string): ActionResult {
     if (!progress.generator.running) return { progress, message: 'El panel está sin alimentación.' };
     if (progress.gate.open) return { progress, message: 'El portón ya está abierto.' };
     if (progress.gate.codeAccepted) return { progress, message: 'Código aceptado. El seguro manual sigue puesto.' };
-    if (code === undefined) return { progress, message: 'Ingresá el código de la ronda de guardia.' };
-    if (code !== gateCode) return { progress, message: 'Código incorrecto.' };
+    if (code === undefined) return { progress, message: 'Ingresá la clave de la ronda.' };
+    if (code !== progress.code) return { progress, message: 'Código incorrecto.' };
     return updateGate(
         progress,
         { codeAccepted: true },
@@ -265,6 +289,10 @@ function hasSpots(value: unknown): value is Progress['spots'] {
     );
 }
 
+function isCode(value: unknown): value is Progress['code'] {
+    return typeof value === 'string' && /^\d{4}$/.test(value) && new Set(value).size === value.length;
+}
+
 function isPlayTime(value: unknown): value is Progress['playMs'] {
     return value === null || (typeof value === 'number' && Number.isInteger(value) && value >= 0);
 }
@@ -287,6 +315,7 @@ function hasProgressShape(value: unknown): value is Progress {
         new Set(value.clues).size === value.clues.length &&
         checkpoints.some((checkpoint) => checkpoint === value.checkpoint) &&
         hasSpots(value.spots) &&
+        isCode(value.code) &&
         isPlayTime(value.playMs)
     );
 }
@@ -314,10 +343,11 @@ function isConsistent(progress: Progress): boolean {
     );
 }
 
-// Los guardados v1 anteriores pueden no traer doors.cabin (puerta de la cabaña), spots (sorteo) ni playMs (tiempo).
+// Los guardados v1 anteriores pueden no traer doors.cabin (puerta de la cabaña), spots (sorteo de escondites),
+// code (sorteo del código) ni playMs (tiempo).
 function withDefaults(value: unknown): unknown {
     if (!isRecord(value) || !isRecord(value.doors)) return value;
-    return { spots: fixedSpots, playMs: null, ...value, doors: { cabin: false, ...value.doors } };
+    return { spots: fixedSpots, code: legacyCode, playMs: null, ...value, doors: { cabin: false, ...value.doors } };
 }
 
 export function loadProgress(storage: Storage): Progress | null {

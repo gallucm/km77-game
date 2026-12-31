@@ -25,6 +25,9 @@ export const checkpoints = {
     woodpile: { x: 12.75, z: -3.2, yaw: 0, feet: 0 }
 } satisfies Record<Checkpoint, { x: number; z: number; yaw: number; feet: number }>;
 
+/** Hoja tirada en el patio, al oeste del camino, entre la cabaña y el pozo. No estorba el paso. */
+export const ROUND_NOTE = { x: -6.5, z: -2.2 } as const;
+
 export interface Blocker {
     center: readonly [number, number, number];
     size: readonly [number, number, number];

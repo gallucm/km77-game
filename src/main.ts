@@ -1,6 +1,6 @@
 import { createAmbience } from './ambience';
 import { renderBackpack } from './backpack';
-import { notes, promptFor } from './field-notes';
+import { noteFor, promptFor } from './field-notes';
 import { createGame } from './game';
 import {
     act,
@@ -333,13 +333,14 @@ async function boot() {
             audio?.ratchet();
             return;
         }
-        const note = notes[target];
+        const note = noteFor(target, progress);
         if (note) {
             showInspection(note.title, note.text, false, 'document');
         } else if (target === 'gate-panel') {
             showInspection(
                 'Panel del portón',
-                outcome.message + '\n\nPlaca fija: «El código sigue la ronda de guardia».',
+                outcome.message +
+                    '\n\nPlaca fija: «La clave son los números de las cuatro postas, en el orden de la ronda.»',
                 progress.generator.running && !progress.gate.codeAccepted
             );
         } else {
