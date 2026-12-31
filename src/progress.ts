@@ -1,3 +1,5 @@
+// Los sucesos del plan (sección 6), cada uno una sola vez por partida. Hoy el juego solo dispara E05.
+const eventIds = ['E01', 'E02', 'E03', 'E04', 'E05', 'E06'] as const;
 const checkpoints = ['spawn', 'gate', 'cabin', 'shed', 'basement', 'woodpile'] as const;
 // En el orden en que forman el código.
 const plateTargets = ['entry-plate', 'cabin-plate', 'shed-plate', 'well-plate'] as const;
@@ -30,6 +32,7 @@ const keySpotIds = [
 // Las partidas guardadas sin `keySpots` siguen con las llaves sobre los muebles.
 const fixedKeySpots = { shed: 'house-1', basement: 'house-2' } as const;
 
+export type EventId = (typeof eventIds)[number];
 export type Checkpoint = (typeof checkpoints)[number];
 type Zone = (typeof zones)[number];
 export type SpotId = `${Zone}-${(typeof spotNumbers)[number]}`;
@@ -53,7 +56,10 @@ export interface Progress {
     generator: { fuseInstalled: boolean; fuelAdded: boolean; running: boolean };
     gate: { crankInstalled: boolean; mechanicalLockReleased: boolean; codeAccepted: boolean; open: boolean };
     escaped: boolean;
-    tensionSeen: boolean;
+    /** Ya se vio la intro de esta partida, entera o salteada. */
+    introCompleted: boolean;
+    /** Los sucesos que ya ocurrieron, sin repetir y en ese orden. */
+    triggeredEvents: EventId[];
     clues: TargetId[];
     checkpoint: Checkpoint;
     spots: { fuse: SpotId; fuel: SpotId; crank: SpotId };
@@ -71,7 +77,17 @@ interface ActionResult {
 }
 
 const saveKey = 'km77-game.progress';
-const saveVersion = 1;
+const saveVersion = 2;
+const maxSaveLength = 4096;
+// La última partida que no se pudo leer, tal cual estaba. El juego la escribe y nunca la borra.
+const backupKey = 'km77-game.progress.backup';
+
+/**
+ * `none`: no hay partida, o el navegador no deja leer.
+ * `corrupt`: hay algo guardado que no es una partida posible.
+ * `incompatible`: la escribió una versión más nueva del juego.
+ */
+export type LoadResult = { status: 'valid'; progress: Progress } | { status: 'none' | 'corrupt' | 'incompatible' };
 // El código era fijo antes del sorteo: las partidas guardadas sin `code` siguen así.
 const legacyCode = '2471';
 
@@ -105,7 +121,8 @@ export function createProgress(random: () => number = Math.random): Progress {
         generator: { fuseInstalled: false, fuelAdded: false, running: false },
         gate: { crankInstalled: false, mechanicalLockReleased: false, codeAccepted: false, open: false },
         escaped: false,
-        tensionSeen: false,
+        introCompleted: false,
+        triggeredEvents: [],
         clues: [],
         checkpoint: 'spawn',
         spots: drawSpots(random),
@@ -325,10 +342,18 @@ export function useItem(
 export function visitZone(progress: Progress, zone: 'gate' | 'exit' | null): Progress {
     if (progress.escaped) return progress;
     if (zone === 'exit' && progress.gate.open) return { ...progress, escaped: true, checkpoint: 'gate' };
-    if (zone === 'gate' && progress.generator.running && !progress.tensionSeen) {
-        return { ...progress, tensionSeen: true, checkpoint: 'gate' };
+    if (zone === 'gate' && progress.generator.running && !hasTriggered(progress, 'E05')) {
+        return { ...progress, triggeredEvents: [...progress.triggeredEvents, 'E05'], checkpoint: 'gate' };
     }
     return progress;
+}
+
+export function hasTriggered(progress: Progress, event: EventId): boolean {
+    return progress.triggeredEvents.includes(event);
+}
+
+export function completeIntro(progress: Progress): Progress {
+    return progress.introCompleted ? progress : { ...progress, introCompleted: true };
 }
 
 /** Suma tiempo jugado. El total se guarda en milisegundos enteros. */
@@ -393,6 +418,14 @@ function isPlayTime(value: unknown): value is Progress['playMs'] {
     return value === null || (typeof value === 'number' && Number.isInteger(value) && value >= 0);
 }
 
+function hasEvents(value: unknown): value is EventId[] {
+    return (
+        Array.isArray(value) &&
+        value.every((event) => eventIds.some((id) => id === event)) &&
+        new Set(value).size === value.length
+    );
+}
+
 function hasProgressShape(value: unknown): value is Progress {
     // Solo se comparan las claves: el sorteo da igual.
     const defaults = createProgress(() => 0);
@@ -404,7 +437,8 @@ function hasProgressShape(value: unknown): value is Progress {
         hasFlags(value.generator, defaults.generator) &&
         hasFlags(value.gate, defaults.gate) &&
         typeof value.escaped === 'boolean' &&
-        typeof value.tensionSeen === 'boolean' &&
+        typeof value.introCompleted === 'boolean' &&
+        hasEvents(value.triggeredEvents) &&
         Array.isArray(value.clues) &&
         value.clues.length <= clueTargets.length &&
         value.clues.every(isClue) &&
@@ -434,36 +468,68 @@ function isConsistent(progress: Progress): boolean {
         (!gate.codeAccepted || generator.running) &&
         gate.open === canOpenGate(progress) &&
         (!progress.escaped || gate.open) &&
-        (!progress.tensionSeen || generator.running) &&
+        (!hasTriggered(progress, 'E05') || generator.running) &&
         (checkpoint !== 'shed' || doors.shed) &&
         (checkpoint !== 'basement' || doors.basement)
     );
 }
 
-// Los guardados v1 anteriores pueden no traer doors.cabin (puerta de la cabaña), spots (sorteo de escondites),
-// keySpots (sorteo de las llaves), code (sorteo del código) ni playMs (tiempo).
-function withDefaults(value: unknown): unknown {
-    if (!isRecord(value) || !isRecord(value.doors)) return value;
+/**
+ * Lleva un guardado v1 a la forma actual. Quien ya venía jugando no vuelve a ver la intro.
+ * Los más viejos pueden no traer doors.cabin (puerta de la cabaña), spots (sorteo de escondites),
+ * keySpots (sorteo de las llaves), code (sorteo del código) ni playMs (tiempo).
+ */
+function migrateV1(value: unknown): unknown {
+    if (!isRecord(value) || !isRecord(value.doors) || typeof value.tensionSeen !== 'boolean') return null;
+    const { tensionSeen, ...rest } = value;
     return {
         spots: fixedSpots,
         keySpots: fixedKeySpots,
         code: legacyCode,
         playMs: null,
-        ...value,
-        doors: { cabin: false, ...value.doors }
+        ...rest,
+        doors: { cabin: false, ...value.doors },
+        introCompleted: true,
+        triggeredEvents: tensionSeen ? ['E05'] : []
     };
 }
 
-export function loadProgress(storage: Storage): Progress | null {
+function parseSave(raw: string): LoadResult {
+    let data: unknown;
+    try {
+        data = JSON.parse(raw);
+    } catch {
+        return { status: 'corrupt' };
+    }
+    if (!isRecord(data)) return { status: 'corrupt' };
+    const { version } = data;
+    // Antes que el tamaño: una versión futura puede guardar más datos.
+    if (typeof version === 'number' && Number.isInteger(version) && version > saveVersion) {
+        return { status: 'incompatible' };
+    }
+    if (raw.length > maxSaveLength) return { status: 'corrupt' };
+    const progress = version === 1 ? migrateV1(data.progress) : version === saveVersion ? data.progress : null;
+    return hasProgressShape(progress) && isConsistent(progress) ? { status: 'valid', progress } : { status: 'corrupt' };
+}
+
+/** Lee la partida guardada, sin modificarla. */
+export function loadProgress(storage: Storage): LoadResult {
     try {
         const raw = storage.getItem(saveKey);
-        if (!raw || raw.length > 4096) return null;
-        const data: unknown = JSON.parse(raw);
-        if (!isRecord(data) || data.version !== saveVersion) return null;
-        const progress = withDefaults(data.progress);
-        return hasProgressShape(progress) && isConsistent(progress) ? progress : null;
+        return raw === null ? { status: 'none' } : parseSave(raw);
     } catch {
-        return null;
+        return { status: 'none' };
+    }
+}
+
+/** Copia la partida guardada tal cual está. false: no quedó copia, y no hay que pisar la original. */
+export function backupProgress(storage: Storage): boolean {
+    try {
+        const raw = storage.getItem(saveKey);
+        if (raw !== null) storage.setItem(backupKey, raw);
+        return true;
+    } catch {
+        return false;
     }
 }
 

@@ -7,11 +7,12 @@ import type { Entity } from 'playcanvas';
 import { CAMERA_HEIGHT, checkpoints, getZone } from '../src/levels/floor.ts';
 import type { LevelHandle } from '../src/levels/index.ts';
 import { keySpots, placement } from '../src/levels/spots.ts';
-import { act, loadProgress, saveProgress, useItem, visitZone } from '../src/progress.ts';
+import { act, saveProgress, useItem, visitZone } from '../src/progress.ts';
 import type { ItemId, KeySpotId, Progress, SpotId, TargetId } from '../src/progress.ts';
 
 import { createLevel } from './support/level.ts';
 import { arrangements, hidden, initialSpots, keySpotIds, newGame, spotNumbers, zones } from './support/progress.ts';
+import { loaded } from './support/saves.ts';
 import { createStorage } from './support/storage.ts';
 import { walkable } from './support/walk.ts';
 import type { Spot } from './support/walk.ts';
@@ -164,7 +165,7 @@ describe('partida con los objetos escondidos', () => {
         const seen = new Set([JSON.stringify(start)]);
         for (const progress of queue) {
             saveProgress(storage, progress);
-            assert.deepEqual(loadProgress(storage), progress, 'un estado alcanzable no se puede recargar');
+            assert.deepEqual(loaded(storage), progress, 'un estado alcanzable no se puede recargar');
             const next = progress.escaped
                 ? []
                 : moves(progress).map((outcome) => {

@@ -11,7 +11,7 @@ import {
 } from '../level-decoration';
 import type { SurfaceOptions } from '../level-decoration';
 import { postOf } from '../posts';
-import { plateDigits } from '../progress';
+import { hasTriggered, plateDigits } from '../progress';
 import type { PlateId, Progress, TargetId } from '../progress';
 
 import {
@@ -586,8 +586,9 @@ export function buildLevel(
         r.generatorLamp.render!.material = generatorRunning ? green : red;
         r.gateLamp.render!.material = generatorRunning ? green : red;
         motor.set(generatorRunning);
-        if (hasProgress && progress.tensionSeen && !tensionSeen) tensionTime = 1.35;
-        tensionSeen = progress.tensionSeen;
+        const seen = hasTriggered(progress, 'E05');
+        if (hasProgress && seen && !tensionSeen) tensionTime = 1.35;
+        tensionSeen = seen;
         gateOpen = progress.gate.open;
         if (!gateOpen || !hasProgress) {
             gateMotion = gateOpen ? 1 : 0;

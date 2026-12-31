@@ -1,9 +1,10 @@
 import type { Progress } from '../progress';
 import type { Ranking } from '../ranking';
 import { renderRanking } from '../ranking-view';
+import type { UnreadableSave } from '../session';
 
 interface MenuOptions {
-    getState(): { progress: Progress; started: boolean; hasSave: boolean };
+    getState(): { progress: Progress; started: boolean; hasSave: boolean; unreadable: UnreadableSave | null };
     onStart(): void;
     onNewGame(): void;
     onRecordTime(): void;
@@ -48,10 +49,24 @@ export function confirmNewGame({ escaped, playMs }: Progress): boolean {
     return window.confirm('Todavía no anotaste tu tiempo y se va a perder. ¿Empezar de nuevo?');
 }
 
+/** Por qué no aparece la partida guardada y qué pasa con ella. Vacío si no hay nada que avisar. */
+function unreadableNotice(unreadable: UnreadableSave | null): string {
+    if (!unreadable) return '';
+    const problem =
+        unreadable.reason === 'corrupt'
+            ? 'Tu partida guardada está dañada y no se puede continuar.'
+            : 'Tu partida guardada es de una versión más nueva del juego. Recargá la página para actualizarlo y seguirla.';
+    const outcome = unreadable.backedUp
+        ? 'Quedó una copia en este navegador. Podés empezar otra.'
+        : 'No pudimos copiarla, así que no la vamos a tocar: si empezás otra, no se va a guardar.';
+    return `${problem} ${outcome}`;
+}
+
 /** El menú principal, que también es la pausa. */
 export function createMenu({ getState, onStart, onNewGame, onRecordTime }: MenuOptions) {
     const menu = document.querySelector<HTMLElement>('#menu')!;
     const status = menu.querySelector<HTMLElement>('#status')!;
+    const notice = menu.querySelector<HTMLElement>('#save-notice')!;
     const start = menu.querySelector<HTMLButtonElement>('#start-button')!;
     const newGame = menu.querySelector<HTMLButtonElement>('#new-game')!;
     const recordTime = menu.querySelector<HTMLButtonElement>('#record-time')!;
@@ -67,7 +82,8 @@ export function createMenu({ getState, onStart, onNewGame, onRecordTime }: MenuO
             menu.hidden = !visible;
         },
         sync() {
-            const { progress, started, hasSave } = getState();
+            const { progress, started, hasSave, unreadable } = getState();
+            notice.textContent = unreadableNotice(unreadable);
             if (progress.escaped) {
                 status.textContent = 'Escapaste del predio. Kilómetro 17 · 00:18.';
                 start.hidden = true;

@@ -2,7 +2,7 @@ import { isCarrying, renderBackpack } from './backpack';
 import { noteFor, objectiveFor, promptFor } from './field-notes';
 import type { Game } from './game';
 import { createNotepad } from './notepad';
-import { act, requiredItems, useItem, visitZone } from './progress';
+import { act, hasTriggered, requiredItems, useItem, visitZone } from './progress';
 import type { ItemId, Progress, TargetId } from './progress';
 import type { Session } from './session';
 import type { Sound } from './sound';
@@ -42,7 +42,7 @@ export function createPlay({ canvas, game, session, sound, hud, inspection, onEs
     /** La escena y el sonido del paso de `previous` a `next`. */
     const present = (previous: Progress, next: Progress) => {
         const audio = sound.ambience;
-        const returnEvent = next.tensionSeen && !previous.tensionSeen;
+        const returnEvent = hasTriggered(next, 'E05') && !hasTriggered(previous, 'E05');
         const openedDoor =
             (next.doors.cabin && !previous.doors.cabin) ||
             (next.doors.shed && !previous.doors.shed) ||

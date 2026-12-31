@@ -22,4 +22,4 @@ Las piezas de `src/ui/` no cambian el progreso: avisan con funciones que les pas
 
 ## Pendiente
 
-`play.ts` todavía compara el progreso anterior con el nuevo para saber qué sonido o aviso corresponde, y decide cuándo mostrar el teclado. Eso se reemplaza con los eventos y funciones de R2-02. El aviso de partida ilegible espera a R2-01.
+`play.ts` todavía compara el progreso anterior con el nuevo para saber qué sonido o aviso corresponde, y decide cuándo mostrar el teclado. Eso se reemplaza con los eventos y funciones de R2-02.
