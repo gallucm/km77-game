@@ -17,7 +17,7 @@ Complementa `docs/design/fase-2-muestra.md` y el apartado 7 del plan maestro.
 | Rol                          | Color aproximado | Origen en código                         |
 | ---------------------------- | ---------------- | ---------------------------------------- |
 | Cielo / fog                  | `#0e1a22`        | `sky = Color(0.055, 0.103, 0.132)`       |
-| Ambiente                     | `#3d4d64`        | `ambientLight = Color(0.24, 0.30, 0.39)` |
+| Ambiente                     | `#3d4d64`        | `ambientLight = Color(0.22, 0.27, 0.35)` |
 | Suelo (tierra fría)          | `#3b4a45`        | material `Tierra fría`                   |
 | Camino (grava)               | `#64594f`        | material `Camino`                        |
 | Acero / portón               | `#758085`        | material `Acero`                         |

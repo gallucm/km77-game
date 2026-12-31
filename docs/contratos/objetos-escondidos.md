@@ -20,6 +20,14 @@
 - El nivel coloca cada objeto según `progress.spots` cada vez que aplica el progreso (incluye «Nuevo juego»).
 - Todo escondite se puede apuntar desde un punto caminable, con la linterna, sin atravesar paredes.
 
+## Llaves
+
+- `Progress.keySpots: { shed: KeySpotId; basement: KeySpotId }`, con `KeySpotId` = `house-1..house-6`, `outside-1`, `outside-2`. Se sortean juntas y nunca comparten lugar.
+- Partidas sin `keySpots`: cargan con `{ shed: 'house-1', basement: 'house-2' }`, los dos muebles de siempre. No cambia `saveVersion`.
+- Lugares en `src/levels/spots.ts` (`keySpots`): los dos muebles y las cuatro paredes de la casa, la pared del porche y el poste del farol de la leñera. Todos con una lámpara cerca y a la altura de las manos; nunca en el suelo ni en el pasto, ni detrás de una puerta con llave.
+- Cada llave cuelga de una tablita clara que la acompaña y queda en el lugar al llevársela.
+- Checkpoint al recoger: en la casa → `cabin`; afuera → `woodpile`.
+
 ## Textos
 
 | Dónde                                                 | Texto                                                                                             | Dueño        |

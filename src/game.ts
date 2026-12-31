@@ -194,8 +194,8 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
         type: 'spot',
         color: new Color(1, 0.92, 0.77),
         // Compensa lo que atenúan los anillos de la mancha.
-        intensity: 1.25,
-        range: 8,
+        intensity: 2,
+        range: 10,
         innerConeAngle: 13,
         outerConeAngle: 23,
         shadowResolution: 512,

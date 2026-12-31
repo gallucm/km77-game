@@ -51,7 +51,10 @@ function fakeCanvas(): unknown {
 
 export async function createLevel(): Promise<{ level: LevelHandle; camera: Entity }> {
     const listeners = { addEventListener: ignore, removeEventListener: ignore };
-    Object.assign(globalThis, { document: { createElement: fakeCanvas, ...listeners } });
+    Object.assign(globalThis, {
+        document: { createElement: fakeCanvas, ...listeners },
+        Path2D: Object
+    });
     const canvas = { width: 1, height: 1, ...listeners };
     const element = canvas as unknown as HTMLCanvasElement;
     const app = new AppBase(element);

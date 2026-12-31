@@ -1,8 +1,8 @@
-// La hoja que el guardia dejó tirada en el patio, con los nombres de las cuatro postas.
+// La hoja que el guardia dejó tirada en el patio, con los nombres y símbolos de las cuatro postas.
 import { ADDRESS_CLAMP_TO_EDGE, Color, Entity, PIXELFORMAT_SRGBA8, StandardMaterial, Texture } from 'playcanvas';
 import type { AppBase } from 'playcanvas';
 
-import { roundNoteWords } from '../../field-notes';
+import { SYMBOL_SIZE, posts } from '../../posts';
 import type { Point } from '../common';
 import { ROUND_NOTE } from '../floor';
 import type { LevelContext } from '../types';
@@ -44,11 +44,18 @@ function paintSheet(app: AppBase): Texture | undefined {
         context.fill();
     }
     context.fillStyle = '#211b12';
-    context.textAlign = 'center';
+    context.textAlign = 'left';
     context.textBaseline = 'middle';
-    context.font = 'bold 76px sans-serif';
-    for (const [index, word] of roundNoteWords.entries()) {
-        context.fillText(word, width / 2, 92 + index * 110, width - 48);
+    context.font = 'bold 64px sans-serif';
+    const icon = 68;
+    for (const [index, { alias, path }] of posts.entries()) {
+        const y = 92 + index * 110;
+        context.save();
+        context.translate(28, y - icon / 2);
+        context.scale(icon / SYMBOL_SIZE, icon / SYMBOL_SIZE);
+        context.fill(new Path2D(path), 'evenodd');
+        context.restore();
+        context.fillText(alias, 114, y, width - 134);
     }
 
     const texture = new Texture(app.graphicsDevice, {

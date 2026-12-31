@@ -6,12 +6,12 @@ import type { Entity } from 'playcanvas';
 
 import { CAMERA_HEIGHT, checkpoints, getZone } from '../src/levels/floor.ts';
 import type { LevelHandle } from '../src/levels/index.ts';
-import { placement } from '../src/levels/spots.ts';
+import { keySpots, placement } from '../src/levels/spots.ts';
 import { act, loadProgress, saveProgress, useItem, visitZone } from '../src/progress.ts';
-import type { ItemId, Progress, SpotId, TargetId } from '../src/progress.ts';
+import type { ItemId, KeySpotId, Progress, SpotId, TargetId } from '../src/progress.ts';
 
 import { createLevel } from './support/level.ts';
-import { arrangements, hidden, newGame, spotNumbers, zones } from './support/progress.ts';
+import { arrangements, hidden, initialSpots, keySpotIds, newGame, spotNumbers, zones } from './support/progress.ts';
 import { createStorage } from './support/storage.ts';
 import { walkable } from './support/walk.ts';
 import type { Spot } from './support/walk.ts';
@@ -23,8 +23,6 @@ const fixedAims: Partial<Record<TargetId, Point>> = {
     'cabin-door': [0, 1.2, -5.75],
     'shed-door': [9, 1.2, -4.9],
     'basement-door': [0, 0.05, -10.975],
-    'shed-key': [-2.5, 1.4, -12],
-    'basement-key': [2.5, 1.4, -12],
     generator: [10.5, 0.72, -8.5],
     'gate-panel': [2.65, 1.55, 7.56],
     'gate-crank': [-2.65, 1.55, 7.56]
@@ -36,7 +34,11 @@ function aimsFor(progress: Progress): [TargetId, Point][] {
         object,
         placement(progress.spots[object], object).position
     ]);
-    return [...(Object.entries(fixedAims) as [TargetId, Point][]), ...drawn];
+    const keys: [TargetId, Point][] = [
+        ['shed-key', keySpots[progress.keySpots.shed].position],
+        ['basement-key', keySpots[progress.keySpots.basement].position]
+    ];
+    return [...(Object.entries(fixedAims) as [TargetId, Point][]), ...keys, ...drawn];
 }
 
 interface Node {
@@ -103,12 +105,37 @@ describe('partida con los objetos escondidos', () => {
         }
     }
 
+    /** Una partida con una llave en `spot` y la otra en el lugar siguiente. */
+    function withKeyAt(spot: KeySpotId, key: 'shed' | 'basement'): Progress {
+        const other = keySpotIds[(keySpotIds.indexOf(spot) + 1) % keySpotIds.length];
+        const drawn = key === 'shed' ? { shed: spot, basement: other } : { shed: other, basement: spot };
+        // Con el bidón en la leñera, junto a uno de los lugares de afuera: no tiene que taparlo.
+        return { ...newGame(initialSpots), keySpots: drawn };
+    }
+
+    for (const spot of keySpotIds) {
+        test(`${spot}: cualquiera de las llaves se ve y se apunta sin abrir nada con llave`, () => {
+            for (const key of ['shed', 'basement'] as const) {
+                for (const basement of [false, true]) {
+                    const progress = withKeyAt(spot, key);
+                    // Con la compuerta abierta, sus hojas tampoco la tapan.
+                    progress.doors = { cabin: spot.startsWith('house'), shed: false, basement };
+                    assert.ok(canAim(progress, `${key}-key`, keySpots[spot].position), `${key} no se puede apuntar`);
+                }
+            }
+        });
+
+        test(`recargando en cualquier estado se puede terminar con las llaves desde ${spot}`, () => {
+            assertAlwaysEscapable(withKeyAt(spot, 'shed'));
+        });
+    }
+
     /** Lo que se puede hacer al reaparecer en el checkpoint, con la puntería y colisión reales. */
     function moves(progress: Progress): Progress[] {
         const walked = walkFrom(progress);
         const { checkpoint, doors, gate, items } = progress;
         // Lo único que cambia qué se ve desde una región: los objetos que quedan y dónde.
-        const scene = JSON.stringify([checkpoint, doors, gate.open, items, progress.spots]);
+        const scene = JSON.stringify([checkpoint, doors, gate.open, items, progress.spots, progress.keySpots]);
 
         const results: Progress[] = [];
         for (const [id, aim] of aimsFor(progress)) {

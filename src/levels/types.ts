@@ -1,7 +1,7 @@
 import type { AppBase, Color, Entity, StandardMaterial, Texture } from 'playcanvas';
 
 import type { SurfaceOptions } from '../level-decoration';
-import type { PlateId, TargetId } from '../progress';
+import type { PlateId, Progress, TargetId } from '../progress';
 
 import type { Box, Point } from './common';
 import type { DoorHandle, DoorTextures } from './zones/doors';
@@ -77,6 +77,8 @@ export interface LevelRefs {
     basementDoor: Box;
     shedKey: Box;
     basementKey: Box;
+    /** Lleva cada llave, con su soporte, al lugar que le tocó. */
+    placeKeys: (keySpots: Progress['keySpots']) => void;
     fuse: Box;
     fuel: Box;
     crank: Box;

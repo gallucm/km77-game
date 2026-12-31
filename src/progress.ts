@@ -16,9 +16,24 @@ const spotNumbers = [1, 2, 3, 4] as const;
 // Dónde estaba cada objeto antes del sorteo: las partidas guardadas sin `spots` siguen así.
 const fixedSpots = { fuse: 'shed-1', fuel: 'yard-1', crank: 'basement-1' } as const;
 
+// Lugares de las dos llaves: dentro de la casa o afuera, nunca detrás de una puerta con llave.
+const keySpotIds = [
+    'house-1',
+    'house-2',
+    'house-3',
+    'house-4',
+    'house-5',
+    'house-6',
+    'outside-1',
+    'outside-2'
+] as const;
+// Las partidas guardadas sin `keySpots` siguen con las llaves sobre los muebles.
+const fixedKeySpots = { shed: 'house-1', basement: 'house-2' } as const;
+
 export type Checkpoint = (typeof checkpoints)[number];
 type Zone = (typeof zones)[number];
 export type SpotId = `${Zone}-${(typeof spotNumbers)[number]}`;
+export type KeySpotId = (typeof keySpotIds)[number];
 export type PlateId = (typeof plateTargets)[number];
 export type TargetId =
     | (typeof clueTargets)[number]
@@ -42,6 +57,8 @@ export interface Progress {
     clues: TargetId[];
     checkpoint: Checkpoint;
     spots: { fuse: SpotId; fuel: SpotId; crank: SpotId };
+    /** Dónde está cada llave; nunca las dos en el mismo lugar. */
+    keySpots: { shed: KeySpotId; basement: KeySpotId };
     /** Cuatro cifras distintas, en el orden de la ronda. */
     code: string;
     /** Milisegundos jugados. null: no se puede rankear (guardado anterior) o ya se anotó. */
@@ -68,6 +85,13 @@ function drawSpots(random: () => number): Progress['spots'] {
     return { fuse: draw(), fuel: draw(), crank: draw() };
 }
 
+/** Saca cada llave de los lugares que quedan, así no se superponen. */
+function drawKeySpots(random: () => number): Progress['keySpots'] {
+    const free: KeySpotId[] = [...keySpotIds];
+    const draw = () => free.splice(Math.floor(random() * free.length), 1)[0];
+    return { shed: draw(), basement: draw() };
+}
+
 /** Saca cada cifra de las que quedan, así no se repiten. */
 function drawCode(random: () => number): string {
     const free = [...'0123456789'];
@@ -86,6 +110,7 @@ export function createProgress(random: () => number = Math.random): Progress {
         checkpoint: 'spawn',
         spots: drawSpots(random),
         code: drawCode(random),
+        keySpots: drawKeySpots(random),
         playMs: 0
     };
 }
@@ -114,12 +139,22 @@ function isClue(target: unknown): target is (typeof clueTargets)[number] {
     return clueTargets.some((clue) => clue === target);
 }
 
+export function isPlate(target: TargetId): target is PlateId {
+    return plateTargets.some((plate) => plate === target);
+}
+
 function isPickup(target: TargetId): target is keyof typeof pickups {
     return Object.hasOwn(pickups, target);
 }
 
 function isHidden(target: TargetId): target is keyof Progress['spots'] {
     return Object.hasOwn(fixedSpots, target);
+}
+
+/** Las llaves de la casa reaparecen en la cabaña; las de afuera, como todo lo del exterior, en la leñera. */
+function keyCheckpoint({ keySpots }: Progress, target: TargetId): Checkpoint {
+    const spot = target === 'shed-key' ? keySpots.shed : keySpots.basement;
+    return spot.startsWith('outside') ? 'woodpile' : 'cabin';
 }
 
 function canOpenGate(progress: Progress): boolean {
@@ -167,7 +202,8 @@ function actOnPanel(progress: Progress, code?: string): ActionResult {
     if (progress.gate.open) return { progress, message: 'El portón ya está abierto.' };
     if (progress.gate.codeAccepted) return { progress, message: 'Código aceptado. El seguro manual sigue puesto.' };
     if (code === undefined) return { progress, message: 'Ingresá la clave de la ronda.' };
-    if (code !== progress.code) return { progress, message: 'Código incorrecto.' };
+    if (code !== progress.code)
+        return { progress, message: 'Código incorrecto. Revisá los números y el orden de la ronda.' };
     return updateGate(
         progress,
         { codeAccepted: true },
@@ -199,8 +235,7 @@ export function act(progress: Progress, target: TargetId, code?: string): Action
         if (zone && !isZoneOpen(progress, zone)) {
             return { progress, message: 'Todavía no podés acceder a este objeto.' };
         }
-        // Las llaves están en la cabaña.
-        const checkpoint = zone ? zoneCheckpoints[zone] : 'cabin';
+        const checkpoint = zone ? zoneCheckpoints[zone] : keyCheckpoint(progress, target);
         return {
             progress: { ...progress, items: { ...progress.items, [pickup.item]: true }, checkpoint },
             message: pickup.message
@@ -336,6 +371,20 @@ function hasSpots(value: unknown): value is Progress['spots'] {
     );
 }
 
+function isKeySpotId(value: unknown): value is KeySpotId {
+    return keySpotIds.some((id) => id === value);
+}
+
+function hasKeySpots(value: unknown): value is Progress['keySpots'] {
+    return (
+        isRecord(value) &&
+        Object.keys(value).length === Object.keys(fixedKeySpots).length &&
+        isKeySpotId(value.shed) &&
+        isKeySpotId(value.basement) &&
+        value.shed !== value.basement
+    );
+}
+
 function isCode(value: unknown): value is Progress['code'] {
     return typeof value === 'string' && /^\d{4}$/.test(value) && new Set(value).size === value.length;
 }
@@ -362,6 +411,7 @@ function hasProgressShape(value: unknown): value is Progress {
         new Set(value.clues).size === value.clues.length &&
         checkpoints.some((checkpoint) => checkpoint === value.checkpoint) &&
         hasSpots(value.spots) &&
+        hasKeySpots(value.keySpots) &&
         isCode(value.code) &&
         isPlayTime(value.playMs)
     );
@@ -391,10 +441,17 @@ function isConsistent(progress: Progress): boolean {
 }
 
 // Los guardados v1 anteriores pueden no traer doors.cabin (puerta de la cabaña), spots (sorteo de escondites),
-// code (sorteo del código) ni playMs (tiempo).
+// keySpots (sorteo de las llaves), code (sorteo del código) ni playMs (tiempo).
 function withDefaults(value: unknown): unknown {
     if (!isRecord(value) || !isRecord(value.doors)) return value;
-    return { spots: fixedSpots, code: legacyCode, playMs: null, ...value, doors: { cabin: false, ...value.doors } };
+    return {
+        spots: fixedSpots,
+        keySpots: fixedKeySpots,
+        code: legacyCode,
+        playMs: null,
+        ...value,
+        doors: { cabin: false, ...value.doors }
+    };
 }
 
 export function loadProgress(storage: Storage): Progress | null {
