@@ -2,7 +2,10 @@ import { Entity } from 'playcanvas';
 import type { ContainerResource } from 'playcanvas';
 
 import { gable } from '../../level-decoration';
+import type { KeySpotId } from '../../progress';
+import { placeBox } from '../common';
 import { HATCH, RAMP } from '../floor';
+import { keySpots } from '../spots';
 import type { LevelContext, LevelRefs } from '../types';
 
 import { hangCutout } from './cutout';
@@ -95,8 +98,51 @@ function buildPoster(ctx: LevelContext): void {
     }
 }
 
+/** Las dos llaves y sus soportes. El sorteo de la partida las ubica, dentro de la casa o afuera. */
+function buildKeys(
+    ctx: LevelContext,
+    models?: CabinKeyModels
+): Pick<LevelRefs, 'shedKey' | 'basementKey' | 'placeKeys'> {
+    const { root, trim, plaster, marker } = ctx;
+    const build = (id: 'shed-key' | 'basement-key', model?: ContainerResource) => {
+        const pickup = ctx.target(id, marker, [0, 1.4, 0], [0.3, 0.27, 0.15]);
+        // Queda en su lugar al llevarse la llave.
+        const holder = new Entity('Soporte de llave');
+        root.addChild(holder);
+        const stand = ctx.primitive(holder, 'Soporte parado', trim, [0, -0.2, -0.045], [0.21, 0.2, 0.04]);
+        // Clara, para que la llave se recorte contra la madera oscura desde la otra punta del cuarto.
+        ctx.primitive(holder, 'Tablita clara', plaster, [0, 0, -0.045], [0.38, 0.22, 0.04]);
+        if (model) {
+            // El volumen de interacción conserva la escala de la caja original.
+            const pivot = new Entity('Modelo de llave');
+            pivot.setLocalScale(1 / pickup.size[0], 1 / pickup.size[1], 1 / pickup.size[2]);
+            pivot.addChild(model.instantiateRenderEntity());
+            pickup.entity.addChild(pivot);
+            pickup.entity.render!.enabled = false;
+        }
+        const place = (spot: KeySpotId) => {
+            const { position, yaw, support } = keySpots[spot];
+            placeBox(pickup, position, yaw);
+            holder.setLocalPosition(...position);
+            holder.setLocalEulerAngles(0, yaw, 0);
+            stand.enabled = support === 'stand';
+        };
+        return { pickup, place };
+    };
+    const shed = build('shed-key', models?.shed);
+    const basement = build('basement-key', models?.basement);
+    return {
+        shedKey: shed.pickup,
+        basementKey: basement.pickup,
+        placeKeys(drawn) {
+            shed.place(drawn.shed);
+            basement.place(drawn.basement);
+        }
+    };
+}
+
 export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<LevelRefs> {
-    const { app, root, siding, furniture, ceiling, stone, trim, clue, marker, roof, porchFloor } = ctx;
+    const { app, root, siding, furniture, ceiling, stone, trim, clue, roof, porchFloor } = ctx;
 
     // Los laterales van entre el frente y el fondo, que cubren las esquinas.
     ctx.solid('Cabaña lateral oeste', siding, [-4, 1.5, -10.5], [0.18, 3, 8.8]);
@@ -173,28 +219,10 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
         note.entity.render!.enabled = false;
         buildBoard(ctx, id, side, width);
     }
-    // Los únicos muebles: sostienen las llaves.
+    // Los únicos muebles: a veces sostienen las llaves.
     ctx.solid('Estante de cocina', furniture, [-2.5, 0.55, -12], [1.12, 1.1, 0.58]);
     ctx.solid('Cajonera de oficina', furniture, [2.5, 0.55, -12], [1.12, 1.1, 0.58]);
 
     buildPoster(ctx);
-    const shedKey = ctx.target('shed-key', marker, [-2.5, 1.4, -12], [0.3, 0.27, 0.15]);
-    const basementKey = ctx.target('basement-key', marker, [2.5, 1.4, -12], [0.3, 0.27, 0.15]);
-    if (keys) {
-        for (const [pickup, model] of [
-            [shedKey, keys.shed],
-            [basementKey, keys.basement]
-        ] as const) {
-            // El volumen de interacción conserva la escala de la caja original.
-            const pivot = new Entity('Modelo de llave');
-            pivot.setLocalScale(1 / pickup.size[0], 1 / pickup.size[1], 1 / pickup.size[2]);
-            pivot.addChild(model.instantiateRenderEntity());
-            pickup.entity.addChild(pivot);
-            pickup.entity.render!.enabled = false;
-
-            const [x, , z] = pickup.center;
-            ctx.primitive(root, 'Soporte de llave', trim, [x, 1.26, z - 0.045], [0.21, 0.32, 0.04]);
-        }
-    }
-    return { cabinDoor, shedKey, basementKey, ...buildHatch(ctx) };
+    return { cabinDoor, ...buildKeys(ctx, keys), ...buildHatch(ctx) };
 }

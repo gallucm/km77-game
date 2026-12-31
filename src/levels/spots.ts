@@ -1,5 +1,5 @@
-// Escondites de fusible, bidón y manivela. Sin PlayCanvas: el nivel y las pruebas leen los mismos datos.
-import type { Progress, SpotId } from '../progress';
+// Escondites de fusible, bidón y manivela, y lugares de las llaves. Sin PlayCanvas: el nivel y las pruebas leen los mismos datos.
+import type { KeySpotId, Progress, SpotId } from '../progress';
 
 export type HiddenObject = keyof Progress['spots'];
 
@@ -42,3 +42,25 @@ export function placement(id: SpotId, object: HiddenObject): SpotPlace {
     const zone = id.startsWith('shed') ? 'shed' : id.startsWith('yard') ? 'yard' : 'basement';
     return { position: [x, y - REST[zoneObject[zone]] + REST[object], z], yaw };
 }
+
+export interface KeyPlace extends SpotPlace {
+    /** Colgada de una pared o un poste, o en un soporte parado sobre un mueble. */
+    support: 'wall' | 'stand';
+}
+
+/**
+ * Lugares de las llaves: todos a la altura de las manos y con una lámpara cerca que les da de frente,
+ * nunca en el suelo ni en el pasto. `position` es el centro de la llave, que mira hacia `yaw` (0 = +z).
+ */
+export const keySpots: Record<KeySpotId, KeyPlace> = {
+    // Casa, con la lámpara del comedor: los dos muebles y las cuatro paredes.
+    'house-1': { position: [-2.5, 1.4, -12], yaw: 0, support: 'stand' },
+    'house-2': { position: [2.5, 1.4, -12], yaw: 0, support: 'stand' },
+    'house-3': { position: [1.5, 1.5, -14.835], yaw: 0, support: 'wall' },
+    'house-4': { position: [-2.6, 1.5, -6.165], yaw: 180, support: 'wall' },
+    'house-5': { position: [-3.845, 1.5, -13.4], yaw: 90, support: 'wall' },
+    'house-6': { position: [3.845, 1.5, -7.4], yaw: 270, support: 'wall' },
+    // Afuera: bajo el farol del porche, junto a la puerta, y en el poste del farol de la leñera.
+    'outside-1': { position: [-1.65, 1.5, -5.835], yaw: 0, support: 'wall' },
+    'outside-2': { position: [12.55, 1.55, -5.275], yaw: 0, support: 'wall' }
+};

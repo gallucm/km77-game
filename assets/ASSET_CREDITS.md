@@ -218,8 +218,8 @@ Brazos, props, llaves y manivela se procesan con `scripts/optimize-glb.mjs`: vé
 
 ### K17-TEX-001 — Tableros del croquis y del registro
 
-- **Archivos**: `public/assets/documents/croquis.webp` (801 × 640 px) y `registro.webp` (758 × 640 px), 194018 bytes en total.
-- **Origen**: imágenes generadas con Gemini (`assets/source/documents/`, reducidas a 1536 × 1152; original fuera del repositorio). `scripts/generate-documents.mjs` quita el fondo magenta y recorta al tablero. Desde el 31/12/2026 el del registro parte de `tablero-hoja.jpeg` (Google Gemini, reducida a 1023 × 1280): el script lo ensancha con `surfaces/madera-marcos.jpeg` y le dibuja trazos manuscritos que no forman palabras. La imagen anterior, `registro.jpeg`, se quitó del repositorio; queda en el historial de Git.
+- **Archivos**: `public/assets/documents/croquis.webp` (801 × 640 px) y `registro.webp` (758 × 640 px), 152230 bytes en total.
+- **Origen**: imágenes generadas con Gemini (`assets/source/documents/`, reducidas a 1536 × 1152; original fuera del repositorio). `scripts/generate-documents.mjs` quita el fondo magenta y recorta al tablero. Desde el 31/12/2026 el script tapa el dibujo del croquis y traza el plano real de la finca con las cuatro postas. Desde el 31/12/2026 el del registro parte de `tablero-hoja.jpeg` (Google Gemini, reducida a 1023 × 1280): el script lo ensancha con `surfaces/madera-marcos.jpeg` y le dibuja trazos manuscritos que no forman palabras. La imagen anterior, `registro.jpeg`, se quitó del repositorio; queda en el historial de Git.
 - **Licencia**: sin declarar.
 - **Uso**: tableros de las paredes laterales de la cabaña, de 0,70 m de alto y ancho según la imagen. Sin ellos queda una tabla con una hoja lisa.
 - **Estado**: pendiente de verificar en el juego.

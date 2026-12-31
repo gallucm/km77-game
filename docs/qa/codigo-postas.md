@@ -7,3 +7,7 @@
 ## Prueba manual
 
 Hecha por Cristian el 31/12/2026.
+
+## Pistas conectadas (31/12/2026)
+
+Símbolos, croquis redibujado, registro nuevo y anotador. Pendiente: prueba manual de Cristian en la vista privada.

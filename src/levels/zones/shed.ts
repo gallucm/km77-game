@@ -184,7 +184,7 @@ export function buildShed(
     if (fuelModel) {
         replaceModel(fuel, fuelModel, 'Modelo del bidón FUEL');
         const woodpile: Point = [12.55, 2.05, -3.95];
-        ctx.pointLight('Luz exterior de la leñera', new Color(1, 0.78, 0.56), woodpile, 1.6, 3.1);
+        ctx.pointLight('Luz exterior de la leñera', new Color(1, 0.78, 0.56), woodpile, 1.4, 3.1);
         postLantern(ctx, woodpile, [12.55, 0.64, -5.38]);
     }
 

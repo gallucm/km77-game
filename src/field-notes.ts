@@ -1,15 +1,15 @@
-import { plateDigits } from './progress';
+import { postOf, posts } from './posts';
+import { isPlate, plateDigits } from './progress';
 import type { PlateId, Progress, TargetId } from './progress';
 
 interface Note {
     title: string;
     text: string;
+    /** Lo que se ve al leerlo, dentro de assets/. */
+    image?: { path: string; alt: string };
 }
 
-/** Las palabras de la hoja tirada en el patio, mezcladas a propósito: no son la respuesta. */
-export const roundNoteWords = ['Agua', 'Máquina', 'Entrada', 'Luz'] as const;
-
-// Cada placa se describe por lo que tiene al lado, sin nombrar la posta: eso lo deduce el jugador.
+// Cada placa se describe por su símbolo y lo que tiene al lado, sin nombrar la posta.
 const plates: Record<PlateId, { title: string; intro?: string; beside: string }> = {
     'entry-plate': {
         title: 'Cartel del kilómetro',
@@ -27,24 +27,24 @@ const plates: Record<PlateId, { title: string; intro?: string; beside: string }>
 const notes: Partial<Record<TargetId, Note>> = {
     map: {
         title: 'Croquis de la finca',
+        image: {
+            path: 'documents/croquis.webp',
+            alt: 'Plano de la finca con cuatro postas marcadas en rojo: un portón junto a la entrada, un farol en la cabaña, un engranaje en el cobertizo y una gota en el pozo.'
+        },
         text: 'De espaldas al portón, el cobertizo queda a la derecha y el pozo a la izquierda.\n\nAnotación del guardia: «A cada posta la llamo por lo que tiene al lado.»'
     },
     log: {
         title: 'Registro de guardia',
-        text: 'Ronda nocturna.\nLa ronda nunca empieza por la Luz: a esa hora todavía se ve.\nDe la Luz voy derecho a la Máquina, sin desviarme.\nAl Agua no me acerco hasta haber revisado la Máquina.\n\nLa máquina del cobertizo anda caprichosa: con el tanque seco y el tablero incompleto no hay caso.\n\n23:47. El conductor volvió a dejar a alguien en el portón.'
+        text: 'Ronda nocturna.\nSalgo de la Entrada antes de prender la Luz.\nDe la Luz voy derecho a la Máquina.\nEl Agua queda para el final.\n\nLa máquina del cobertizo anda caprichosa: con el tanque seco y el tablero incompleto no hay caso.\n\n23:47. El conductor volvió a dejar a alguien en el portón.'
     },
-    'round-note': { title: 'Hoja suelta', text: roundNoteWords.join(' · ') }
+    'round-note': { title: 'Hoja suelta', text: posts.map(({ alias }) => alias).join('\n') }
 };
-
-function isPlate(target: TargetId): target is PlateId {
-    return Object.hasOwn(plates, target);
-}
 
 /** Lo que se lee al examinar `target`. Las placas muestran la cifra sorteada en esta partida. */
 export function noteFor(target: TargetId, progress: Progress): Note | undefined {
     if (!isPlate(target)) return notes[target];
     const { title, intro, beside } = plates[target];
-    const post = `Posta de guardia: ${plateDigits(progress)[target]}.`;
+    const post = `Posta de guardia: ${plateDigits(progress)[target]}. Arriba del número hay ${postOf(target).symbol}.`;
     return { title, text: [intro, post, beside].filter(Boolean).join('\n') };
 }
 

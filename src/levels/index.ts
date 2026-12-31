@@ -10,6 +10,7 @@ import {
     photoNormal
 } from '../level-decoration';
 import type { SurfaceOptions } from '../level-decoration';
+import { postOf } from '../posts';
 import { plateDigits } from '../progress';
 import type { PlateId, Progress, TargetId } from '../progress';
 
@@ -21,6 +22,7 @@ import {
     floorAt,
     isInCabin,
     material,
+    placeBox,
     stepOffDoor,
     stepOffHatch
 } from './common';
@@ -39,6 +41,7 @@ import { buildHidingProps } from './zones/hiding';
 import { buildLighting } from './zones/lighting';
 import { buildMotor } from './zones/motor';
 import { buildPerimeter } from './zones/perimeter';
+import { symbolTexture } from './zones/post-symbol';
 import { buildRefuel } from './zones/refuel';
 import { ROUND_NOTE_MARK, buildRoundNote } from './zones/round-note';
 import { buildShed } from './zones/shed';
@@ -98,6 +101,10 @@ export interface PhotoMaps {
 // Metros de las placas de postas; con la chapa, el ancho sale de la proporción de la imagen.
 const PLATE_WIDTH = 0.54;
 const PLATE_HEIGHT = 0.65;
+const SYMBOL_METERS = 0.19;
+const SYMBOL_Y = 0.19;
+const DIGIT_Y = -0.095;
+const DIGIT_SCALE = 0.56;
 
 // Segundos del giro y ángulo final: tres cuartos de vuelta, horario para quien la mira.
 const CRANK_SECONDS = 1;
@@ -334,8 +341,21 @@ export function buildLevel(
                 glow: 0.3
             });
         }
-        // Sobre la chapa la cifra va algo más chica, para no pisar los tornillos, y más gruesa.
-        const scale = chapa ? 0.85 : 1;
+        // El símbolo de la posta va arriba y la cifra, más chica, abajo.
+        const symbol = symbolTexture(app, postOf(id), chapa ? '#1b1712' : '#e0d1ab');
+        if (symbol) {
+            hangCutout(app, root, {
+                name: `${id} símbolo`,
+                texture: symbol,
+                position: [x, y + SYMBOL_Y, z + 0.056 * facing],
+                yaw: facing > 0 ? 0 : 180,
+                width: SYMBOL_METERS,
+                height: SYMBOL_METERS,
+                tint: 0.8,
+                glow: chapa ? 0 : 0.3
+            });
+        }
+        const scale = DIGIT_SCALE;
         const stroke = chapa ? 1.25 : 1;
         const segments: [number, number, number, number][] = [
             [0, 0.24, 0.26, 0.042],
@@ -353,7 +373,7 @@ export function buildLevel(
                     root,
                     `${id} cifra`,
                     chapa ? ink : digits,
-                    [x + dx * scale * facing, y + dy * scale, z + 0.06 * facing],
+                    [x + dx * scale * facing, y + DIGIT_Y + dy * scale, z + 0.06 * facing],
                     [w > h ? w * scale : w * stroke, w > h ? h * stroke : h * scale, 0.02]
                 )
             )
@@ -503,12 +523,7 @@ export function buildLevel(
 
     function place(box: Box, object: HiddenObject, progress: Progress): void {
         const { position, yaw } = placement(progress.spots[object], object);
-        // La escala de la entidad es el tamaño sin girar; el volumen de puntería sigue al giro.
-        const { x, y, z } = box.entity.getLocalScale();
-        box.center = position;
-        box.size = yaw % 180 ? [z, y, x] : [x, y, z];
-        box.entity.setLocalPosition(...position);
-        box.entity.setLocalEulerAngles(0, yaw, 0);
+        placeBox(box, position, yaw);
     }
 
     function setProgress(progress: Progress): void {
@@ -516,6 +531,7 @@ export function buildLevel(
         place(r.fuse, 'fuse', progress);
         place(r.fuel, 'fuel', progress);
         place(r.crank, 'crank', progress);
+        r.placeKeys(progress.keySpots);
         openedDoors = [];
         for (const [door, open] of [
             [r.cabinDoor, progress.doors.cabin],
