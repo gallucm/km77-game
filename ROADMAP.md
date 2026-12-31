@@ -246,6 +246,7 @@ Requiere resueltas D1 y D2 (sección 4). Cada zona se entrega completa, en su pr
 
 ## Hecho fuera de los hitos
 
+- [x] Esc cierra solo lo que está abierto y también sale de la pausa. Probado a mano: [docs/qa/escape-modales.md](docs/qa/escape-modales.md).
 - [x] Objetos que se usan desde la mochila con doble clic ([contrato](docs/contratos/usar-objetos.md)). Probado a mano: [docs/qa/usabilidad-y-objetos.md](docs/qa/usabilidad-y-objetos.md).
 - [x] Mochila que abre y cierra con Tab, con objetivo y sin objetos ya usados; sensibilidad guardada y confirmación antes de perder un tiempo sin anotar.
 - [x] Lámparas visibles en porche, leñera, cobertizo y comedor, y generador en marcha con vibración, humo y medidor. Probado a mano: [docs/qa/lamparas-y-motor.md](docs/qa/lamparas-y-motor.md).
