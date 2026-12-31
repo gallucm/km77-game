@@ -2,6 +2,7 @@
 import { createGame } from './game';
 import { createIntro } from './intro';
 import { createPlay } from './play';
+import { completeIntro } from './progress';
 import { createLocalRanking } from './ranking';
 import { createSession } from './session';
 import { createSound } from './sound';
@@ -37,8 +38,6 @@ bindMenuDialogs(ranking);
 
 async function boot() {
     const game = await createGame(canvas, preferWebGPU);
-    // La intro abre cada partida nueva una sola vez, aunque después falle la captura del mouse.
-    let introSeen = false;
 
     const hud = createHud();
     const inspection = createInspection({
@@ -57,10 +56,12 @@ async function boot() {
         getState: () => ({
             progress: session.progress,
             started: control.hasStarted(),
-            hasSave: session.hasSave
+            hasSave: session.hasSave,
+            unreadable: session.unreadable
         }),
         onStart: () => {
-            if (control.hasStarted() || session.hasSave || introSeen) control.resume();
+            // La intro abre cada partida nueva una sola vez, aunque después falle la captura del mouse.
+            if (session.progress.introCompleted) control.resume();
             else openIntro();
         },
         onNewGame: () => startNewGame(),
@@ -107,7 +108,7 @@ async function boot() {
     const intro = createIntro({
         onLetter: (ink) => sound.ambience?.scrawl(ink),
         onEnter: () => {
-            introSeen = true;
+            session.advance(completeIntro(session.progress));
             control.resume();
         },
         onCancel: menu.focus
@@ -133,7 +134,6 @@ async function boot() {
         session.restart();
         play.restart();
         control.restart();
-        introSeen = false;
         menu.sync();
         menu.focus();
         openIntro();

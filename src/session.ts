@@ -1,7 +1,22 @@
-import { addPlayTime, claimPlayTime, clearProgress, createProgress, loadProgress, saveProgress } from './progress';
+import {
+    addPlayTime,
+    backupProgress,
+    claimPlayTime,
+    clearProgress,
+    createProgress,
+    loadProgress,
+    saveProgress
+} from './progress';
 import type { Progress } from './progress';
 
 const timeSaveInterval = 5000;
+
+/** Hay una partida guardada que no se puede leer y todavía no se reemplazó. */
+export interface UnreadableSave {
+    reason: 'corrupt' | 'incompatible';
+    /** false: no se pudo copiar, así que no se pisa y la partida nueva no se guarda. */
+    backedUp: boolean;
+}
 
 interface SessionOptions {
     /** null: se juega igual, sin guardar. */
@@ -15,17 +30,30 @@ interface SessionOptions {
 
 /** La partida en curso: su progreso, su reloj y su guardado. No conoce la escena ni la pantalla. */
 export function createSession({ storage, isPlaying, onStored, now = () => performance.now() }: SessionOptions) {
-    const saved = storage ? loadProgress(storage) : null;
-    let progress = saved ?? createProgress();
-    let hasSave = saved !== null;
+    const loaded = storage ? loadProgress(storage) : null;
+    let progress = loaded?.status === 'valid' ? loaded.progress : createProgress();
+    let hasSave = loaded?.status === 'valid';
+    let unreadable: UnreadableSave | null =
+        storage && (loaded?.status === 'corrupt' || loaded?.status === 'incompatible')
+            ? { reason: loaded.status, backedUp: backupProgress(storage) }
+            : null;
     // Reloj de la partida: desde cuándo corre, y qué tiempo quedó guardado.
     let playingSince: number | null = null;
     let savedPlayMs = progress.playMs;
     let timeSavedAt = 0;
 
+    /** Una partida ilegible solo se pisa o se borra si quedó copiada. */
+    const canReplace = (): boolean => {
+        if (storage && unreadable && !unreadable.backedUp) {
+            unreadable = { ...unreadable, backedUp: backupProgress(storage) };
+        }
+        return !unreadable || unreadable.backedUp;
+    };
+
     const store = () => {
-        const stored = storage !== null && saveProgress(storage, progress);
+        const stored = storage !== null && canReplace() && saveProgress(storage, progress);
         if (stored) {
+            unreadable = null;
             hasSave = true;
             savedPlayMs = progress.playMs;
         }
@@ -55,6 +83,9 @@ export function createSession({ storage, isPlaying, onStored, now = () => perfor
         get hasSave(): boolean {
             return hasSave;
         },
+        get unreadable(): UnreadableSave | null {
+            return unreadable;
+        },
         tick,
         persistTime,
         /** Una vez por cuadro: suma el tiempo y cada tanto lo guarda. */
@@ -81,7 +112,10 @@ export function createSession({ storage, isPlaying, onStored, now = () => perfor
         },
         /** Descarta la partida, también la guardada, y sortea otra. */
         restart() {
-            if (storage) clearProgress(storage);
+            if (storage && canReplace()) {
+                clearProgress(storage);
+                unreadable = null;
+            }
             progress = createProgress();
             hasSave = false;
             playingSince = null;

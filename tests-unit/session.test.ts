@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { act, loadProgress, saveProgress } from '../src/progress.ts';
+import { act, completeIntro, saveProgress } from '../src/progress.ts';
 import type { Progress } from '../src/progress.ts';
 
 import { newGame } from './support/progress.ts';
 import './support/resolve.ts';
+import { backupKey, loaded, realV1, saveKey, storageWith } from './support/saves.ts';
 import { createStorage } from './support/storage.ts';
 
 const { createSession } = await import('../src/session.ts');
@@ -54,7 +55,7 @@ describe('sesión de juego', () => {
         assert.equal(session.advance(next), true);
         assert.equal(session.advance(next), false);
         assert.deepEqual(stored, [true]);
-        assert.deepEqual(loadProgress(storage!), next);
+        assert.deepEqual(loaded(storage!), next);
         assert.equal(session.hasSave, true);
     });
 
@@ -100,7 +101,7 @@ describe('sesión de juego', () => {
         const { session, storage } = start({ saved: won(1234) });
         assert.equal(session.claimTime(), true);
         assert.equal(session.claimTime(), false);
-        assert.equal(loadProgress(storage!)?.playMs, null);
+        assert.equal(loaded(storage!)?.playMs, null);
     });
 
     test('empezar de nuevo borra lo guardado y el reloj arranca en cero', () => {
@@ -110,9 +111,76 @@ describe('sesión de juego', () => {
         session.restart();
         assert.equal(session.hasSave, false);
         assert.equal(session.progress.escaped, false);
-        assert.equal(loadProgress(storage!), null);
+        assert.equal(loaded(storage!), null);
         world.time = 700;
         session.tick();
         assert.equal(session.progress.playMs, 0);
+    });
+
+    test('terminar la intro ya cuenta como partida guardada', () => {
+        const { session, storage } = start();
+        session.advance(completeIntro(session.progress));
+        assert.equal(session.hasSave, true);
+        assert.equal(loaded(storage!)?.introCompleted, true);
+    });
+
+    test('una partida v1 continúa sin avisos y se guarda como v2 al avanzar', () => {
+        const { session, storage } = start({ storage: storageWith(realV1) });
+        assert.equal(session.hasSave, true);
+        assert.equal(session.unreadable, null);
+        assert.equal(storage!.getItem(saveKey), realV1);
+        session.advance(act(session.progress, 'log').progress);
+        assert.equal(JSON.parse(storage!.getItem(saveKey)!).version, 2);
+        assert.equal(storage!.getItem(backupKey), null);
+    });
+});
+
+describe('partida guardada ilegible', () => {
+    const damaged = realV1.slice(0, 200);
+    const future = JSON.stringify({ version: 3, progress: { algo: 'nuevo' } });
+
+    for (const [reason, raw] of [
+        ['corrupt', damaged],
+        ['incompatible', future]
+    ] as const) {
+        test(`${reason}: se copia, se avisa y no se toca hasta empezar otra`, () => {
+            const { session, storage } = start({ storage: storageWith(raw) });
+            assert.equal(session.hasSave, false);
+            assert.deepEqual(session.unreadable, { reason, backedUp: true });
+            session.persistTime();
+            assert.equal(storage!.getItem(saveKey), raw);
+
+            session.advance(completeIntro(session.progress));
+            assert.equal(session.unreadable, null);
+            assert.deepEqual(loaded(storage!), session.progress);
+            assert.equal(storage!.getItem(backupKey), raw);
+
+            session.restart();
+            assert.equal(storage!.getItem(backupKey), raw);
+        });
+    }
+
+    test('si no se puede copiar, no se pisa ni se borra', () => {
+        const storage = storageWith(damaged);
+        const setItem = storage.setItem.bind(storage);
+        let full = true;
+        storage.setItem = (key, value) => {
+            if (full && key === backupKey) throw new Error('Sin espacio');
+            setItem(key, value);
+        };
+        const { session, stored } = start({ storage });
+        assert.deepEqual(session.unreadable, { reason: 'corrupt', backedUp: false });
+        session.advance(completeIntro(session.progress));
+        session.restart();
+        assert.deepEqual(stored, [false]);
+        assert.equal(storage.getItem(saveKey), damaged);
+        assert.equal(session.unreadable?.backedUp, false);
+
+        // Se liberó espacio: copia y recién ahí guarda.
+        full = false;
+        session.advance(completeIntro(session.progress));
+        assert.deepEqual(stored, [false, true]);
+        assert.equal(storage.getItem(backupKey), damaged);
+        assert.equal(session.unreadable, null);
     });
 });

@@ -35,7 +35,7 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
 | Área               | Estado              | Detalle                                                                                                                                                                             |
 | ------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reglas y acertijos | Sólido              | Los 176 estados alcanzables tienen camino hasta el escape                                                                                                                           |
-| Guardado           | Frágil              | Los campos nuevos tienen valor por defecto y las partidas anteriores cargan. Falta la versión 2 (R2-01)                                                                             |
+| Guardado           | Sólido              | Versión 2: las partidas anteriores cargan y las ilegibles se avisan y se copian antes de pisarlas                                                                                   |
 | Mapa y colisiones  | Corregido           | Agujero cerrado, sótano con rampa y compuerta, casa principal despejada                                                                                                             |
 | Imagen             | Corregida           | Texturas y relieve arreglados                                                                                                                                                       |
 | Arte               | Avanzado            | Texturas nuevas en construcciones, puertas, suelo y tableros; árboles, pasto, llaves, manivela, brazos y linterna. Sin revisar contra el gate de R5: pozo, vallas, muebles y placas |
@@ -128,11 +128,11 @@ El juego **se puede terminar**: tres cadenas de acertijos, portón, escape y gua
 
 Antes de empezar, `architect` escribe el contrato en `docs/contratos/dominio-v2.md` y Cristian lo aprueba.
 
-- [ ] **R2-01 · Guardado versión 2** — `backencito` · M
+- [x] **R2-01 · Guardado versión 2** — `backencito` · M
     - Archivos: `src/progress.ts`, `tests-unit/`.
     - Qué: un único salto de versión que suma `introCompleted` y `triggeredEvents`. Al migrar, `tensionSeen` pasa a ser el evento `E05` e `introCompleted` queda en `true`.
     - Terminado cuando: una partida v1 real se carga sin perder nada; `loadProgress` distingue «no hay», «válida», «corrupta» e «incompatible»; una partida ilegible se respalda antes de pisarla.
-    - Avance al 30/12: el guardado suma `spots` con valor por defecto, sin cambiar de versión.
+    - Hecho el 31/12, junto con el aviso en el menú (parte de R2-03). Falta la prueba manual de Cristian ([QA](docs/qa/guardado-v2.md)).
 - [ ] **R2-02 · Reglas fuera de la UI** — `backencito` · M · después de R2-01
     - Archivos: `src/progress.ts`, `tests-unit/`.
     - Qué: `act` y `visitZone` devuelven los eventos ocurridos; funciones puras para objetivo, inventario y si corresponde mostrar el teclado.
@@ -141,7 +141,7 @@ Antes de empezar, `architect` escribe el contrato en `docs/contratos/dominio-v2.
     - Archivos: `src/main.ts`, `src/ui/` nuevo.
     - Qué: separar menú, diálogo, HUD y sesión de juego; consumir los eventos de R2-02 en vez de comparar estados; avisar cuando una partida no se pudo leer.
     - Terminado cuando: `main.ts` solo conecta piezas y no decide reglas, sin cambios visibles salvo el aviso.
-    - Avance al 31/12: `main.ts` dividido (ADR-006), adelantado a pedido de Cristian. Faltan los eventos de R2-02 y el aviso de partida ilegible, que depende de R2-01.
+    - Avance al 31/12: `main.ts` dividido (ADR-006), adelantado a pedido de Cristian. El aviso de partida ilegible entró con R2-01. Faltan los eventos de R2-02.
 - [ ] **R2-04 · Ajustes y canales de audio** — `pantallita` · M · después de R2-03
     - Archivos: `src/settings.ts` nuevo, `src/ambience.ts`.
     - Qué: volumen general, ambiente y efectos; sensibilidad, brillo, calidad, subtítulos y `reducedEffects`, en la clave `km77-game.settings`, separada de la partida.
@@ -189,7 +189,7 @@ Antes de empezar, `architect` escribe el contrato en `docs/contratos/dominio-v2.
     - Avance al 30/12: las puertas tienen hojas y animación de apertura. Faltan el sonido del portón y los cuatro carteles.
 - [ ] **R3-06 · Intro del auto** — `pantallita` · M · después de R3-03
     - Terminado cuando: dura 30–45 s, se puede omitir y no se repite al continuar. Diseño en la sección 2.1 del plan.
-    - Avance al 31/12: intro en pizarra con tiza y sangre al empezar una partida nueva, en tres tandas y con «Saltar intro». Faltan el viaje en auto y `introCompleted` en el guardado.
+    - Avance al 31/12: intro en pizarra con tiza y sangre al empezar una partida nueva, en tres tandas y con «Saltar intro». `introCompleted` se guarda desde R2-01. Falta el viaje en auto.
 - [ ] **R3-07 · Final** — `pantallita` · M · después de R3-02
     - Terminado cuando: cruzar el portón dispara E06, fundido a negro, «Kilómetro 17 — 00:18», créditos y vuelta al menú.
     - Avance al 30/12: modal de victoria con tiempo y ranking. Faltan E06, el fundido y los créditos.
