@@ -25,3 +25,4 @@ Dada por hecha por Cristian el 30/12/2026.
 - Unit tests: los 8 lugares con cualquiera de las dos llaves se ven y se apuntan, con la compuerta del sótano abierta o cerrada, y la partida se puede terminar recargando en cualquier estado.
 - Revisado en navegador con la linterna apagada: las llaves se distinguen de cerca y de lejos en los 8 lugares.
 - Pendiente: prueba manual de Cristian.
+- Con la luz general más baja y la linterna más fuerte (31/12/2026), las llaves se siguen distinguiendo de lejos y sin linterna en los 8 lugares.
