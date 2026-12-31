@@ -139,6 +139,68 @@ button:focus-visible {
     color: #f1dfc4;
 }
 
+/* Espera para recuperar el mouse: toda la pantalla es el botón y la escena queda a la vista. */
+#resume-screen {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
+}
+
+#resume-button,
+.resume-footer {
+    grid-area: 1 / 1;
+}
+
+#resume-button {
+    display: grid;
+    place-content: center;
+    min-width: 0;
+    padding: 1rem;
+    border: 0;
+    background: transparent;
+    color: #fff7e6;
+}
+
+.resume-label {
+    padding: 0.9rem 1.4rem;
+    border: 1px solid #dcb685;
+    border-radius: 2px;
+    background: #101819e6;
+    font-size: 1.25rem;
+}
+
+#resume-button:focus-visible {
+    outline: none;
+}
+
+#resume-button:focus-visible .resume-label {
+    outline: 2px solid #faf3e2;
+    outline-offset: 5px;
+}
+
+.resume-footer {
+    display: flex;
+    flex-direction: column;
+    align-self: end;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 1rem max(1.5rem, env(safe-area-inset-bottom));
+    /* El pie no le quita clics a la pantalla: solo su botón. */
+    pointer-events: none;
+}
+
+.resume-footer p {
+    margin: 0;
+}
+
+#resume-menu {
+    min-height: 2.75rem;
+    pointer-events: auto;
+}
+
 #hud {
     position: fixed;
     inset: 0;

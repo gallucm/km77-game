@@ -46,7 +46,7 @@
                     <dt>Shift + Tab</dt>
                     <dd>Recorrer la mochila con el teclado</dd>
                     <dt>Esc</dt>
-                    <dd>Pausa o cerrar una nota</dd>
+                    <dd>Cerrar lo que esté abierto; jugando, pausa; en pausa, volver</dd>
                 </dl>
             </div>
             <button type="button" data-close>Cerrar</button>
@@ -108,6 +108,16 @@
             <p id="prompt" aria-live="off"></p>
             <p id="feedback" role="status"></p>
         </aside>
+        <section id="resume-screen" aria-label="Juego en espera" hidden>
+            <button id="resume-button" type="button" aria-describedby="resume-keys">
+                <span class="resume-label">Hacé clic para seguir</span>
+            </button>
+            <div class="resume-footer">
+                <p id="resume-note" role="status"></p>
+                <p id="resume-keys">Enter para seguir · Esc para ir al menú</p>
+                <button id="resume-menu" class="secondary" type="button">Menú principal</button>
+            </div>
+        </section>
         <dialog id="inspection" aria-labelledby="inspection-title" aria-describedby="inspection-body">
             <h2 id="inspection-title"></h2>
             <div id="inspection-body" tabindex="0"></div>
