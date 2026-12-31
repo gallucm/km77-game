@@ -23,7 +23,7 @@ import type { ContainerResource, Texture } from 'playcanvas';
 
 import { createFlashlightCookie } from './flashlight-cookie';
 import { CAMERA_HEIGHT, buildLevel, checkpoints, getZone } from './levels';
-import type { DocumentTextures, DoorTextures, PhotoMaps } from './levels';
+import type { DocumentTextures, DoorTextures, PhotoMaps, WallArt } from './levels';
 import { createPlayerArms } from './player-arms';
 import type { ArmMaps } from './player-arms';
 import type { Checkpoint, Progress, TargetId } from './progress';
@@ -99,7 +99,7 @@ function loadTexture(app: AppBase, path: string, srgb = true): Promise<Texture |
 }
 
 async function loadPhotoMaps(app: AppBase): Promise<PhotoMaps> {
-    const [forestFloor, road, siding, roof, trim, stone, floor] = await Promise.all(
+    const [forestFloor, road, siding, roof, trim, stone, floor, fence] = await Promise.all(
         [
             'ground/suelo-bosque',
             'ground/suelo-camino',
@@ -107,10 +107,11 @@ async function loadPhotoMaps(app: AppBase): Promise<PhotoMaps> {
             'surfaces/techo-chapa',
             'surfaces/madera-marcos',
             'surfaces/piedra',
-            'surfaces/piso-tablas'
+            'surfaces/piso-tablas',
+            'surfaces/valla-tablones'
         ].map((name) => loadTexture(app, `${name}.webp`))
     );
-    return { forestFloor, road, siding, roof, trim, stone, floor };
+    return { forestFloor, road, siding, roof, trim, stone, floor, fence };
 }
 
 async function loadArmMaps(app: AppBase): Promise<ArmMaps> {
@@ -122,32 +123,37 @@ async function loadArmMaps(app: AppBase): Promise<ArmMaps> {
     return { leather, leatherNormal, cloth, clothNormal, metal };
 }
 
+// Imágenes de una sola pieza: sin repetición, para que los bordes no tomen el lado opuesto.
+async function loadCutout(app: AppBase, path: string): Promise<Texture | undefined> {
+    const texture = await loadTexture(app, path);
+    if (texture) {
+        texture.addressU = ADDRESS_CLAMP_TO_EDGE;
+        texture.addressV = ADDRESS_CLAMP_TO_EDGE;
+    }
+    return texture;
+}
+
 // Los genera scripts/generate-documents.mjs; sin ellos quedan hojas lisas.
 async function loadDocumentTextures(app: AppBase): Promise<DocumentTextures> {
     const [map, log] = await Promise.all(
-        ['croquis', 'registro'].map(async (name) => {
-            const texture = await loadTexture(app, `documents/${name}.webp`);
-            if (texture) {
-                texture.addressU = ADDRESS_CLAMP_TO_EDGE;
-                texture.addressV = ADDRESS_CLAMP_TO_EDGE;
-            }
-            return texture;
-        })
+        ['croquis', 'registro'].map((name) => loadCutout(app, `documents/${name}.webp`))
     );
     return { map, log };
 }
 
-// Recortes de una misma imagen: sin repetición, para que los bordes no tomen el lado opuesto.
+// Los genera scripts/generate-props.mjs; sin ellos quedan las piezas lisas.
+async function loadWallArt(app: AppBase): Promise<WallArt> {
+    const [window, windowGlow, poster, plate] = await Promise.all(
+        ['cabin/ventana', 'cabin/ventana-luz', 'cabin/mapa-pared', 'signs/chapa-posta'].map((name) =>
+            loadCutout(app, `${name}.webp`)
+        )
+    );
+    return { window, windowGlow, poster, plate };
+}
+
 async function loadDoorTextures(app: AppBase): Promise<DoorTextures> {
     const [cabin, shed, interior] = await Promise.all(
-        ['cabana', 'cobertizo', 'interior'].map(async (name) => {
-            const texture = await loadTexture(app, `doors/puerta-${name}.webp`);
-            if (texture) {
-                texture.addressU = ADDRESS_CLAMP_TO_EDGE;
-                texture.addressV = ADDRESS_CLAMP_TO_EDGE;
-            }
-            return texture;
-        })
+        ['cabana', 'cobertizo', 'interior'].map((name) => loadCutout(app, `doors/puerta-${name}.webp`))
     );
     return { cabin, shed, interior };
 }
@@ -225,6 +231,7 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
     const armMaps = loadArmMaps(app);
     const doorMaps = loadDoorTextures(app);
     const documentMaps = loadDocumentTextures(app);
+    const wallArtMaps = loadWallArt(app);
     const fuelAsset = loadModel(app, 'props/bidon-fuel.glb').catch((error: unknown) => {
         console.warn('Se usará el indicador de combustible de respaldo.', error);
         return undefined;
@@ -250,7 +257,7 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
     let level: ReturnType<typeof buildLevel>;
     let beamRest: Quat | undefined;
     try {
-        const [forest, keyModels, grass, fuel, equipment, armsModel, torchModel, skins, photos, doors, documents] =
+        const [forest, keyModels, grass, fuel, equipment, armsModel, torchModel, skins, photos, doors, documents, art] =
             await Promise.all([
                 trees,
                 keyAssets,
@@ -262,9 +269,10 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
                 armMaps,
                 photoMaps,
                 doorMaps,
-                documentMaps
+                documentMaps,
+                wallArtMaps
             ]);
-        level = buildLevel(app, NIGHT_SKY, forest, keyModels, grass, fuel, equipment, photos, doors, documents);
+        level = buildLevel(app, NIGHT_SKY, forest, keyModels, grass, fuel, equipment, photos, doors, documents, art);
         if (armsModel) {
             const gaits = { walk: WALK_SPEED, run: RUN_SPEED };
             arms = createPlayerArms(app, camera, armsModel, gaits, torchModel, skins);

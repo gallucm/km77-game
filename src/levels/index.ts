@@ -1,4 +1,4 @@
-import { Color, Entity, MeshInstance, Vec3 } from 'playcanvas';
+import { Color, Entity, MeshInstance, Vec2, Vec3 } from 'playcanvas';
 import type { AppBase, ContainerResource, Mesh, StandardMaterial, Texture } from 'playcanvas';
 
 import {
@@ -27,10 +27,11 @@ import {
 import type { Box, Point } from './common';
 import { placement } from './spots';
 import type { HiddenObject } from './spots';
-import type { DocumentTextures, LevelContext, LevelRefs } from './types';
+import type { DocumentTextures, LevelContext, LevelRefs, WallArt } from './types';
 import { buildBasement } from './zones/basement';
 import { buildCabin } from './zones/cabin';
 import type { CabinKeyModels } from './zones/cabin';
+import { hangCutout } from './zones/cutout';
 import type { DoorHandle, DoorTextures } from './zones/doors';
 import { buildFuseHolder } from './zones/fuse-holder';
 import { buildGate } from './zones/gate';
@@ -56,7 +57,7 @@ const READABLE: [TargetId, Point, Point?][] = [
     ['well-plate', [0, 0, 1]],
     ['round-note', [0, 1, 0], ROUND_NOTE_MARK]
 ];
-export type { DocumentTextures, LevelContext, LevelRefs } from './types';
+export type { DocumentTextures, LevelContext, LevelRefs, WallArt } from './types';
 export type { DoorTextures } from './zones/doors';
 
 export interface LevelHandle {
@@ -90,7 +91,12 @@ export interface PhotoMaps {
     trim?: Texture;
     stone?: Texture;
     floor?: Texture;
+    fence?: Texture;
 }
+
+// Metros de las placas de postas; con la chapa, el ancho sale de la proporción de la imagen.
+const PLATE_WIDTH = 0.54;
+const PLATE_HEIGHT = 0.65;
 
 // Segundos del giro y ángulo final: tres cuartos de vuelta, horario para quien la mira.
 const CRANK_SECONDS = 1;
@@ -140,7 +146,8 @@ export function buildLevel(
     equipment?: { generator?: ContainerResource; fuse?: ContainerResource; crank?: ContainerResource },
     photos: PhotoMaps = {},
     doorTextures: DoorTextures = {},
-    documentTextures: DocumentTextures = {}
+    documentTextures: DocumentTextures = {},
+    wallArt: WallArt = {}
 ): LevelHandle {
     const root = app.root;
     const blockers: Box[] = [];
@@ -165,6 +172,11 @@ export function buildLevel(
     const red = material('Sin alimentación', new Color(0.25, 0.19, 0.17));
     const green = material('Energía restaurada', new Color(0.25, 0.79, 0.44), 0.48);
     const amber = material('Baliza', new Color(0.96, 0.55, 0.25), 0.48);
+    // Pintura mate casi negra: sin brillos que la aclaren con la linterna.
+    const ink = material('Cifras sobre esmalte', new Color(0.03, 0.06, 0.04));
+    ink.useMetalness = false;
+    ink.gloss = 0;
+    ink.update();
 
     const porchLightmap = paintMaterials(app, {
         ground,
@@ -186,6 +198,10 @@ export function buildLevel(
     siding.name = 'Tablas de pared';
     const furniture = wood.clone();
     furniture.name = 'Muebles';
+    // Vallas y corredor: tablones verticales, con las tres hileras de clavos dentro de su altura.
+    const fence = dark.clone();
+    fence.name = 'Vallas';
+    fence.diffuseMapOffset = new Vec2(0, 0.625);
     // Los pisos se clonan ya pintados y guardan la luz horneada en UV1 (0..1 por cara).
     const porchFloor = wood.clone();
     porchFloor.name = 'Porche con luz horneada';
@@ -212,6 +228,7 @@ export function buildLevel(
     applyPhoto(siding, photos.siding, new Color(0.85, 0.84, 0.82), normalFrom('Normal pared', photos.siding, 2));
     applyPhoto(furniture, photos.trim, TRIM_TINT);
     applyPhoto(trim, photos.trim, TRIM_TINT);
+    applyPhoto(fence, photos.fence);
     applyPhoto(roof, photos.roof, new Color(0.68, 0.72, 0.76));
     applyPhoto(stone, photos.stone, PHOTO_TINT, normalFrom('Normal mampostería', photos.stone, 2.5));
     const floorNormal = normalFrom('Normal piso', photos.floor, 2);
@@ -233,6 +250,7 @@ export function buildLevel(
         [roof, SURFACE_METERS.roof],
         [trim, SURFACE_METERS.trim],
         [dark, SURFACE_METERS.dark],
+        [fence, SURFACE_METERS.dark],
         [metal, SURFACE_METERS.metal],
         [bark, SURFACE_METERS.bark]
     ]);
@@ -296,7 +314,25 @@ export function buildLevel(
     const plates = new Map<PlateId, Entity[]>();
 
     function numberPlate(id: PlateId, x: number, y: number, z: number, facing = 1): void {
-        target(id, dark, [x, y, z], [0.54, 0.65, 0.1]);
+        const chapa = wallArt.plate;
+        const width = chapa ? (PLATE_HEIGHT * chapa.width) / chapa.height : PLATE_WIDTH;
+        target(id, dark, [x, y, z], [width, PLATE_HEIGHT, 0.1]);
+        if (chapa) {
+            hangCutout(app, root, {
+                name: `${id} chapa`,
+                texture: chapa,
+                position: [x, y, z + 0.052 * facing],
+                yaw: facing > 0 ? 0 : 180,
+                width,
+                height: PLATE_HEIGHT,
+                tint: 0.6,
+                // El esmalte claro se distingue sin linterna y la cifra oscura resalta encima.
+                glow: 0.3
+            });
+        }
+        // Sobre la chapa la cifra va algo más chica, para no pisar los tornillos, y más gruesa.
+        const scale = chapa ? 0.85 : 1;
+        const stroke = chapa ? 1.25 : 1;
         const segments: [number, number, number, number][] = [
             [0, 0.24, 0.26, 0.042],
             [0.13, 0.12, 0.042, 0.21],
@@ -308,13 +344,13 @@ export function buildLevel(
         ];
         plates.set(
             id,
-            segments.map(([dx, dy, width, height]) =>
+            segments.map(([dx, dy, w, h]) =>
                 primitive(
                     root,
                     `${id} cifra`,
-                    digits,
-                    [x + dx * facing, y + dy, z + 0.06 * facing],
-                    [width, height, 0.02]
+                    chapa ? ink : digits,
+                    [x + dx * scale * facing, y + dy * scale, z + 0.06 * facing],
+                    [w > h ? w * scale : w * stroke, w > h ? h * stroke : h * scale, 0.02]
                 )
             )
         );
@@ -334,6 +370,7 @@ export function buildLevel(
         sky,
         doorTextures,
         documentTextures,
+        wallArt,
         blockers,
         targets,
         ground,
@@ -342,6 +379,7 @@ export function buildLevel(
         siding,
         furniture,
         dark,
+        fence,
         plaster,
         ceiling,
         metal,
