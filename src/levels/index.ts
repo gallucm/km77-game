@@ -32,10 +32,12 @@ import { buildBasement } from './zones/basement';
 import { buildCabin } from './zones/cabin';
 import type { CabinKeyModels } from './zones/cabin';
 import type { DoorHandle, DoorTextures } from './zones/doors';
+import { buildFuseHolder } from './zones/fuse-holder';
 import { buildGate } from './zones/gate';
 import { buildHidingProps } from './zones/hiding';
 import { buildLighting } from './zones/lighting';
 import { buildPerimeter } from './zones/perimeter';
+import { buildRefuel } from './zones/refuel';
 import { ROUND_NOTE_MARK, buildRoundNote } from './zones/round-note';
 import { buildShed } from './zones/shed';
 import { buildTrees } from './zones/trees';
@@ -68,10 +70,14 @@ export interface LevelHandle {
     setProgress(progress: Progress): void;
     /** Lugar libre para quien estorba a lo que abrió el último `setProgress`; `null` si no estorba. */
     stepAside(x: number, z: number, feet: number): { x: number; z: number } | null;
-    /** Con `playing` en falso, el giro de la manivela queda detenido donde está. */
+    /** Con `playing` en falso, el giro de la manivela, la carga de combustible y el encastre del fusible quedan detenidos. */
     update(dt: number, playing?: boolean): void;
     /** La manivela todavía está girando; el portón espera a que termine. */
     crankTurning(): boolean;
+    /** Segundos de la carga de combustible en curso; `null` si no hay ninguna. */
+    refuelSeconds(): number | null;
+    /** El fusible todavía está entrando en el portafusible. */
+    fuseSeating(): boolean;
     settle(): void;
     basementAccessible(): boolean;
 }
@@ -372,6 +378,8 @@ export function buildLevel(
     Object.assign(refs, buildTrees(ctx, forest));
     Object.assign(refs, buildLighting(ctx));
     const hiding = buildHidingProps(ctx);
+    const refuel = buildRefuel(ctx, fuel);
+    const fuseHolder = buildFuseHolder(ctx, Boolean(equipment?.generator), equipment?.fuse);
 
     const r = refs as LevelRefs;
     r.underground.push(...hiding.underground);
@@ -381,6 +389,9 @@ export function buildLevel(
     let gateMotion = 0;
     let lockReleased = false;
     let crankMotion = 0;
+    let fuelAdded = false;
+    // Dónde está quien juega: el bidón se vuelca de costado a su vista.
+    let viewer = { x: 0, z: 0 };
     let hatchOpen = false;
     let hatchMotion = 0;
     let tensionSeen = false;
@@ -417,6 +428,10 @@ export function buildLevel(
     const crankTurning = (): boolean => lockReleased && crankMotion < 1;
 
     function update(dt: number, playing = true): void {
+        if (playing) {
+            refuel.update(dt);
+            fuseHolder.update(dt);
+        }
         if (playing && crankTurning()) {
             crankMotion = Math.min(1, crankMotion + dt / CRANK_SECONDS);
             poseCrank();
@@ -481,6 +496,11 @@ export function buildLevel(
         if (released !== lockReleased) crankMotion = released && !hasProgress ? 1 : 0;
         lockReleased = released;
         poseCrank();
+        // Como la manivela: el encastre y la carga solo se animan si ocurren jugando.
+        fuseHolder.set(progress.generator.fuseInstalled, hasProgress);
+        if (!progress.generator.fuelAdded) refuel.stop();
+        else if (!fuelAdded && hasProgress) refuel.start(viewer.x, viewer.z);
+        fuelAdded = progress.generator.fuelAdded;
         generatorRunning = progress.generator.running;
         r.generatorLamp.render!.material = generatorRunning ? green : red;
         r.gateLamp.render!.material = generatorRunning ? green : red;
@@ -512,6 +532,7 @@ export function buildLevel(
     let undergroundDrawn = true;
 
     function setViewer(x: number, z: number, feet: number): void {
+        viewer = { x, z };
         const inside = isInCabin(x, z, feet);
         if (inside !== viewerInCabin) {
             viewerInCabin = inside;
@@ -572,6 +593,8 @@ export function buildLevel(
         stepAside,
         update,
         crankTurning,
+        refuelSeconds: refuel.seconds,
+        fuseSeating: fuseHolder.seating,
         settle() {
             tensionTime = 0;
             update(2);

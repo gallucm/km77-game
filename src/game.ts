@@ -37,6 +37,9 @@ export interface Game {
     setProgress(progress: Progress): void;
     getTarget(): TargetId | null;
     isCrankTurning(): boolean;
+    /** Segundos de la carga de combustible en curso; `null` si no hay ninguna. */
+    getRefuelSeconds(): number | null;
+    isFuseSeating(): boolean;
     /** Posición en pantalla (píxeles CSS) de las marcas «E» sobre lo legible cercano. */
     getReadMarks(): { x: number; y: number }[];
     getZone(): 'gate' | 'exit' | null;
@@ -392,6 +395,12 @@ export async function createGame(canvas: HTMLCanvasElement, preferWebGPU: boolea
         },
         isCrankTurning() {
             return level.crankTurning();
+        },
+        getRefuelSeconds() {
+            return level.refuelSeconds();
+        },
+        isFuseSeating() {
+            return level.fuseSeating();
         },
         getReadMarks() {
             const lens = camera.camera!;

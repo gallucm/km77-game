@@ -107,6 +107,8 @@ async function boot() {
     let acceptedMessage: string | null = null;
     // Resultado de girar la manivela: se muestra cuando termina el giro.
     let turnMessage: string | null = null;
+    // Resultado de cargar combustible: se muestra cuando el bidón termina de verter.
+    let pourMessage: string | null = null;
     // Reloj de la partida: desde cuándo corre, y qué tiempo quedó guardado.
     let playingSince: number | null = null;
     let savedPlayMs = progress.playMs;
@@ -203,6 +205,7 @@ async function boot() {
         reticle.hidden = !next;
         hud.hidden = !next;
         audio?.setActive(next);
+        if (!next) audio?.pour(null);
         tickClock();
         if (next) {
             if (acceptedMessage) revealAccepted(acceptedMessage);
@@ -272,6 +275,7 @@ async function boot() {
             (next.gate.open && !progress.gate.open);
         const pickedUp = next.items !== progress.items;
         const startedGenerator = next.generator.running && !progress.generator.running;
+        const installedFuse = next.generator.fuseInstalled && !progress.generator.fuseInstalled;
         // El portón que se abre desde el panel espera al control: si no, se anima detrás del modal.
         const gateBehindDialog = inspection.open && next.gate.open && !progress.gate.open;
         // El portón que libera la manivela suena cuando termina el giro.
@@ -281,6 +285,7 @@ async function boot() {
         store();
         if (openedDoor && !gateBehindDialog && !turningCrank) audio?.door();
         if (pickedUp) audio?.pickup();
+        if (installedFuse) audio?.fuse();
         if (startedGenerator) {
             audio?.button();
             audio?.startEngine();
@@ -326,7 +331,13 @@ async function boot() {
     const handleInteraction = (target: TargetId) => {
         const outcome = act(progress, target);
         const turningCrank = outcome.progress.gate.mechanicalLockReleased && !progress.gate.mechanicalLockReleased;
+        const refuelling = outcome.progress.generator.fuelAdded && !progress.generator.fuelAdded;
         commit(outcome.progress);
+        if (refuelling) {
+            pourMessage = outcome.message;
+            feedback.textContent = '';
+            return;
+        }
         if (turningCrank) {
             turnMessage = outcome.message;
             feedback.textContent = '';
@@ -355,6 +366,8 @@ async function boot() {
         audio?.stopEngine();
         acceptedMessage = null;
         turnMessage = null;
+        pourMessage = null;
+        audio?.pour(null);
         game.setProgress(progress);
         game.setCheckpoint('spawn');
         setFlashlight(false);
@@ -427,7 +440,8 @@ async function boot() {
         } else if (event.code === 'KeyF') {
             setFlashlight(!flashlightOn);
             audio?.flashlight();
-        } else if (event.code === 'KeyE' && !game.isCrankTurning()) {
+        } else if (event.code === 'KeyE') {
+            if (game.isCrankTurning() || game.isFuseSeating() || game.getRefuelSeconds() !== null) return;
             const target = game.getTarget();
             if (target) handleInteraction(target);
         }
@@ -462,9 +476,16 @@ async function boot() {
             commit(visitZone(progress, game.getZone()));
             const turning = game.isCrankTurning();
             if (turnMessage !== null && !turning) finishCrankTurn(turnMessage);
+            const refuelSeconds = game.getRefuelSeconds();
+            audio?.pour(refuelSeconds);
+            if (pourMessage !== null && refuelSeconds === null) {
+                announce(pourMessage);
+                pourMessage = null;
+            }
             currentTarget = game.getTarget();
             // El cartel cambia con el progreso aunque la mira siga en el mismo lugar.
-            const hint = currentTarget && !turning ? promptFor(currentTarget, progress) : '';
+            const busy = turning || refuelSeconds !== null || game.isFuseSeating();
+            const hint = currentTarget && !busy ? promptFor(currentTarget, progress) : '';
             if (prompt.textContent !== hint) prompt.textContent = hint;
             const goal = progress.gate.open && !turning ? 'Cruzá el portón.' : 'Encontrá una forma de abrir el portón.';
             if (objective.textContent !== goal) objective.textContent = goal;
