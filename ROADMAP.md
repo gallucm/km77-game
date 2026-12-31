@@ -141,6 +141,7 @@ Antes de empezar, `architect` escribe el contrato en `docs/contratos/dominio-v2.
     - Archivos: `src/main.ts`, `src/ui/` nuevo.
     - Qué: separar menú, diálogo, HUD y sesión de juego; consumir los eventos de R2-02 en vez de comparar estados; avisar cuando una partida no se pudo leer.
     - Terminado cuando: `main.ts` solo conecta piezas y no decide reglas, sin cambios visibles salvo el aviso.
+    - Avance al 31/12: `main.ts` dividido (ADR-006), adelantado a pedido de Cristian. Faltan los eventos de R2-02 y el aviso de partida ilegible, que depende de R2-01.
 - [ ] **R2-04 · Ajustes y canales de audio** — `pantallita` · M · después de R2-03
     - Archivos: `src/settings.ts` nuevo, `src/ambience.ts`.
     - Qué: volumen general, ambiente y efectos; sensibilidad, brillo, calidad, subtítulos y `reducedEffects`, en la clave `km77-game.settings`, separada de la partida.
