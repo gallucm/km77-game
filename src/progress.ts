@@ -1,5 +1,7 @@
 const checkpoints = ['spawn', 'gate', 'cabin', 'shed', 'basement', 'woodpile'] as const;
-const clueTargets = ['entry-plate', 'cabin-plate', 'shed-plate', 'well-plate', 'map', 'log'] as const;
+// En el orden en que forman el código.
+const plateTargets = ['entry-plate', 'cabin-plate', 'shed-plate', 'well-plate'] as const;
+const clueTargets = [...plateTargets, 'map', 'log', 'round-note'] as const;
 const pickups = {
     'shed-key': { item: 'shedKey', message: 'Recogiste la llave del cobertizo.' },
     'basement-key': { item: 'basementKey', message: 'Recogiste la llave del sótano.' },
@@ -17,6 +19,7 @@ const fixedSpots = { fuse: 'shed-1', fuel: 'yard-1', crank: 'basement-1' } as co
 export type Checkpoint = (typeof checkpoints)[number];
 type Zone = (typeof zones)[number];
 export type SpotId = `${Zone}-${(typeof spotNumbers)[number]}`;
+export type PlateId = (typeof plateTargets)[number];
 export type TargetId =
     | (typeof clueTargets)[number]
     | keyof typeof pickups
@@ -26,6 +29,8 @@ export type TargetId =
     | 'generator'
     | 'gate-panel'
     | 'gate-crank';
+
+export type ItemId = keyof Progress['items'];
 
 export interface Progress {
     items: { shedKey: boolean; basementKey: boolean; fuse: boolean; fuelCan: boolean; gateCrank: boolean };
@@ -37,6 +42,10 @@ export interface Progress {
     clues: TargetId[];
     checkpoint: Checkpoint;
     spots: { fuse: SpotId; fuel: SpotId; crank: SpotId };
+    /** Cuatro cifras distintas, en el orden de la ronda. */
+    code: string;
+    /** Milisegundos jugados. null: no se puede rankear (guardado anterior) o ya se anotó. */
+    playMs: number | null;
 }
 
 interface ActionResult {
@@ -46,7 +55,8 @@ interface ActionResult {
 
 const saveKey = 'km77-game.progress';
 const saveVersion = 1;
-const gateCode = '2471';
+// El código era fijo antes del sorteo: las partidas guardadas sin `code` siguen así.
+const legacyCode = '2471';
 
 /** Cada objeto va a una zona distinta y a uno de sus escondites. */
 function drawSpots(random: () => number): Progress['spots'] {
@@ -56,6 +66,12 @@ function drawSpots(random: () => number): Progress['spots'] {
         return `${zone}-${spotNumbers[Math.floor(random() * spotNumbers.length)]}`;
     };
     return { fuse: draw(), fuel: draw(), crank: draw() };
+}
+
+/** Saca cada cifra de las que quedan, así no se repiten. */
+function drawCode(random: () => number): string {
+    const free = [...'0123456789'];
+    return plateTargets.map(() => free.splice(Math.floor(random() * free.length), 1)[0]).join('');
 }
 
 export function createProgress(random: () => number = Math.random): Progress {
@@ -68,7 +84,20 @@ export function createProgress(random: () => number = Math.random): Progress {
         tensionSeen: false,
         clues: [],
         checkpoint: 'spawn',
-        spots: drawSpots(random)
+        spots: drawSpots(random),
+        code: drawCode(random),
+        playMs: 0
+    };
+}
+
+/** La cifra (0 a 9) que muestra cada placa en esta partida. */
+export function plateDigits(progress: Progress): Record<PlateId, number> {
+    const digit = (plate: PlateId) => Number(progress.code[plateTargets.indexOf(plate)]);
+    return {
+        'entry-plate': digit('entry-plate'),
+        'cabin-plate': digit('cabin-plate'),
+        'shed-plate': digit('shed-plate'),
+        'well-plate': digit('well-plate')
     };
 }
 
@@ -110,19 +139,18 @@ function updateGate(progress: Progress, updates: Partial<Progress['gate']>, mess
     return { progress: next, message };
 }
 
-function actOnGenerator(progress: Progress): ActionResult {
-    const { generator, items } = progress;
-    if (generator.running) return { progress, message: 'El generador está funcionando.' };
-
-    const update = (changes: Partial<Progress['generator']>, message: string): ActionResult => ({
-        progress: { ...progress, generator: { ...generator, ...changes }, checkpoint: 'shed' },
+function updateGenerator(progress: Progress, changes: Partial<Progress['generator']>, message: string): ActionResult {
+    return {
+        progress: { ...progress, generator: { ...progress.generator, ...changes }, checkpoint: 'shed' },
         message
-    });
+    };
+}
 
-    if (!generator.fuseInstalled && items.fuse) return update({ fuseInstalled: true }, 'Instalaste el fusible.');
-    if (!generator.fuelAdded && items.fuelCan) return update({ fuelAdded: true }, 'Cargaste combustible.');
+function actOnGenerator(progress: Progress): ActionResult {
+    const { generator } = progress;
+    if (generator.running) return { progress, message: 'El generador está funcionando.' };
     if (generator.fuseInstalled && generator.fuelAdded) {
-        return update({ running: true }, 'Encendiste el generador. El portón tiene corriente.');
+        return updateGenerator(progress, { running: true }, 'Encendiste el generador. El portón tiene corriente.');
     }
     return {
         progress,
@@ -138,8 +166,8 @@ function actOnPanel(progress: Progress, code?: string): ActionResult {
     if (!progress.generator.running) return { progress, message: 'El panel está sin alimentación.' };
     if (progress.gate.open) return { progress, message: 'El portón ya está abierto.' };
     if (progress.gate.codeAccepted) return { progress, message: 'Código aceptado. El seguro manual sigue puesto.' };
-    if (code === undefined) return { progress, message: 'Ingresá el código de la ronda de guardia.' };
-    if (code !== gateCode) return { progress, message: 'Código incorrecto.' };
+    if (code === undefined) return { progress, message: 'Ingresá la clave de la ronda.' };
+    if (code !== progress.code) return { progress, message: 'Código incorrecto.' };
     return updateGate(
         progress,
         { codeAccepted: true },
@@ -152,10 +180,7 @@ function actOnCrank(progress: Progress): ActionResult {
     if (progress.gate.crankInstalled) {
         return updateGate(progress, { mechanicalLockReleased: true }, 'Liberaste el seguro manual.');
     }
-    if (!progress.items.gateCrank) {
-        return { progress, message: 'El seguro no cede con la mano. Hace falta algo para hacer palanca.' };
-    }
-    return updateGate(progress, { crankInstalled: true }, 'Instalaste la manivela. Volvé a interactuar para girarla.');
+    return { progress, message: 'El seguro no cede con la mano. Hace falta algo para hacer palanca.' };
 }
 
 export function act(progress: Progress, target: TargetId, code?: string): ActionResult {
@@ -191,18 +216,10 @@ export function act(progress: Progress, target: TargetId, code?: string): Action
             };
         case 'shed-door':
             if (progress.doors.shed) return { progress, message: 'El cobertizo ya está abierto.' };
-            if (!progress.items.shedKey) return { progress, message: 'Necesitás la llave del cobertizo.' };
-            return {
-                progress: { ...progress, doors: { ...progress.doors, shed: true } },
-                message: 'Abriste el cobertizo.'
-            };
+            return { progress, message: 'El cobertizo está cerrado con llave.' };
         case 'basement-door':
             if (progress.doors.basement) return { progress, message: 'El sótano ya está abierto.' };
-            if (!progress.items.basementKey) return { progress, message: 'Necesitás la llave del sótano.' };
-            return {
-                progress: { ...progress, doors: { ...progress.doors, basement: true } },
-                message: 'Abriste el sótano.'
-            };
+            return { progress, message: 'El sótano está cerrado con llave.' };
         case 'generator':
             if (!progress.doors.shed) return { progress, message: 'El generador está en el cobertizo cerrado.' };
             return actOnGenerator(progress);
@@ -213,6 +230,63 @@ export function act(progress: Progress, target: TargetId, code?: string): Action
     }
 }
 
+/** Lo que a `target` todavía le falta, se lleve o no. Vacío si no necesita nada ahora. */
+export function requiredItems(progress: Progress, target: TargetId): ItemId[] {
+    if (progress.escaped) return [];
+    const { doors, generator, gate } = progress;
+    switch (target) {
+        case 'shed-door':
+            return doors.shed ? [] : ['shedKey'];
+        case 'basement-door':
+            return doors.basement ? [] : ['basementKey'];
+        case 'generator': {
+            if (!doors.shed) return [];
+            const missing: ItemId[] = [];
+            if (!generator.fuseInstalled) missing.push('fuse');
+            if (!generator.fuelAdded) missing.push('fuelCan');
+            return missing;
+        }
+        case 'gate-crank':
+            return gate.crankInstalled ? [] : ['gateCrank'];
+        default:
+            return [];
+    }
+}
+
+/** Lo que pasa al poner cada objeto donde hace falta. */
+function applyItem(progress: Progress, item: ItemId): ActionResult {
+    switch (item) {
+        case 'shedKey':
+            return {
+                progress: { ...progress, doors: { ...progress.doors, shed: true } },
+                message: 'Abriste el cobertizo.'
+            };
+        case 'basementKey':
+            return {
+                progress: { ...progress, doors: { ...progress.doors, basement: true } },
+                message: 'Abriste el sótano.'
+            };
+        case 'fuse':
+            return updateGenerator(progress, { fuseInstalled: true }, 'Instalaste el fusible.');
+        case 'fuelCan':
+            return updateGenerator(progress, { fuelAdded: true }, 'Cargaste combustible.');
+        case 'gateCrank':
+            return updateGate(progress, { crankInstalled: true }, 'Colocaste la manivela. Apretá E para girarla.');
+    }
+}
+
+/** Usa un objeto sobre `target`. Sin cambios y `used: false` si no se lleva, no sirve ahí o ya se usó. */
+export function useItem(
+    progress: Progress,
+    target: TargetId,
+    item: ItemId
+): { progress: Progress; message: string; used: boolean } {
+    if (!progress.items[item] || !requiredItems(progress, target).includes(item)) {
+        return { progress, message: 'Eso no sirve acá.', used: false };
+    }
+    return { ...applyItem(progress, item), used: true };
+}
+
 export function visitZone(progress: Progress, zone: 'gate' | 'exit' | null): Progress {
     if (progress.escaped) return progress;
     if (zone === 'exit' && progress.gate.open) return { ...progress, escaped: true, checkpoint: 'gate' };
@@ -220,6 +294,18 @@ export function visitZone(progress: Progress, zone: 'gate' | 'exit' | null): Pro
         return { ...progress, tensionSeen: true, checkpoint: 'gate' };
     }
     return progress;
+}
+
+/** Suma tiempo jugado. El total se guarda en milisegundos enteros. */
+export function addPlayTime(progress: Progress, ms: number): Progress {
+    if (progress.playMs === null || progress.escaped || !Number.isFinite(ms) || ms <= 0) return progress;
+    return { ...progress, playMs: Math.min(Math.round(progress.playMs + ms), Number.MAX_SAFE_INTEGER) };
+}
+
+/** Toma el tiempo de una partida ganada una sola vez. */
+export function claimPlayTime(progress: Progress): { progress: Progress; timeMs: number } | null {
+    if (!progress.escaped || progress.playMs === null) return null;
+    return { progress: { ...progress, playMs: null }, timeMs: progress.playMs };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -250,6 +336,14 @@ function hasSpots(value: unknown): value is Progress['spots'] {
     );
 }
 
+function isCode(value: unknown): value is Progress['code'] {
+    return typeof value === 'string' && /^\d{4}$/.test(value) && new Set(value).size === value.length;
+}
+
+function isPlayTime(value: unknown): value is Progress['playMs'] {
+    return value === null || (typeof value === 'number' && Number.isInteger(value) && value >= 0);
+}
+
 function hasProgressShape(value: unknown): value is Progress {
     // Solo se comparan las claves: el sorteo da igual.
     const defaults = createProgress(() => 0);
@@ -267,7 +361,9 @@ function hasProgressShape(value: unknown): value is Progress {
         value.clues.every(isClue) &&
         new Set(value.clues).size === value.clues.length &&
         checkpoints.some((checkpoint) => checkpoint === value.checkpoint) &&
-        hasSpots(value.spots)
+        hasSpots(value.spots) &&
+        isCode(value.code) &&
+        isPlayTime(value.playMs)
     );
 }
 
@@ -294,10 +390,11 @@ function isConsistent(progress: Progress): boolean {
     );
 }
 
-// Los guardados v1 anteriores pueden no traer doors.cabin (puerta de la cabaña) ni spots (sorteo).
+// Los guardados v1 anteriores pueden no traer doors.cabin (puerta de la cabaña), spots (sorteo de escondites),
+// code (sorteo del código) ni playMs (tiempo).
 function withDefaults(value: unknown): unknown {
     if (!isRecord(value) || !isRecord(value.doors)) return value;
-    return { spots: fixedSpots, ...value, doors: { cabin: false, ...value.doors } };
+    return { spots: fixedSpots, code: legacyCode, playMs: null, ...value, doors: { cabin: false, ...value.doors } };
 }
 
 export function loadProgress(storage: Storage): Progress | null {

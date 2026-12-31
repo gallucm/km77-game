@@ -21,7 +21,8 @@ const textures = [
     { name: 'techo-chapa', quality: 0.87 },
     { name: 'madera-marcos', quality: 0.85 },
     { name: 'piedra', quality: 0.75 },
-    { name: 'piso-tablas', quality: 0.84 }
+    { name: 'piso-tablas', quality: 0.84 },
+    { name: 'valla-tablones', quality: 0.72 }
 ];
 
 // Tapa la costura izq/der con una franja de las mismas filas, así las tablas siguen derechas.

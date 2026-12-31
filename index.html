@@ -16,8 +16,10 @@
                 <h1 id="title">Kilómetro 17 <span>El Portón</span></h1>
                 <p id="status" role="status">Cargando escena…</p>
                 <div class="menu-actions">
+                    <button id="record-time" type="button" aria-haspopup="dialog" hidden>Anotar mi tiempo</button>
                     <button id="start-button" type="button" disabled>Iniciar</button>
                     <button id="new-game" class="secondary" type="button" hidden>Nuevo juego</button>
+                    <button id="open-ranking" class="secondary" type="button" aria-haspopup="dialog">Ranking</button>
                     <button id="open-controls" class="secondary" type="button" aria-haspopup="dialog">Controles</button>
                     <button id="open-settings" class="secondary" type="button" aria-haspopup="dialog">Ajustes</button>
                 </div>
@@ -35,10 +37,14 @@
                     <dd>Correr (mantenido al moverse)</dd>
                     <dt>E</dt>
                     <dd>Interactuar</dd>
+                    <dt>Doble clic o Enter</dt>
+                    <dd>Usar un objeto en la mochila que se abre con E</dd>
                     <dt>F</dt>
                     <dd>Linterna</dd>
                     <dt>Tab</dt>
-                    <dd>Mochila y pistas</dd>
+                    <dd>Abrir o cerrar la mochila y las pistas</dd>
+                    <dt>Shift + Tab</dt>
+                    <dd>Recorrer la mochila con el teclado</dd>
                     <dt>Esc</dt>
                     <dd>Pausa o cerrar una nota</dd>
                 </dl>
@@ -61,6 +67,37 @@
                 </div>
             </div>
             <button type="button" data-close>Cerrar</button>
+        </dialog>
+        <dialog id="ranking" aria-labelledby="ranking-title" data-document>
+            <h2 id="ranking-title">Ranking de escapes</h2>
+            <div id="ranking-body" class="dialog-body" tabindex="0"></div>
+            <button type="button" data-close>Cerrar</button>
+        </dialog>
+        <dialog id="victory" aria-labelledby="victory-title" data-document>
+            <h2 id="victory-title" tabindex="-1">¡Felicidades, lograste escapar!</h2>
+            <div class="dialog-body" tabindex="0">
+                <p>El portón quedó atrás y el Kilómetro 17 también.</p>
+                <p id="victory-time">Tu tiempo <strong></strong></p>
+                <form id="victory-form" novalidate>
+                    <label for="victory-name">Tu nombre</label>
+                    <input
+                        id="victory-name"
+                        name="name"
+                        autocomplete="nickname"
+                        enterkeyhint="done"
+                        aria-describedby="victory-error"
+                        required
+                    />
+                    <button type="submit">Guardar mi tiempo</button>
+                    <p id="victory-error" role="alert"></p>
+                </form>
+                <p id="victory-result" role="status"></p>
+                <div id="victory-ranking"></div>
+            </div>
+            <div class="dialog-actions">
+                <button id="victory-new-game" class="secondary" type="button">Nuevo juego</button>
+                <button class="secondary" type="button" data-close>Volver al menú</button>
+            </div>
         </dialog>
         <div id="reticle" aria-hidden="true" hidden></div>
         <aside id="hud" aria-label="Exploración" hidden>

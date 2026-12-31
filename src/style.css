@@ -48,8 +48,9 @@ body {
     position: fixed;
     inset: 0;
     display: grid;
-    align-items: center;
-    padding: clamp(1.5rem, 8vw, 8rem);
+    overflow: auto;
+    align-items: safe center;
+    padding: clamp(1rem, 5vh, 4rem) clamp(1.5rem, 8vw, 8rem);
     background: linear-gradient(90deg, #090e10ed, #090e10bd 38%, #090e1026);
 }
 
@@ -410,6 +411,13 @@ dialog[data-backpack] #inspection-body {
     border-radius: inherit;
     background: transparent;
     cursor: default;
+    /* El doble clic (o doble toque) usa el objeto: sin zoom ni selección de texto. */
+    touch-action: manipulation;
+    user-select: none;
+}
+
+.slots[data-usable] .slot {
+    cursor: pointer;
 }
 
 .slot img {
@@ -447,6 +455,38 @@ dialog[data-backpack] #inspection-body {
     }
 }
 
+.backpack-goal {
+    margin: 0 0 0.75rem;
+    font-weight: 650;
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
+}
+
+.backpack-need,
+.backpack-hint,
+.backpack-result {
+    text-align: center;
+    text-shadow: 0 1px 3px #000;
+}
+
+.backpack-need {
+    margin: 0 0 0.75rem;
+}
+
+.backpack-hint {
+    margin: 0.75rem 0 0;
+    font-size: 0.875rem;
+}
+
+.backpack-result {
+    margin: 0.5rem 0 0;
+    font-weight: 650;
+}
+
+.backpack-result:empty {
+    margin: 0;
+}
+
 .backpack-empty {
     margin: 0.75rem 0 0;
     text-align: center;
@@ -475,10 +515,162 @@ dialog[data-backpack] #inspection-body {
     margin: 0;
 }
 
-@media (max-height: 38rem) {
-    .menu {
-        overflow: auto;
-        align-items: safe center;
-        padding-block: 1rem;
+/* Final de partida y ranking: la hoja donde se anota la ronda. */
+#ranking,
+#victory {
+    width: min(33rem, calc(100% - 1.5rem));
+    max-height: 92dvh;
+}
+
+/* En ventanas bajas el cuerpo conserva altura y se desplaza el diálogo entero. */
+#ranking .dialog-body,
+#victory .dialog-body {
+    flex: 0 1 auto;
+    min-height: 7rem;
+    padding-inline-end: 0.5rem;
+    overflow-wrap: anywhere;
+}
+
+#ranking [data-close],
+.dialog-actions {
+    flex-shrink: 0;
+}
+
+.dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.dialog-actions button,
+#victory-form button,
+#ranking [data-close] {
+    min-height: 2.75rem;
+}
+
+dialog[data-document] button.secondary {
+    color: #251f16;
+    background: transparent;
+    border-color: #6d5435;
+}
+
+#victory-title {
+    text-wrap: balance;
+}
+
+#victory-time {
+    margin: 1rem 0;
+    padding-block: 0.6rem;
+    border-block: 3px double #6d5435;
+    text-align: center;
+}
+
+#victory-time strong {
+    display: block;
+    font:
+        600 clamp(2.5rem, 14vw, 4rem) / 1.1 ui-monospace,
+        monospace;
+    font-variant-numeric: tabular-nums;
+}
+
+#victory-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 4px;
+}
+
+#victory-form label,
+#victory-error {
+    flex-basis: 100%;
+}
+
+#victory-name {
+    box-sizing: border-box;
+    flex: 1 1 10rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.6rem;
+    color: #251f16;
+    background: #f7efdc;
+    border: 1px solid #6d5435;
+    font: inherit;
+}
+
+#victory-name[aria-invalid='true'] {
+    border: 2px solid #8a2b18;
+}
+
+#victory-error {
+    margin: 0;
+    color: #8a2b18;
+    font-weight: 650;
+}
+
+#victory-result {
+    font-weight: 650;
+}
+
+#victory-result:empty {
+    margin: 0;
+}
+
+/* Recibe el foco al abrir solo para anunciarse: no es un control. */
+#victory-title:focus {
+    outline: none;
+}
+
+#victory-name:focus-visible,
+#victory .dialog-body:focus-visible,
+#ranking-body:focus-visible {
+    outline: 2px solid #342619;
+    outline-offset: 2px;
+}
+
+.ranking-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.ranking-table th,
+.ranking-table td {
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid #ae9675;
+    text-align: left;
+}
+
+.ranking-table th:first-child,
+.ranking-table td:first-child {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.ranking-table th:last-child,
+.ranking-table td:last-child {
+    width: 1%;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.ranking-table [aria-current] {
+    background: #e0ac6f66;
+    font-weight: 700;
+}
+
+.ranking-message {
+    margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    #victory[open] {
+        animation: victory-in 0.45s ease-out;
+    }
+
+    @keyframes victory-in {
+        from {
+            opacity: 0;
+            transform: translateY(0.75rem) scale(0.96);
+        }
     }
 }

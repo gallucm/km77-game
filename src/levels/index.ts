@@ -1,4 +1,4 @@
-import { Color, Entity, MeshInstance, Vec3 } from 'playcanvas';
+import { Color, Entity, MeshInstance, Vec2, Vec3 } from 'playcanvas';
 import type { AppBase, ContainerResource, Mesh, StandardMaterial, Texture } from 'playcanvas';
 
 import {
@@ -10,7 +10,8 @@ import {
     photoNormal
 } from '../level-decoration';
 import type { SurfaceOptions } from '../level-decoration';
-import type { Progress, TargetId } from '../progress';
+import { plateDigits } from '../progress';
+import type { PlateId, Progress, TargetId } from '../progress';
 
 import {
     AXES,
@@ -26,15 +27,20 @@ import {
 import type { Box, Point } from './common';
 import { placement } from './spots';
 import type { HiddenObject } from './spots';
-import type { DocumentTextures, LevelContext, LevelRefs } from './types';
+import type { DocumentTextures, LevelContext, LevelRefs, WallArt } from './types';
 import { buildBasement } from './zones/basement';
 import { buildCabin } from './zones/cabin';
 import type { CabinKeyModels } from './zones/cabin';
+import { hangCutout } from './zones/cutout';
 import type { DoorHandle, DoorTextures } from './zones/doors';
+import { buildFuseHolder } from './zones/fuse-holder';
 import { buildGate } from './zones/gate';
 import { buildHidingProps } from './zones/hiding';
 import { buildLighting } from './zones/lighting';
+import { buildMotor } from './zones/motor';
 import { buildPerimeter } from './zones/perimeter';
+import { buildRefuel } from './zones/refuel';
+import { ROUND_NOTE_MARK, buildRoundNote } from './zones/round-note';
 import { buildShed } from './zones/shed';
 import { buildTrees } from './zones/trees';
 import { buildWell } from './zones/well';
@@ -42,16 +48,17 @@ import { buildWell } from './zones/well';
 export * from './common';
 
 const READ_RANGE = 3;
-// Lo que se lee y hacia dónde mira cada cara.
-const READABLE: [TargetId, Point][] = [
+// Lo que se lee, hacia dónde mira cada cara y, si no va encima del volumen, dónde va la marca «E».
+const READABLE: [TargetId, Point, Point?][] = [
     ['map', [1, 0, 0]],
     ['log', [-1, 0, 0]],
     ['entry-plate', [0, 0, -1]],
     ['cabin-plate', [0, 0, 1]],
     ['shed-plate', [0, 0, 1]],
-    ['well-plate', [0, 0, 1]]
+    ['well-plate', [0, 0, 1]],
+    ['round-note', [0, 1, 0], ROUND_NOTE_MARK]
 ];
-export type { DocumentTextures, LevelContext, LevelRefs } from './types';
+export type { DocumentTextures, LevelContext, LevelRefs, WallArt } from './types';
 export type { DoorTextures } from './zones/doors';
 
 export interface LevelHandle {
@@ -65,7 +72,14 @@ export interface LevelHandle {
     setProgress(progress: Progress): void;
     /** Lugar libre para quien estorba a lo que abrió el último `setProgress`; `null` si no estorba. */
     stepAside(x: number, z: number, feet: number): { x: number; z: number } | null;
-    update(dt: number): void;
+    /** Con `playing` en falso, el giro de la manivela, la carga de combustible, el encastre del fusible y el motor quedan detenidos. */
+    update(dt: number, playing?: boolean): void;
+    /** La manivela todavía está girando; el portón espera a que termine. */
+    crankTurning(): boolean;
+    /** Segundos de la carga de combustible en curso; `null` si no hay ninguna. */
+    refuelSeconds(): number | null;
+    /** El fusible todavía está entrando en el portafusible. */
+    fuseSeating(): boolean;
     settle(): void;
     basementAccessible(): boolean;
 }
@@ -78,7 +92,30 @@ export interface PhotoMaps {
     trim?: Texture;
     stone?: Texture;
     floor?: Texture;
+    fence?: Texture;
 }
+
+// Metros de las placas de postas; con la chapa, el ancho sale de la proporción de la imagen.
+const PLATE_WIDTH = 0.54;
+const PLATE_HEIGHT = 0.65;
+
+// Segundos del giro y ángulo final: tres cuartos de vuelta, horario para quien la mira.
+const CRANK_SECONDS = 1;
+const CRANK_ANGLE = 270;
+
+// Segmentos encendidos de cada cifra: 0 arriba, 1 y 2 a la derecha, 3 abajo, 4 y 5 a la izquierda, 6 medio.
+const DIGIT_SEGMENTS: readonly (readonly number[])[] = [
+    [0, 1, 2, 3, 4, 5],
+    [1, 2],
+    [0, 1, 6, 4, 3],
+    [0, 1, 6, 2, 3],
+    [5, 6, 1, 2],
+    [0, 5, 6, 2, 3],
+    [0, 5, 4, 3, 2, 6],
+    [0, 1, 2],
+    [0, 1, 2, 3, 4, 5, 6],
+    [0, 1, 2, 3, 5, 6]
+];
 
 // Con foto el tinte solo atenúa para la noche; el color lo aporta la textura. Sin ella el
 // material conserva su color y su relieve.
@@ -110,7 +147,8 @@ export function buildLevel(
     equipment?: { generator?: ContainerResource; fuse?: ContainerResource; crank?: ContainerResource },
     photos: PhotoMaps = {},
     doorTextures: DoorTextures = {},
-    documentTextures: DocumentTextures = {}
+    documentTextures: DocumentTextures = {},
+    wallArt: WallArt = {}
 ): LevelHandle {
     const root = app.root;
     const blockers: Box[] = [];
@@ -135,6 +173,14 @@ export function buildLevel(
     const red = material('Sin alimentación', new Color(0.25, 0.19, 0.17));
     const green = material('Energía restaurada', new Color(0.25, 0.79, 0.44), 0.48);
     const amber = material('Baliza', new Color(0.96, 0.55, 0.25), 0.48);
+    // Pintura mate casi negra: sin brillos que la aclaren con la linterna.
+    const ink = material('Cifras sobre esmalte', new Color(0.03, 0.06, 0.04));
+    ink.useMetalness = false;
+    ink.gloss = 0;
+    ink.update();
+    // Hierro pintado de las lámparas y vidrio encendido.
+    const ironwork = material('Hierro de farol', new Color(0.09, 0.1, 0.09));
+    const lampGlass = material('Vidrio encendido', new Color(1, 0.76, 0.43), 1);
 
     const porchLightmap = paintMaterials(app, {
         ground,
@@ -156,6 +202,10 @@ export function buildLevel(
     siding.name = 'Tablas de pared';
     const furniture = wood.clone();
     furniture.name = 'Muebles';
+    // Vallas y corredor: tablones verticales, con las tres hileras de clavos dentro de su altura.
+    const fence = dark.clone();
+    fence.name = 'Vallas';
+    fence.diffuseMapOffset = new Vec2(0, 0.625);
     // Los pisos se clonan ya pintados y guardan la luz horneada en UV1 (0..1 por cara).
     const porchFloor = wood.clone();
     porchFloor.name = 'Porche con luz horneada';
@@ -182,6 +232,7 @@ export function buildLevel(
     applyPhoto(siding, photos.siding, new Color(0.85, 0.84, 0.82), normalFrom('Normal pared', photos.siding, 2));
     applyPhoto(furniture, photos.trim, TRIM_TINT);
     applyPhoto(trim, photos.trim, TRIM_TINT);
+    applyPhoto(fence, photos.fence);
     applyPhoto(roof, photos.roof, new Color(0.68, 0.72, 0.76));
     applyPhoto(stone, photos.stone, PHOTO_TINT, normalFrom('Normal mampostería', photos.stone, 2.5));
     const floorNormal = normalFrom('Normal piso', photos.floor, 2);
@@ -203,6 +254,7 @@ export function buildLevel(
         [roof, SURFACE_METERS.roof],
         [trim, SURFACE_METERS.trim],
         [dark, SURFACE_METERS.dark],
+        [fence, SURFACE_METERS.dark],
         [metal, SURFACE_METERS.metal],
         [bark, SURFACE_METERS.bark]
     ]);
@@ -262,8 +314,29 @@ export function buildLevel(
         return light;
     }
 
-    function numberPlate(id: TargetId, x: number, y: number, z: number, digit: 1 | 2 | 4 | 7, facing = 1): void {
-        target(id, dark, [x, y, z], [0.54, 0.65, 0.1]);
+    // Los siete segmentos de cada placa; la cifra de la partida decide cuáles se ven.
+    const plates = new Map<PlateId, Entity[]>();
+
+    function numberPlate(id: PlateId, x: number, y: number, z: number, facing = 1): void {
+        const chapa = wallArt.plate;
+        const width = chapa ? (PLATE_HEIGHT * chapa.width) / chapa.height : PLATE_WIDTH;
+        target(id, dark, [x, y, z], [width, PLATE_HEIGHT, 0.1]);
+        if (chapa) {
+            hangCutout(app, root, {
+                name: `${id} chapa`,
+                texture: chapa,
+                position: [x, y, z + 0.052 * facing],
+                yaw: facing > 0 ? 0 : 180,
+                width,
+                height: PLATE_HEIGHT,
+                tint: 0.6,
+                // El esmalte claro se distingue sin linterna y la cifra oscura resalta encima.
+                glow: 0.3
+            });
+        }
+        // Sobre la chapa la cifra va algo más chica, para no pisar los tornillos, y más gruesa.
+        const scale = chapa ? 0.85 : 1;
+        const stroke = chapa ? 1.25 : 1;
         const segments: [number, number, number, number][] = [
             [0, 0.24, 0.26, 0.042],
             [0.13, 0.12, 0.042, 0.21],
@@ -273,10 +346,25 @@ export function buildLevel(
             [-0.13, 0.12, 0.042, 0.21],
             [0, 0, 0.26, 0.042]
         ];
-        const activeSegments = { 1: [1, 2], 2: [0, 1, 6, 4, 3], 4: [5, 6, 1, 2], 7: [0, 1, 2] } as const;
-        for (const index of activeSegments[digit]) {
-            const [dx, dy, width, height] = segments[index];
-            primitive(root, `${id} cifra`, digits, [x + dx * facing, y + dy, z + 0.06 * facing], [width, height, 0.02]);
+        plates.set(
+            id,
+            segments.map(([dx, dy, w, h]) =>
+                primitive(
+                    root,
+                    `${id} cifra`,
+                    chapa ? ink : digits,
+                    [x + dx * scale * facing, y + dy * scale, z + 0.06 * facing],
+                    [w > h ? w * scale : w * stroke, w > h ? h * stroke : h * scale, 0.02]
+                )
+            )
+        );
+    }
+
+    function showDigits(progress: Progress): void {
+        const shown = plateDigits(progress);
+        for (const [id, segments] of plates) {
+            const lit = DIGIT_SEGMENTS[shown[id]];
+            for (const [index, segment] of segments.entries()) segment.enabled = lit.includes(index);
         }
     }
 
@@ -286,6 +374,7 @@ export function buildLevel(
         sky,
         doorTextures,
         documentTextures,
+        wallArt,
         blockers,
         targets,
         ground,
@@ -294,6 +383,7 @@ export function buildLevel(
         siding,
         furniture,
         dark,
+        fence,
         plaster,
         ceiling,
         metal,
@@ -309,6 +399,8 @@ export function buildLevel(
         red,
         green,
         amber,
+        ironwork,
+        lampGlass,
         porchFloor,
         cabinFloor,
         basementFloor,
@@ -325,10 +417,15 @@ export function buildLevel(
     Object.assign(refs, buildBasement(ctx, equipment?.crank));
     Object.assign(refs, buildShed(ctx, fuel, equipment));
     Object.assign(refs, buildWell(ctx));
+    buildRoundNote(ctx);
     Object.assign(refs, buildGate(ctx, equipment?.crank));
     Object.assign(refs, buildTrees(ctx, forest));
     Object.assign(refs, buildLighting(ctx));
     const hiding = buildHidingProps(ctx);
+    const refuel = buildRefuel(ctx, fuel);
+    const fuseHolder = buildFuseHolder(ctx, Boolean(equipment?.generator), equipment?.fuse);
+    const shaken = [refs.generator!.entity, fuseHolder.entity, refs.generatorLamp!];
+    const motor = buildMotor(ctx, shaken, Boolean(equipment?.generator));
 
     const r = refs as LevelRefs;
     r.underground.push(...hiding.underground);
@@ -336,6 +433,11 @@ export function buildLevel(
     let generatorRunning = false;
     let gateOpen = false;
     let gateMotion = 0;
+    let lockReleased = false;
+    let crankMotion = 0;
+    let fuelAdded = false;
+    // Dónde está quien juega: el bidón se vuelca de costado a su vista.
+    let viewer = { x: 0, z: 0 };
     let hatchOpen = false;
     let hatchMotion = 0;
     let tensionSeen = false;
@@ -364,8 +466,24 @@ export function buildLevel(
         return near;
     }
 
-    function update(dt: number): void {
-        if (gateOpen && gateMotion < 1) {
+    function poseCrank(): void {
+        const eased = crankMotion * crankMotion * (3 - 2 * crankMotion);
+        r.crankIndicator.setLocalEulerAngles(0, 0, eased * CRANK_ANGLE);
+    }
+
+    const crankTurning = (): boolean => lockReleased && crankMotion < 1;
+
+    function update(dt: number, playing = true): void {
+        if (playing) {
+            refuel.update(dt);
+            fuseHolder.update(dt);
+            motor.update(dt);
+        }
+        if (playing && crankTurning()) {
+            crankMotion = Math.min(1, crankMotion + dt / CRANK_SECONDS);
+            poseCrank();
+        }
+        if (gateOpen && !crankTurning() && gateMotion < 1) {
             gateMotion = Math.min(1, gateMotion + dt * 0.85);
             r.gate.entity.setLocalPosition(0, 1.23 + gateMotion * 3, GATE_Z);
             r.gate.center[1] = 1.23 + gateMotion * 3;
@@ -394,6 +512,7 @@ export function buildLevel(
     }
 
     function setProgress(progress: Progress): void {
+        showDigits(progress);
         place(r.fuse, 'fuse', progress);
         place(r.fuel, 'fuel', progress);
         place(r.crank, 'crank', progress);
@@ -419,9 +538,20 @@ export function buildLevel(
         r.fuel.entity.enabled = !progress.items.fuelCan;
         r.crank.entity.enabled = !progress.items.gateCrank;
         r.crankIndicator.enabled = progress.gate.crankInstalled;
+        const released = progress.gate.mechanicalLockReleased;
+        // Solo gira cuando se libera jugando: al cargar o reiniciar queda directamente en su posición.
+        if (released !== lockReleased) crankMotion = released && !hasProgress ? 1 : 0;
+        lockReleased = released;
+        poseCrank();
+        // Como la manivela: el encastre y la carga solo se animan si ocurren jugando.
+        fuseHolder.set(progress.generator.fuseInstalled, hasProgress);
+        if (!progress.generator.fuelAdded) refuel.stop();
+        else if (!fuelAdded && hasProgress) refuel.start(viewer.x, viewer.z);
+        fuelAdded = progress.generator.fuelAdded;
         generatorRunning = progress.generator.running;
         r.generatorLamp.render!.material = generatorRunning ? green : red;
         r.gateLamp.render!.material = generatorRunning ? green : red;
+        motor.set(generatorRunning);
         if (hasProgress && progress.tensionSeen && !tensionSeen) tensionTime = 1.35;
         tensionSeen = progress.tensionSeen;
         gateOpen = progress.gate.open;
@@ -450,6 +580,8 @@ export function buildLevel(
     let undergroundDrawn = true;
 
     function setViewer(x: number, z: number, feet: number): void {
+        viewer = { x, z };
+        motor.face(x, z);
         const inside = isInCabin(x, z, feet);
         if (inside !== viewerInCabin) {
             viewerInCabin = inside;
@@ -485,7 +617,7 @@ export function buildLevel(
 
     function getReadMarks(camera: Entity): Point[] {
         const origin = camera.getPosition();
-        return READABLE.flatMap(([id, normal]): Point[] => {
+        return READABLE.flatMap(([id, normal, mark]): Point[] => {
             const box = targets.get(id)!;
             const [x, y, z] = box.center;
             const toCenter = new Vec3(x, y, z).sub(origin);
@@ -496,7 +628,7 @@ export function buildLevel(
                 (blocker) =>
                     blocker.entity.enabled && rayDistance(blocker, origin, direction, distance) < distance - 0.15
             );
-            return hidden ? [] : [[x + normal[0] * 0.08, y + box.size[1] / 2 + 0.1, z + normal[2] * 0.08]];
+            return hidden ? [] : [mark ?? [x + normal[0] * 0.08, y + box.size[1] / 2 + 0.1, z + normal[2] * 0.08]];
         });
     }
 
@@ -509,6 +641,9 @@ export function buildLevel(
         setProgress,
         stepAside,
         update,
+        crankTurning,
+        refuelSeconds: refuel.seconds,
+        fuseSeating: fuseHolder.seating,
         settle() {
             tensionTime = 0;
             update(2);

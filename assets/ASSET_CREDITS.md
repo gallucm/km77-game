@@ -218,10 +218,19 @@ Brazos, props, llaves y manivela se procesan con `scripts/optimize-glb.mjs`: vé
 
 ### K17-TEX-001 — Tableros del croquis y del registro
 
-- **Archivos**: `public/assets/documents/croquis.webp` (801 × 640 px) y `registro.webp` (757 × 640 px), 215638 bytes en total.
-- **Origen**: imágenes generadas con Gemini (`assets/source/documents/`, reducidas a 1536 × 1152; original fuera del repositorio). `scripts/generate-documents.mjs` quita el fondo magenta y recorta al tablero.
+- **Archivos**: `public/assets/documents/croquis.webp` (801 × 640 px) y `registro.webp` (758 × 640 px), 194018 bytes en total.
+- **Origen**: imágenes generadas con Gemini (`assets/source/documents/`, reducidas a 1536 × 1152; original fuera del repositorio). `scripts/generate-documents.mjs` quita el fondo magenta y recorta al tablero. Desde el 31/12/2026 el del registro parte de `tablero-hoja.jpeg` (Google Gemini, reducida a 1023 × 1280): el script lo ensancha con `surfaces/madera-marcos.jpeg` y le dibuja trazos manuscritos que no forman palabras. La imagen anterior, `registro.jpeg`, se quitó del repositorio; queda en el historial de Git.
 - **Licencia**: sin declarar.
 - **Uso**: tableros de las paredes laterales de la cabaña, de 0,70 m de alto y ancho según la imagen. Sin ellos queda una tabla con una hoja lisa.
+- **Estado**: pendiente de verificar en el juego.
+
+### K17-TEX-015 a K17-TEX-018 — Vallas, ventana, lámina y chapa de postas
+
+- **Archivos**: `public/assets/surfaces/valla-tablones.webp` (1024 px, 185902 bytes), `cabin/ventana.webp` y `cabin/ventana-luz.webp` (510 × 512 px, 55486 bytes entre las dos), `cabin/mapa-pared.webp` (710 × 512 px, 76644 bytes) y `signs/chapa-posta.webp` (384 × 512 px, 13064 bytes).
+- **Origen**: imágenes generadas con Google Gemini por el usuario para este juego (`assets/source/surfaces/`, `cabin/` y `signs/`, reducidas; originales fuera del repositorio), procesadas con `scripts/generate-surfaces.mjs` y `scripts/generate-props.mjs`.
+- **Licencia**: sin declarar.
+- **Fecha de incorporación**: 31/12/2026.
+- **Uso**: vallas y corredor de salida, ventana del porche, lámina de la cabaña y fondo de las cuatro placas de postas. Sin ellas quedan las piezas lisas anteriores.
 - **Estado**: pendiente de verificar en el juego.
 
 ## Iconos de la mochila (30/12/2026)

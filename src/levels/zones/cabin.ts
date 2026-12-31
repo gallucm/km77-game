@@ -1,12 +1,12 @@
-import { Color, Entity } from 'playcanvas';
+import { Entity } from 'playcanvas';
 import type { ContainerResource } from 'playcanvas';
 
 import { gable } from '../../level-decoration';
-import { material } from '../common';
 import { HATCH, RAMP } from '../floor';
 import type { LevelContext, LevelRefs } from '../types';
 
-import { buildDoor, doorMaterial, facePanel } from './doors';
+import { hangCutout } from './cutout';
+import { buildDoor, doorMaterial } from './doors';
 import { buildHatch } from './hatch';
 
 export interface CabinKeyModels {
@@ -28,41 +28,75 @@ function buildBoard(ctx: LevelContext, id: 'map' | 'log', side: -1 | 1, width: n
         ctx.primitive(root, 'Hoja del documento', clue, [side * 3.865, 1.5, -9], [0.02, 0.56, 0.44]);
         return;
     }
-    const surface = material(`Tablero · ${id}`, new Color(0.92, 0.92, 0.92));
-    surface.diffuseMap = texture;
     // Apenas se distingue sin linterna.
-    surface.emissive = new Color(1, 1, 1);
-    surface.emissiveMap = texture;
-    surface.emissiveIntensity = 0.12;
-    surface.opacityMap = texture;
-    surface.opacityMapChannel = 'a';
-    surface.alphaTest = 0.5;
-    surface.update();
-    const mount = new Entity(`Tablero · ${id}`);
-    mount.setLocalPosition(side * 3.895, 1.5, -9);
-    mount.setLocalEulerAngles(0, -side * 90, 0);
-    root.addChild(mount);
-    const x = width / 2;
-    const y = BOARD_HEIGHT / 2;
-    facePanel(
-        app,
-        mount,
-        surface,
-        0,
-        1,
-        [
-            [-x, -y, 0, 1],
-            [x, -y, 1, 1],
-            [x, y, 1, 0],
-            [-x, y, 0, 0]
-        ],
-        [1, 1]
-    );
+    hangCutout(app, root, {
+        name: `Tablero · ${id}`,
+        texture,
+        position: [side * 3.895, 1.5, -9],
+        yaw: -side * 90,
+        width,
+        height: BOARD_HEIGHT,
+        tint: 0.92,
+        glow: 0.12
+    });
+}
+
+/** La ventana encendida del porche: guía al llegar. Sin imagen queda la caja ámbar con su cruz. */
+function buildPorchWindow(ctx: LevelContext): void {
+    const { app, root, trim, amber } = ctx;
+    const { window: texture, windowGlow } = ctx.wallArt;
+    if (texture && windowGlow) {
+        const height = 1.12;
+        hangCutout(app, root, {
+            name: 'Ventana del porche',
+            texture,
+            position: [2.45, 1.65, -5.885],
+            yaw: 0,
+            width: (height * texture.width) / texture.height,
+            height,
+            tint: 0.45,
+            glow: 1,
+            glowMap: windowGlow
+        });
+        return;
+    }
+    ctx.primitive(root, 'Ventana del porche', amber, [2.45, 1.7, -5.87], [1.28, 0.83, 0.05]);
+    ctx.primitive(root, 'Marco ventana horizontal', trim, [2.45, 1.7, -5.833], [1.29, 0.065, 0.06], 'box', {
+        uvTurns: 1
+    });
+    ctx.primitive(root, 'Marco ventana vertical', trim, [2.45, 1.7, -5.832], [0.07, 0.83, 0.065]);
+    ctx.primitive(root, 'Alféizar', trim, [2.45, 1.24, -5.81], [1.38, 0.11, 0.15], 'box', { uvTurns: 1 });
+}
+
+/** La lámina de pinos de la pared este: decorativa, no se lee. */
+function buildPoster(ctx: LevelContext): void {
+    const { app, root, plaster, trim } = ctx;
+    const texture = ctx.wallArt.poster;
+    if (texture) {
+        const height = 0.95;
+        hangCutout(app, root, {
+            name: 'Mapa en pared',
+            texture,
+            position: [3.895, 1.55, -11.2],
+            yaw: -90,
+            width: (height * texture.width) / texture.height,
+            height,
+            tint: 0.75,
+            glow: 0.05
+        });
+        return;
+    }
+    ctx.primitive(root, 'Mapa en pared', plaster, [3.9, 1.55, -11.2], [0.04, 0.95, 1.35]);
+    for (const side of [-1, 1]) {
+        ctx.primitive(root, 'Marco del mapa', trim, [3.88, 1.55 + side * 0.5, -11.2], [0.06, 0.05, 1.45], 'box', {
+            uvTurns: 1
+        });
+        ctx.primitive(root, 'Marco del mapa', trim, [3.88, 1.55, -11.2 + side * 0.7], [0.06, 0.95, 0.05]);
+    }
 }
 
 export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<LevelRefs> {
-    const { app, root, siding, furniture, dark, plaster, ceiling, stone, trim, clue, marker, amber, roof, porchFloor } =
-        ctx;
+    const { app, root, siding, furniture, ceiling, stone, trim, clue, marker, roof, porchFloor } = ctx;
 
     // Los laterales van entre el frente y el fondo, que cubren las esquinas.
     ctx.solid('Cabaña lateral oeste', siding, [-4, 1.5, -10.5], [0.18, 3, 8.8]);
@@ -75,7 +109,7 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
     ctx.solid('Cabaña fondo', siding, [0, 1.285, -15], [8.18, 3.43, 0.2]);
     // Más angosto que las paredes: no asoma sobre la chapa ni comparte plano con ellas.
     ctx.solid('Techo cabaña', ceiling, [0, 3.05, -10.5], [8.16, 0.2, 9.4]);
-    ctx.primitive(root, 'Ventana del porche', amber, [2.45, 1.7, -5.87], [1.28, 0.83, 0.05]);
+    buildPorchWindow(ctx);
     ctx.primitive(root, 'Alero del porche', trim, [0, 2.66, -5.26], [5.2, 0.15, 1.6], 'box', { uvTurns: 1 });
     for (const side of [-1, 1]) {
         // La onda baja con la pendiente y el óxido chorrea hacia el alero.
@@ -119,13 +153,6 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
     ctx.primitive(root, 'Dintel del marco exterior', trim, [0, 2.38, -5.81], [2.42, 0.16, 0.16], 'box', {
         uvTurns: 1
     });
-    ctx.primitive(root, 'Marco ventana horizontal', trim, [2.45, 1.7, -5.833], [1.29, 0.065, 0.06], 'box', {
-        uvTurns: 1
-    });
-    ctx.primitive(root, 'Marco ventana vertical', trim, [2.45, 1.7, -5.832], [0.07, 0.83, 0.065]);
-    ctx.primitive(root, 'Alféizar', trim, [2.45, 1.24, -5.81], [1.38, 0.11, 0.15], 'box', { uvTurns: 1 });
-    ctx.primitive(root, 'Lámpara del comedor', dark, [0, 2.86, -10.45], [0.47, 0.22, 0.47], 'cylinder');
-    ctx.primitive(root, 'Difusor ámbar', amber, [0, 2.73, -10.45], [0.4, 0.06, 0.4], 'cylinder');
     const { cabin, interior } = ctx.doorTextures;
     // Cara exterior apenas delante de las jambas: las bisagras apoyan sobre ellas.
     const cabinDoor = buildDoor(
@@ -134,7 +161,7 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
         cabin && doorMaterial('Puerta de la cabaña', cabin),
         interior && doorMaterial('Interior de la puerta de la cabaña', interior)
     );
-    ctx.numberPlate('cabin-plate', -2.5, 1.55, -5.85, 4);
+    ctx.numberPlate('cabin-plate', -2.5, 1.55, -5.85);
     // Documentos colgados en las paredes laterales: el croquis al oeste y el registro al este.
     for (const [id, side] of [
         ['map', -1],
@@ -150,13 +177,7 @@ export function buildCabin(ctx: LevelContext, keys?: CabinKeyModels): Partial<Le
     ctx.solid('Estante de cocina', furniture, [-2.5, 0.55, -12], [1.12, 1.1, 0.58]);
     ctx.solid('Cajonera de oficina', furniture, [2.5, 0.55, -12], [1.12, 1.1, 0.58]);
 
-    ctx.primitive(root, 'Mapa en pared', plaster, [3.9, 1.55, -11.2], [0.04, 0.95, 1.35]);
-    for (const side of [-1, 1]) {
-        ctx.primitive(root, 'Marco del mapa', trim, [3.88, 1.55 + side * 0.5, -11.2], [0.06, 0.05, 1.45], 'box', {
-            uvTurns: 1
-        });
-        ctx.primitive(root, 'Marco del mapa', trim, [3.88, 1.55, -11.2 + side * 0.7], [0.06, 0.95, 0.05]);
-    }
+    buildPoster(ctx);
     const shedKey = ctx.target('shed-key', marker, [-2.5, 1.4, -12], [0.3, 0.27, 0.15]);
     const basementKey = ctx.target('basement-key', marker, [2.5, 1.4, -12], [0.3, 0.27, 0.15]);
     if (keys) {

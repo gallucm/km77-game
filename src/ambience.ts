@@ -1,4 +1,6 @@
-import { CAMERA_HEIGHT, generatorPosition, isInCabin, isIndoors } from './levels';
+import { FUSE_HIT, fuseSamples } from './fuse-sound';
+import { CAMERA_HEIGHT, FUSE_SECONDS, REFUEL, generatorPosition, isInCabin, isIndoors } from './levels';
+import { pourSamples } from './pour-sound';
 
 interface ListenerPose {
     x: number;
@@ -59,6 +61,15 @@ export function createAmbience() {
     for (let i = 0; i < effectsSamples.length; i += 1) {
         effectsSamples[i] = Math.random() * 2 - 1;
     }
+
+    const pourSeconds = REFUEL.pourEnd - REFUEL.pourStart;
+    const pourSound = context.createBuffer(1, Math.round(pourSeconds * context.sampleRate), context.sampleRate);
+    pourSound.copyToChannel(pourSamples(context.sampleRate, pourSeconds), 0);
+    let stopCurrentPour: (() => void) | undefined;
+
+    const fuseWave = fuseSamples(context.sampleRate);
+    const fuseSound = context.createBuffer(1, fuseWave.length, context.sampleRate);
+    fuseSound.copyToChannel(fuseWave, 0);
 
     const master = context.createGain();
     master.gain.value = 0;
@@ -136,6 +147,64 @@ export function createAmbience() {
         // Clic seco del interruptor: golpe y rebote.
         noise(2300, 0.9, 0.025, context.destination, 0, effectsBuffer);
         noise(900, 0.5, 0.03, context.destination, 0.03, effectsBuffer);
+    }
+
+    /** Trinquete mientras gira la manivela: dura lo que el giro. */
+    function ratchet() {
+        if (context.state !== 'running') return;
+        for (let tooth = 0; tooth < 7; tooth += 1) {
+            noise(1700, 0.7, 0.03, context.destination, tooth * 0.13, effectsBuffer);
+            noise(420, 0.5, 0.05, context.destination, tooth * 0.13 + 0.012, effectsBuffer);
+        }
+    }
+
+    /** Golpe metálico de la traba al soltarse. */
+    function latch() {
+        if (context.state !== 'running') return;
+        noise(1400, 1.1, 0.05, context.destination, 0, effectsBuffer);
+        noise(240, 1.2, 0.22, context.destination, 0.02, effectsBuffer);
+    }
+
+    /**
+     * Sigue a la animación: `seconds` es el momento de la carga, o `null` si no hay ninguna o el juego
+     * está en pausa. Al reanudar retoma el líquido desde donde estaba.
+     */
+    function pour(seconds: number | null) {
+        if (seconds === null || seconds < REFUEL.pourStart || seconds >= REFUEL.pourEnd) {
+            stopCurrentPour?.();
+            stopCurrentPour = undefined;
+            return;
+        }
+        if (stopCurrentPour || context.state !== 'running') return;
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        source.buffer = pourSound;
+        gain.gain.value = 0.85;
+        source.connect(gain).connect(context.destination);
+        source.start(context.currentTime, seconds - REFUEL.pourStart);
+        source.onended = () => {
+            source.disconnect();
+            gain.disconnect();
+        };
+        stopCurrentPour = () => {
+            gain.gain.setTargetAtTime(0, context.currentTime, 0.01);
+            source.stop(context.currentTime + 0.05);
+        };
+    }
+
+    /** El golpe del tope coincide con el final del encastre. */
+    function fuse() {
+        if (context.state !== 'running') return;
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        source.buffer = fuseSound;
+        gain.gain.value = 0.9;
+        source.connect(gain).connect(context.destination);
+        source.start(context.currentTime + FUSE_SECONDS - FUSE_HIT);
+        source.onended = () => {
+            source.disconnect();
+            gain.disconnect();
+        };
     }
 
     function returnSound() {
@@ -259,7 +328,11 @@ export function createAmbience() {
         button,
         door,
         flashlight,
+        fuse,
+        latch,
         pickup,
+        pour,
+        ratchet,
         returnSound,
         startEngine() {
             startEngine(true);

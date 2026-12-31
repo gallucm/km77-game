@@ -1,6 +1,7 @@
 import { BoundingBox, Entity, Mat4, MeshInstance, Quat, Vec3, VertexBuffer, VertexFormat } from 'playcanvas';
 import type { ContainerResource, Material, Mesh, RenderComponent } from 'playcanvas';
 
+import { ROUND_NOTE } from '../floor';
 import { spots } from '../spots';
 import type { LevelContext } from '../types';
 
@@ -159,5 +160,7 @@ function isGroundClear(x: number, z: number): boolean {
     const hiding = Object.entries(spots).some(
         ([id, { position }]) => id.startsWith('yard') && Math.hypot(x - position[0], z - position[2]) < 0.65
     );
-    return !cabin && !shed && !well && !gateAccess && !hiding;
+    // La hoja del suelo se lee desde cerca y en diagonal: alrededor no crece pasto.
+    const note = Math.hypot(x - ROUND_NOTE.x, z - ROUND_NOTE.z) < 1.1;
+    return !cabin && !shed && !well && !gateAccess && !hiding && !note;
 }
