@@ -65,6 +65,25 @@ test('con todo cerrado se camina el patio y nada más', () => {
     }
 });
 
+test('por las ventanas se ve, pero no se pasa ni se toca', () => {
+    const g = game([]);
+    const walls = obstaclesFor(g);
+    const spots = L.spotsFor(g.draw);
+    for (const w of L.WINDOWS) {
+        const [dx, dz] = w.axis === 'x' ? [0, -w.side] : [-w.side, 0];
+        // Empujando contra el vidrio desde afuera.
+        const me: Walker = { x: w.p[0] - dx, y: 0, z: w.p[2] - dz };
+        walk(me, dx * 2, dz * 2, walls, false);
+        assert.equal(L.zoneAt(me.x, me.y, me.z), 'afuera');
+        for (const s of spots.filter((t) => L.zoneAt(...t.p) === 'cabana')) {
+            const eye = eyeAt(me);
+            const d: L.V3 = [s.p[0] - eye[0], s.p[1] - eye[1], s.p[2] - eye[2]];
+            const len = Math.hypot(...d);
+            assert.notEqual(aim(g, spots, eye, [d[0] / len, d[1] / len, d[2] / len], walls), s.id);
+        }
+    }
+});
+
 test('portón, trabas, postas y hoja se examinan sin abrir nada', () => {
     for (const id of [
         'panel',

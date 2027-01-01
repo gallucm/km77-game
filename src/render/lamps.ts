@@ -207,14 +207,23 @@ export class LampRig {
             const z = l.lamp.zone;
             if (z !== zone) {
                 if (z === 'sotano' || zone === 'sotano') continue;
-                if (z === 'cabana' && !(cabinOpen && eye.distanceTo(l.p) < 9)) continue;
+                // La cabaña se ve por las ventanas, y de más lejos con la puerta abierta.
+                if (z === 'cabana' && (zone === 'cobertizo' || eye.distanceTo(l.p) > (cabinOpen ? 13 : 10))) continue;
+                if (z === 'cobertizo' && zone === 'cabana') continue;
                 if (zone !== 'afuera') d += 5;
             } else if (z !== 'afuera') d = 0;
             score.set(l, d);
         }
         const wanted = [...score.keys()].sort((a, b) => score.get(a)! - score.get(b)!).slice(0, this.slots.length);
+        const rank = (s: Slot) => (s.owner ? (score.get(s.owner) ?? 99) : 99);
+        // La cabaña vista desde afuera necesita una luz con sombra, para no atravesar las paredes: se la cede otra.
+        const inside = (l: Live) => l.lamp.zone !== 'afuera' && l.lamp.zone !== zone;
+        const waiting = this.preset.lampShadows > 0 && wanted.some((l) => inside(l) && l.slot < 0);
+        const yields = waiting
+            ? this.slots.filter((s) => s.light.castShadow && !(s.owner && inside(s.owner))).sort((a, b) => rank(b) - rank(a))[0]
+            : undefined;
         for (const s of this.slots) {
-            if (s.owner && !wanted.includes(s.owner)) {
+            if (s.owner && (!wanted.includes(s.owner) || s === yields)) {
                 s.fade -= dt * 3;
                 if (s.fade <= 0) {
                     s.owner.slot = -1;
@@ -222,10 +231,9 @@ export class LampRig {
                 }
             } else if (s.owner) s.fade = Math.min(1, s.fade + dt * 3);
         }
-        for (const l of wanted) {
+        for (const l of [...wanted.filter(inside), ...wanted.filter((w) => !inside(w))]) {
             if (l.slot >= 0) continue;
-            const inside = l.lamp.zone !== 'afuera' && l.lamp.zone !== zone;
-            const i = this.slots.findIndex((s) => !s.owner && (!inside || s.light.castShadow || !this.preset.lampShadows));
+            const i = this.slots.findIndex((s) => !s.owner && (!inside(l) || s.light.castShadow || !this.preset.lampShadows));
             if (i < 0) continue;
             const s = this.slots[i]!;
             l.slot = i;

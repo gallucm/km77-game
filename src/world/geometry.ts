@@ -41,8 +41,9 @@ function addBox(b: Buffers, s: Solid) {
         // La veta de la madera sigue el lado largo.
         const turn = s.m === 'marco' ? w > h : !!s.turn;
         // Las piezas chicas arrancan en otro punto de la textura, para que no se repitan.
-        const along = big && s.m !== 'marco' ? s.c[0] * u.x + s.c[1] * u.y + s.c[2] * u.z : shift * 2;
-        const up = big && s.m !== 'marco' ? s.c[0] * v.x + s.c[1] * v.y + s.c[2] * v.z : shift * 1.3;
+        const flush = s.flush ?? (big && s.m !== 'marco');
+        const along = flush ? s.c[0] * u.x + s.c[1] * u.y + s.c[2] * u.z : shift * 2;
+        const up = flush ? s.c[0] * v.x + s.c[1] * v.y + s.c[2] * v.z : shift * 1.3;
         for (let j = 0; j <= nv; j++) {
             for (let i = 0; i <= nu; i++) {
                 const a = (i / nu - 0.5) * w;
