@@ -1,4 +1,4 @@
-.claude
-
-# Preserve the plan’s hand-formatted tables and diagrams.
-plan-km77-game.md
+dist
+dist-vista
+package-lock.json
+*.webp

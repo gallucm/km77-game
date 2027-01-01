@@ -2,154 +2,21 @@
 <html lang="es-AR">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Kilómetro 17 · El Portón</title>
-        <link rel="icon" href="data:," />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Kilómetro 17: El Portón</title>
+        <meta
+            name="claude:search"
+            content="Juego corto de suspenso y acertijos en primera persona, en 3D y en español. Hay que abrir un portón de noche: devolver la energía, liberar un seguro y deducir una clave de cuatro cifras. Se juega con teclado y mouse. Escape room, terror ambiental."
+        />
+        <meta name="theme-color" content="#080b0d" />
     </head>
     <body>
-        <canvas id="game-canvas" aria-label="Escena 3D del predio"></canvas>
-        <p id="backend" aria-label="Motor gráfico"></p>
-        <p id="render-stats" hidden></p>
-        <main id="menu" class="menu">
-            <section aria-labelledby="title">
-                <p class="eyebrow">23:47 · Propiedad forestal</p>
-                <h1 id="title">Kilómetro 17 <span>El Portón</span></h1>
-                <p id="status" role="status">Cargando escena…</p>
-                <p id="save-notice" role="status"></p>
-                <div class="menu-actions">
-                    <button id="record-time" type="button" aria-haspopup="dialog" hidden>Anotar mi tiempo</button>
-                    <button id="start-button" type="button" disabled>Iniciar</button>
-                    <button id="new-game" class="secondary" type="button" hidden>Nuevo juego</button>
-                    <button id="open-ranking" class="secondary" type="button" aria-haspopup="dialog">Ranking</button>
-                    <button id="open-controls" class="secondary" type="button" aria-haspopup="dialog">Controles</button>
-                    <button id="open-settings" class="secondary" type="button" aria-haspopup="dialog">Ajustes</button>
-                </div>
-            </section>
-        </main>
-        <dialog id="intro" aria-label="Cómo llegaste al Kilómetro 17">
-            <div class="intro-frame">
-                <canvas id="intro-board" aria-hidden="true"></canvas>
-                <div class="intro-light" aria-hidden="true"></div>
-            </div>
-            <p id="intro-text" aria-live="polite"></p>
-            <div class="intro-actions">
-                <button id="intro-skip" class="secondary" type="button">Saltar intro</button>
-                <button id="intro-next" type="button">Mostrar todo</button>
-            </div>
-        </dialog>
-        <dialog id="controls" aria-labelledby="controls-title" aria-describedby="controls-body" data-document>
-            <h2 id="controls-title">Controles</h2>
-            <div id="controls-body" class="dialog-body" tabindex="0">
-                <dl>
-                    <dt>Mouse</dt>
-                    <dd>Mirar alrededor</dd>
-                    <dt>W A S D</dt>
-                    <dd>Moverse</dd>
-                    <dt>Shift</dt>
-                    <dd>Correr (mantenido al moverse)</dd>
-                    <dt>E</dt>
-                    <dd>Interactuar</dd>
-                    <dt>Doble clic o Enter</dt>
-                    <dd>Usar un objeto en la mochila que se abre con E</dd>
-                    <dt>F</dt>
-                    <dd>Linterna</dd>
-                    <dt>Tab</dt>
-                    <dd>Abrir o cerrar la mochila y las pistas</dd>
-                    <dt>Shift + Tab</dt>
-                    <dd>Recorrer la mochila con el teclado</dd>
-                    <dt>Esc</dt>
-                    <dd>Cerrar lo que esté abierto; jugando, pausa; en pausa, volver</dd>
-                </dl>
-            </div>
-            <button type="button" data-close>Cerrar</button>
-        </dialog>
-        <dialog id="settings" aria-labelledby="settings-title" aria-describedby="settings-status" data-document>
-            <h2 id="settings-title">Ajustes</h2>
-            <div class="dialog-body">
-                <p id="settings-status">Los ajustes van a estar disponibles cuando cargue la escena.</p>
-                <div id="settings-fields" hidden>
-                    <label for="quality">Calidad gráfica</label>
-                    <select id="quality">
-                        <option value="low" selected>Baja</option>
-                        <option value="medium">Media</option>
-                        <option value="high">Alta</option>
-                    </select>
-                    <label for="sensitivity">Sensibilidad del mouse</label>
-                    <input id="sensitivity" type="range" min="0.5" max="2" step="0.1" value="1" />
-                </div>
-            </div>
-            <button type="button" data-close>Cerrar</button>
-        </dialog>
-        <dialog id="ranking" aria-labelledby="ranking-title" data-document>
-            <h2 id="ranking-title">Ranking de escapes</h2>
-            <div id="ranking-body" class="dialog-body" tabindex="0"></div>
-            <button type="button" data-close>Cerrar</button>
-        </dialog>
-        <dialog id="victory" aria-labelledby="victory-title" data-document>
-            <h2 id="victory-title" tabindex="-1">¡Felicidades, lograste escapar!</h2>
-            <div class="dialog-body" tabindex="0">
-                <p>El portón quedó atrás y el Kilómetro 17 también.</p>
-                <p id="victory-time">Tu tiempo <strong></strong></p>
-                <form id="victory-form" novalidate>
-                    <label for="victory-name">Tu nombre</label>
-                    <input
-                        id="victory-name"
-                        name="name"
-                        autocomplete="nickname"
-                        enterkeyhint="done"
-                        aria-describedby="victory-error"
-                        required
-                    />
-                    <button type="submit">Guardar mi tiempo</button>
-                    <p id="victory-error" role="alert"></p>
-                </form>
-                <p id="victory-result" role="status"></p>
-                <div id="victory-ranking"></div>
-            </div>
-            <div class="dialog-actions">
-                <button id="victory-new-game" class="secondary" type="button">Nuevo juego</button>
-                <button class="secondary" type="button" data-close>Volver al menú</button>
-            </div>
-        </dialog>
-        <div id="reticle" aria-hidden="true" hidden></div>
-        <aside id="hud" aria-label="Exploración" hidden>
-            <div id="read-marks" aria-hidden="true"></div>
-            <p id="objective"></p>
-            <p id="save-status" role="status"></p>
-            <p id="flashlight" role="status">F · Linterna apagada</p>
-            <p id="prompt" aria-live="off"></p>
-            <p id="feedback" role="status"></p>
-        </aside>
-        <section id="resume-screen" aria-label="Juego en espera" hidden>
-            <button id="resume-button" type="button" aria-describedby="resume-keys">
-                <span class="resume-label">Hacé clic para seguir</span>
-            </button>
-            <div class="resume-footer">
-                <p id="resume-note" role="status"></p>
-                <p id="resume-keys">Enter para seguir · Esc para ir al menú</p>
-                <button id="resume-menu" class="secondary" type="button">Menú principal</button>
-            </div>
-        </section>
-        <dialog id="inspection" aria-labelledby="inspection-title" aria-describedby="inspection-body">
-            <h2 id="inspection-title"></h2>
-            <div id="inspection-body" tabindex="0"></div>
-            <form id="keypad" hidden>
-                <label for="code">Código de cuatro cifras</label>
-                <input
-                    id="code"
-                    name="code"
-                    inputmode="numeric"
-                    maxlength="4"
-                    pattern="[0-9]{4}"
-                    autocomplete="off"
-                    required
-                />
-                <button type="submit">Confirmar</button>
-                <button type="reset" class="secondary">Limpiar</button>
-                <p id="code-result" role="status"></p>
-            </form>
-            <button id="close-inspection" type="button">Volver al predio</button>
-        </dialog>
+        <canvas id="escena" tabindex="-1" aria-label="El predio, en primera persona"></canvas>
+        <div class="vineta"></div>
+        <div id="hud" hidden></div>
+        <div id="velo"></div>
+        <div id="pantalla"></div>
+        <noscript>Este juego necesita JavaScript.</noscript>
         <script type="module" src="/src/main.ts"></script>
     </body>
 </html>

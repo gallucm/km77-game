@@ -1,1 +1,6 @@
-export { default } from '@playcanvas/eslint-config/prettier';
+export default {
+    tabWidth: 4,
+    singleQuote: true,
+    trailingComma: 'none',
+    printWidth: 140
+};
