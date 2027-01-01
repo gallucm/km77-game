@@ -37,6 +37,7 @@ import type { Assets } from './assets.ts';
 import * as C from './canvases.ts';
 import { buildCar } from './car.ts';
 import { Footprints, MOON, Mist, Motes, Smoke, ringPoint, sky, treeLine } from './effects.ts';
+import { Doors } from './doors.ts';
 import { LampRig } from './lamps.ts';
 import { Materials, ZONE_LIGHT, shared, type Look } from './materials.ts';
 import { Post } from './post.ts';
@@ -94,7 +95,7 @@ export class View {
     private readonly hand: Group;
     private readonly heaven;
     private readonly hinges: Record<'cabana' | 'cobertizo' | 'sotano', Hinge[]> = { cabana: [], cobertizo: [], sotano: [] };
-    private readonly padlock: Mesh;
+    private readonly padlock: Object3D;
     private readonly gate = new Group();
     private gateY = 0;
     private gateGoal = 0;
@@ -390,43 +391,29 @@ export class View {
         });
     }
 
-    private leaf(tex: Texture, u0: number, u1: number, w: number, h: number, zone: L.Zone, flip: 1 | -1): Mesh {
-        // La hoja cuelga de su bisagra: el origen queda en el borde.
-        const g = new BoxGeometry(w, h, 0.05).translate((flip * w) / 2, h / 2, 0);
-        const uv = g.getAttribute('uv');
-        const pos = g.getAttribute('position');
-        for (let i = 0; i < uv.count; i++) {
-            const a = (pos.getX(i) * flip) / w;
-            uv.setXY(i, flip > 0 ? u0 + (u1 - u0) * a : u1 - (u1 - u0) * a, 0.01 + (pos.getY(i) / h) * 0.98);
-        }
-        return this.add(g, this.props.mat(`hoja-${zone}-${u0}`, zone, { map: tex, roughness: 0.85 }));
-    }
-
-    private doors(): Mesh {
-        const img = (id: Parameters<Assets['image']>[0]) => this.assets.image(id);
-        const hinge = (to: Hinge[], o: Object3D, axis: 'x' | 'y' | 'z', open: number, speed: number) =>
+    private doors(): Object3D {
+        const make = new Doors(this.props, this.assets);
+        const hinge = (to: Hinge[], o: Object3D, axis: 'x' | 'y' | 'z', open: number, speed: number) => {
             to.push({ o, axis, open, now: 0, goal: 0, speed });
+            this.scene.add(o);
+        };
         for (const s of [1, -1] as const) {
-            const cab = this.leaf(img('puertaCabana'), s > 0 ? 0.02 : 0.5, s > 0 ? 0.5 : 0.98, 0.745, 2.02, 'afuera', s);
+            const cab = make.cabin(0.745, 2.02, s);
             cab.position.set(-0.75 * s, L.CABIN.floor, L.CABIN.z1 - 0.1);
             hinge(this.hinges.cabana, cab, 'y', s * 1.75, 1.5);
-            const shed = this.leaf(img('puertaCobertizo'), s > 0 ? 0.035 : 0.418, s > 0 ? 0.418 : 0.8, 0.795, 2.17, 'afuera', s);
+            const shed = make.shed(0.795, 2.17, s);
             shed.position.set(8.8 - 0.8 * s, 0.02, L.SHED.z1 - 0.08);
             hinge(this.hinges.cobertizo, shed, 'y', -s * 2.35, 1.1);
-            const w = (L.HATCH.x1 - L.HATCH.x0) / 2;
-            const lid = this.leaf(img('puertaSotano'), s > 0 ? 0 : 0.5, s > 0 ? 0.5 : 1, w - 0.01, L.HATCH.z1 - L.HATCH.z0, 'cabana', s);
+            const lid = make.hatch((L.HATCH.x1 - L.HATCH.x0) / 2 - 0.01, L.HATCH.z1 - L.HATCH.z0, s);
             const turn = new Group();
             lid.rotation.x = -Math.PI / 2;
             turn.add(lid);
             turn.position.set(s > 0 ? L.HATCH.x0 : L.HATCH.x1, L.CABIN.floor - 0.03, L.HATCH.z1);
-            this.scene.add(turn);
             hinge(this.hinges.sotano, turn, 'z', s * 1.5, 0.9);
         }
-        const g = new PlaneGeometry(0.34, 0.24);
-        const uv = g.getAttribute('uv');
-        for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.84 + uv.getX(i) * 0.155, 0.903 + uv.getY(i) * 0.094);
-        const lock = this.add(g, this.props.mat('candado', 'afuera', { map: img('puertaCobertizo'), roughness: 0.6 }), false);
-        lock.position.set(8.8, 1.12, L.SHED.z1 - 0.045);
+        const lock = make.padlock();
+        lock.position.set(8.8, 1.12, L.SHED.z1 - 0.062);
+        this.scene.add(lock);
         return lock;
     }
 
