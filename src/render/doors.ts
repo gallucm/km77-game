@@ -110,9 +110,11 @@ export class Doors {
 
     private build(parts: [BufferGeometry[], Material][]): Group {
         const g = new Group();
-        for (const [list, mat] of parts) {
+        for (const [i, [list, mat]] of parts.entries()) {
             const m = new Mesh(merge(list), mat);
-            m.castShadow = m.receiveShadow = true;
+            // Los herrajes van pegados a la madera: su sombra no se nota.
+            m.castShadow = i === 0;
+            m.receiveShadow = true;
             g.add(m);
         }
         return g;

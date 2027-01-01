@@ -42,7 +42,7 @@ import { Doors } from './doors.ts';
 import { LampRig } from './lamps.ts';
 import { Materials, ZONE_LIGHT, shared, type Look } from './materials.ts';
 import { Post } from './post.ts';
-import { Props } from './props.ts';
+import { Props, merge } from './props.ts';
 import { windows } from './windows.ts';
 import { PRESETS, type Preset, type Quality } from './quality.ts';
 
@@ -87,6 +87,7 @@ export class View {
     private readonly mats: Materials;
     private readonly props: Props;
     private readonly details: Details;
+    private readonly fixed = new Group();
     private readonly prints: Footprints;
     private readonly mist: Mist;
     private readonly motes: Motes;
@@ -177,7 +178,7 @@ export class View {
 
         this.padlock = this.doors();
         this.buildGate();
-        this.scene.add(windows(this.props, !!this.post));
+        this.fixed.add(windows(this.props, !!this.post));
         this.note = this.sheets();
         this.engine = this.props.generator();
         this.engine.position.set(...L.GENERATOR);
@@ -190,15 +191,9 @@ export class View {
         c.position.set(0, 0, -0.02);
         this.crank.add(c);
         this.crank.position.set(L.HANDWHEEL[0], L.HANDWHEEL[1], L.HANDWHEEL[2] - 0.12);
-        this.scene.add(
-            this.engine,
-            this.fuse,
-            this.crank,
-            this.details.tools(),
-            this.details.bed(),
-            this.details.crockery(),
-            this.details.jars()
-        );
+        this.scene.add(this.engine, this.fuse, this.crank);
+        this.fixed.add(this.details.tools(), this.details.bed(), this.details.crockery(), this.details.jars());
+        this.weld();
         this.engine.traverse((o) => (o.castShadow = o.receiveShadow = true));
         this.car = this.buildCar();
 
@@ -459,7 +454,7 @@ export class View {
         const box = this.details.lockBox(this.rust);
         box.rotation.y = Math.PI;
         box.position.set(L.HANDWHEEL[0], L.HANDWHEEL[1], 8.64);
-        this.scene.add(panel, box);
+        this.fixed.add(panel, box);
         const bar = this.add(new BoxGeometry(0.5, 0.07, 0.07), this.props.steel('afuera'));
         bar.position.set(L.HANDWHEEL[0] + 0.3, L.HANDWHEEL[1], 8.78);
         const sign = this.add(
@@ -471,7 +466,7 @@ export class View {
         const signBolts = this.details.screws(1.72, 1.06, 'afuera');
         signBolts.position.set(5.5, 1.95, 7.303);
         signBolts.rotation.y = Math.PI;
-        this.scene.add(signBolts);
+        this.fixed.add(signBolts);
         const dot = new SphereGeometry(0.035, 12, 8);
         for (const [x, y, z] of [
             [L.PANEL[0] - 0.14, L.PANEL[1] + 0.355, 8.63],
@@ -505,8 +500,15 @@ export class View {
             const at = new Group();
             at.position.set(...s.p);
             at.rotation.y = s.yaw;
-            at.add(m, ...extra);
+            at.add(m);
             this.scene.add(at);
+            if (extra.length) {
+                const still = new Group();
+                still.position.copy(at.position);
+                still.rotation.copy(at.rotation);
+                still.add(...extra);
+                this.fixed.add(still);
+            }
             return m;
         };
         const S = L.SHEETS;
@@ -537,6 +539,25 @@ export class View {
         note.parent!.rotation.set(-Math.PI / 2, 0, 0.5);
         note.parent!.position.y = 0.035;
         return note;
+    }
+
+    /** Junta los detalles quietos en una malla por material: son muchos y chicos, y así cuestan pocas llamadas. */
+    private weld() {
+        const groups = new Map<string, { material: Material; cast: boolean; order: number; parts: BufferGeometry[] }>();
+        this.fixed.updateMatrixWorld(true);
+        this.fixed.traverse((o) => {
+            if (!(o instanceof Mesh)) return;
+            const material = o.material as Material;
+            const key = `${material.uuid}/${o.castShadow}`;
+            if (!groups.has(key)) groups.set(key, { material, cast: o.castShadow, order: o.renderOrder, parts: [] });
+            const source = o.geometry as BufferGeometry;
+            groups.get(key)!.parts.push((source.index ? source.toNonIndexed() : source.clone()).applyMatrix4(o.matrixWorld));
+        });
+        for (const { material, cast, order, parts } of groups.values()) {
+            // En Baja estas sombras casi no se ven y se pagan en cada cuadro con la linterna.
+            const m = this.add(merge(parts), material, cast && this.quality !== 'baja');
+            m.renderOrder = order;
+        }
     }
 
     private buildCar(): Group {

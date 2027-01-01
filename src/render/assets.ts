@@ -29,8 +29,6 @@ export const IMAGES = {
     croquis: 'documents/croquis.webp',
     registro: 'documents/registro.webp',
     puertaCabana: 'doors/puerta-cabana.webp',
-    puertaCobertizo: 'doors/puerta-cobertizo.webp',
-    puertaSotano: 'doors/puerta-interior.webp',
     chapaPosta: 'signs/chapa-posta.webp',
     cuero: 'player/cuero-guante.webp',
     tela: 'player/tela-campera.webp'
