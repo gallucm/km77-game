@@ -65,7 +65,7 @@ export const signTexture = () =>
         x.fillStyle = '#e2dbc6';
         x.textAlign = 'center';
         x.font = '600 290px "Barlow Condensed", "Arial Narrow", sans-serif';
-        x.fillText('KM 17', w / 2, 340);
+        x.fillText('KM 77', w / 2, 340);
         x.font = '500 86px "Barlow Condensed", "Arial Narrow", sans-serif';
         x.fillText('PROPIEDAD FORESTAL', w / 2, 500);
         grime(x, w, h, 'rgba(96,54,26,.5)', 60, 11);

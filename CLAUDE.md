@@ -1,4 +1,4 @@
-# CLAUDE.md — Kilómetro 17
+# CLAUDE.md — Kilómetro 77
 
 - Leer `ROADMAP.md` (estado, orden y tareas) y trabajar solo en el hito solicitado. `docs/diseno.md` es la referencia de diseño; si se contradicen en orden o estado, vale el roadmap.
 - TypeScript estricto. Mantener reglas y progreso independientes del renderer y la UI.

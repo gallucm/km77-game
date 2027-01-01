@@ -88,7 +88,7 @@ export class Screens {
                 'section',
                 { class: `menu ${pause ? 'menu-pausa' : ''}`, 'aria-label': pause ? 'Pausa' : 'Menú principal' },
                 el('p', { class: 'menu-hora' }, pause ? 'En pausa' : '23:47 · Propiedad forestal'),
-                el('h1', {}, 'Kilómetro 17', el('span', {}, 'El Portón')),
+                el('h1', {}, 'Kilómetro 77', el('span', {}, 'El Portón')),
                 s.notice && el('p', { class: 'aviso-fijo', role: 'alert' }, s.notice),
                 !s.lasting &&
                     el('p', { class: 'aviso-fijo' }, 'Este navegador no deja guardar. Podés jugar, pero la partida se pierde al cerrar.'),
