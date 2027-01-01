@@ -101,12 +101,19 @@ export const noteTexture = (mixed: readonly PostId[]) =>
         });
     });
 
+/** Medidas del dibujo del panel, en píxeles: las usa también la malla de las teclas. */
+export const PANEL_ART = {
+    w: 384,
+    h: 512,
+    screen: [70, 146, 244, 74] as const,
+    keys: Array.from({ length: 12 }, (_, i) => [84 + (i % 3) * 76, 244 + Math.floor(i / 3) * 62, 64, 50] as const)
+};
 export const panelTexture = () =>
-    canvasTexture(384, 512, (x, w, h) => {
+    canvasTexture(PANEL_ART.w, PANEL_ART.h, (x, w, h) => {
         x.fillStyle = '#3c4243';
         x.fillRect(0, 0, w, h);
-        grime(x, w, h, 'rgba(96,50,22,.5)', 46, 17);
-        x.fillStyle = '#cabf9f';
+        grime(x, w, h, 'rgba(96,50,22,.4)', 46, 17);
+        x.fillStyle = '#b9ae8f';
         x.fillRect(36, 26, w - 72, 96);
         x.fillStyle = '#231d17';
         x.textAlign = 'center';
@@ -114,37 +121,73 @@ export const panelTexture = () =>
         ['La clave son los números de', 'las cuatro postas, en el', 'orden de la ronda.'].forEach((t, i) =>
             x.fillText(t, w / 2, 56 + i * 28)
         );
-        x.fillStyle = '#0d1211';
-        x.fillRect(70, 146, w - 140, 74);
-        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', ''].forEach((t, i) => {
-            const px = 84 + (i % 3) * 76;
-            const py = 244 + Math.floor(i / 3) * 62;
+        const [sx, sy, sw, sh] = PANEL_ART.screen;
+        x.fillStyle = '#0a0e0c';
+        x.fillRect(sx, sy, sw, sh);
+        // Cuatro lugares apagados, apenas visibles.
+        x.fillStyle = '#1c2a22';
+        x.font = '600 62px "Barlow Condensed", "Arial Narrow", sans-serif';
+        for (let i = 0; i < 4; i++) x.fillText('8', sx + sw * ((i + 0.5) / 4), sy + 59);
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '‹'].forEach((t, i) => {
+            const [px, py, kw, kh] = PANEL_ART.keys[i]!;
+            // La tecla se pinta un poco más grande, así los cantos no muestran la chapa.
             x.fillStyle = '#1f2423';
-            x.fillRect(px, py, 64, 50);
+            x.fillRect(px - 2, py - 2, kw + 4, kh + 4);
             x.fillStyle = '#c9c3b2';
             x.font = '600 36px "Barlow Condensed", "Arial Narrow", sans-serif';
-            x.fillText(t, px + 32, py + 38);
+            x.fillText(t, px + kw / 2, py + 38);
         });
+        grime(x, w, h, 'rgba(20,14,8,.25)', 30, 61);
     });
 
-/** Óxido y pintura gastada para el portón. */
+/** Pintura gris gastada, con el óxido que asoma en manchas de borde irregular y chorrea. */
 export const rustTexture = () =>
     canvasTexture(512, 512, (x, w, h) => {
-        x.fillStyle = '#4b5254';
-        x.fillRect(0, 0, w, h);
-        for (let s = 1; s < 5; s++) {
-            grime(x, w, h, 'rgba(104,54,26,.6)', 70, s * 31);
-            grime(x, w, h, 'rgba(52,28,16,.55)', 50, s * 57);
-            grime(x, w, h, 'rgba(120,128,128,.35)', 40, s * 91);
+        // Ruido que se repite sin costura.
+        const grid = (n: number, seed: number) => {
+            let s = seed;
+            return Float32Array.from({ length: n * n }, () => (s = (s * 16807) % 2147483647) / 2147483647);
+        };
+        const layers = [6, 15, 34, 70, 140].map((n, i) => ({ n, g: grid(n, 77 + i * 131) }));
+        const sample = (n: number, g: Float32Array, u: number, v: number) => {
+            const fx = u * n;
+            const fy = v * n;
+            const [i, j] = [Math.floor(fx), Math.floor(fy)];
+            const smooth = (t: number) => t * t * (3 - 2 * t);
+            const [a, b] = [smooth(fx - i), smooth(fy - j)];
+            const [i1, j1] = [(i + 1) % n, (j + 1) % n];
+            const top = g[j * n + i]! * (1 - a) + g[j * n + i1]! * a;
+            const low = g[j1 * n + i]! * (1 - a) + g[j1 * n + i1]! * a;
+            return top * (1 - b) + low * b;
+        };
+        const img = x.createImageData(w, h);
+        const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+        for (let y = 0; y < h; y++) {
+            for (let c = 0; c < w; c++) {
+                const [u, v] = [c / w, y / h];
+                const l = layers.map(({ n, g }) => sample(n, g, u, v));
+                const big = l[0]! * 0.34 + l[1]! * 0.3 + l[2]! * 0.2 + l[3]! * 0.16;
+                const rust = Math.max(0, Math.min(1, (big - 0.53) / 0.07));
+                const rim = Math.max(0, 1 - Math.abs(big - 0.54) / 0.016);
+                const grain = (l[4]! - 0.5) * 0.3 + (l[3]! - 0.5) * 0.22;
+                // Pintura, óxido claro y óxido viejo.
+                const deep = Math.max(0, Math.min(1, (l[2]! * 0.6 + l[1]! * 0.4 - 0.42) * 4));
+                const paint = [70, 78, 78];
+                const red = [mix(84, 50, deep), mix(54, 34, deep), mix(38, 27, deep)];
+                const at = (y * w + c) * 4;
+                for (let k = 0; k < 3; k++) img.data[at + k] = mix(paint[k]!, red[k]!, rust) * (1 + grain) * (1 - rim * 0.45);
+                img.data[at + 3] = 255;
+            }
         }
-        x.globalAlpha = 0.35;
-        for (let i = 0; i < 90; i++) {
+        x.putImageData(img, 0, 0);
+        for (let i = 0; i < 70; i++) {
             const px = (i * 97) % w;
-            const g = x.createLinearGradient(0, (i * 53) % h, 0, ((i * 53) % h) + 130);
-            g.addColorStop(0, 'rgba(98,46,20,.9)');
-            g.addColorStop(1, 'rgba(98,46,20,0)');
+            const top = (i * 53) % h;
+            const g = x.createLinearGradient(0, top, 0, top + 110);
+            g.addColorStop(0, 'rgba(84,42,20,.3)');
+            g.addColorStop(1, 'rgba(84,42,20,0)');
             x.fillStyle = g;
-            x.fillRect(px, (i * 53) % h, 2 + (i % 5), 130);
+            x.fillRect(px, top, 1 + (i % 3), 110);
         }
     });
 
@@ -275,5 +318,53 @@ export const glassTexture = () =>
             g.addColorStop(1, 'rgba(160,150,130,0)');
             x.fillStyle = g;
             x.fillRect(px, y0, 1 + (i % 3), 90);
+        }
+    });
+
+/** Hierro fundido: gris oscuro, con grano y algo de óxido. */
+export const castIron = () =>
+    canvasTexture(256, 256, (x, w, h) => {
+        x.fillStyle = '#4a4b4b';
+        x.fillRect(0, 0, w, h);
+        let s = 43;
+        const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 5200; i++) {
+            x.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,.16)' : 'rgba(190,190,185,.09)';
+            x.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);
+        }
+        grime(x, w, h, 'rgba(92,52,30,.3)', 26, 37);
+    });
+
+/** Cutí a rayas del colchón. */
+export const tickingTexture = () =>
+    canvasTexture(256, 256, (x, w, h) => {
+        x.fillStyle = '#8f8873';
+        x.fillRect(0, 0, w, h);
+        for (let i = 0; i < w; i += 32) {
+            x.fillStyle = 'rgba(38,48,62,.55)';
+            x.fillRect(i + 6, 0, 7, h);
+            x.fillRect(i + 16, 0, 2, h);
+        }
+        grime(x, w, h, 'rgba(70,48,24,.3)', 34, 51);
+    });
+/** Frazada de lana con una guarda. */
+export const blanketTexture = () =>
+    canvasTexture(256, 256, (x, w, h) => {
+        x.fillStyle = '#5c4038';
+        x.fillRect(0, 0, w, h);
+        for (const [y, t, c] of [
+            [24, 26, '#8a7f68'],
+            [58, 8, '#8a7f68'],
+            [190, 8, '#8a7f68'],
+            [206, 26, '#8a7f68']
+        ] as const) {
+            x.fillStyle = c;
+            x.fillRect(0, y, w, t);
+        }
+        let s = 91;
+        const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 9000; i++) {
+            x.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,.13)' : 'rgba(255,240,215,.07)';
+            x.fillRect(rnd() * w, rnd() * h, 1, 2 + rnd() * 3);
         }
     });

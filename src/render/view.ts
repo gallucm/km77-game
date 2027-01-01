@@ -28,7 +28,7 @@ import {
 } from 'three';
 import type { ItemId } from '../rules/draw.ts';
 import { ITEMS } from '../rules/draw.ts';
-import { PLATES, gateOpen, type DocId, type Game } from '../rules/game.ts';
+import { PLATES, gateOpen, type Game } from '../rules/game.ts';
 import { rngFrom } from '../rules/rng.ts';
 import type { PostId } from '../rules/round.ts';
 import { applyBake, buildStatic, hill, type MeshId } from '../world/geometry.ts';
@@ -37,6 +37,7 @@ import type { Assets } from './assets.ts';
 import * as C from './canvases.ts';
 import { buildCar } from './car.ts';
 import { Footprints, MOON, Mist, Motes, Smoke, ringPoint, sky, treeLine } from './effects.ts';
+import { Details, paper, tiled } from './details.ts';
 import { Doors } from './doors.ts';
 import { LampRig } from './lamps.ts';
 import { Materials, ZONE_LIGHT, shared, type Look } from './materials.ts';
@@ -85,6 +86,7 @@ export class View {
     private readonly post: Post | null;
     private readonly mats: Materials;
     private readonly props: Props;
+    private readonly details: Details;
     private readonly prints: Footprints;
     private readonly mist: Mist;
     private readonly motes: Motes;
@@ -142,6 +144,7 @@ export class View {
         renderer.toneMapping = this.post ? LinearToneMapping : ACESFilmicToneMapping;
         this.mats = new Materials(assets, p);
         this.props = new Props(assets, this.mats);
+        this.details = new Details(this.props);
         const fog = new Color(0.016, 0.026, 0.043);
         this.scene.fog = new FogExp2(fog, 0.042);
         this.heaven = sky(fog);
@@ -187,7 +190,15 @@ export class View {
         c.position.set(0, 0, -0.02);
         this.crank.add(c);
         this.crank.position.set(L.HANDWHEEL[0], L.HANDWHEEL[1], L.HANDWHEEL[2] - 0.12);
-        this.scene.add(this.engine, this.fuse, this.crank, this.props.clutter());
+        this.scene.add(
+            this.engine,
+            this.fuse,
+            this.crank,
+            this.details.tools(),
+            this.details.bed(),
+            this.details.crockery(),
+            this.details.jars()
+        );
         this.engine.traverse((o) => (o.castShadow = o.receiveShadow = true));
         this.car = this.buildCar();
 
@@ -229,7 +240,7 @@ export class View {
             valla: { map: img('valla'), relief: 'valla', roughness: 0.92, color: 0xcfcac0 },
             corteza: { map: img('corteza'), relief: 'corteza', roughness: 0.95 },
             cemento: { map: img('camino'), relief: 'camino', roughness: 0.9, color: 0xa9adb0 },
-            hierro: { color: 0x25282b, roughness: 0.5, metalness: 0.55 },
+            hierro: { map: tiled(C.castIron()), roughness: 0.58, metalness: 0.35 },
             oxido: { map: this.rust, roughness: 0.68, metalness: 0.3 },
             tierra: { map: img('camino'), relief: 'camino', roughness: 0.96, color: 0x9a8672 },
             tela: { map: img('tela'), roughness: 1, color: 0xb9b3a0 },
@@ -264,7 +275,7 @@ export class View {
     }
     private rustMap: Texture | null = null;
     private get rust(): Texture {
-        return (this.rustMap ??= C.rustTexture());
+        return (this.rustMap ??= tiled(C.rustTexture()));
     }
 
     private forest() {
@@ -441,24 +452,14 @@ export class View {
         this.gate.position.set(0, 0, 9);
         this.scene.add(this.gate);
 
-        // Panel, eje del seguro, carteles y testigos.
-        const iron = this.props.iron('afuera');
-        const cab = this.add(new BoxGeometry(0.42, 0.56, 0.12), iron);
-        cab.position.set(L.PANEL[0], L.PANEL[1], 8.66);
-        const face = this.add(
-            new PlaneGeometry(0.38, 0.52),
-            this.props.mat('teclado', 'afuera', { map: C.panelTexture(), roughness: 0.6 }),
-            false
-        );
-        face.rotation.y = Math.PI;
-        face.position.set(L.PANEL[0], L.PANEL[1], 8.597);
-        const box = this.add(
-            new BoxGeometry(0.34, 0.4, 0.14),
-            this.props.mat('caja-seguro', 'afuera', { map: this.rust, roughness: 0.6, metalness: 0.3 })
-        );
+        // Panel, caja del seguro, carteles y testigos.
+        const panel = this.details.panel(this.rust);
+        panel.rotation.y = Math.PI;
+        panel.position.set(L.PANEL[0], L.PANEL[1], 8.66);
+        const box = this.details.lockBox(this.rust);
+        box.rotation.y = Math.PI;
         box.position.set(L.HANDWHEEL[0], L.HANDWHEEL[1], 8.64);
-        const axle = this.add(new BoxGeometry(0.045, 0.045, 0.1), this.props.steel('afuera'));
-        axle.position.set(L.HANDWHEEL[0], L.HANDWHEEL[1], 8.54);
+        this.scene.add(panel, box);
         const bar = this.add(new BoxGeometry(0.5, 0.07, 0.07), this.props.steel('afuera'));
         bar.position.set(L.HANDWHEEL[0] + 0.3, L.HANDWHEEL[1], 8.78);
         const sign = this.add(
@@ -467,9 +468,13 @@ export class View {
         );
         sign.position.set(5.5, 1.95, 7.33);
         sign.rotation.y = Math.PI;
+        const signBolts = this.details.screws(1.72, 1.06, 'afuera');
+        signBolts.position.set(5.5, 1.95, 7.303);
+        signBolts.rotation.y = Math.PI;
+        this.scene.add(signBolts);
         const dot = new SphereGeometry(0.035, 12, 8);
         for (const [x, y, z] of [
-            [L.PANEL[0] - 0.14, L.PANEL[1] + 0.33, 8.62],
+            [L.PANEL[0] - 0.14, L.PANEL[1] + 0.355, 8.63],
             [1.9, 3.36, 8.7],
             [-1.9, 3.36, 8.7],
             [L.GENERATOR[0] + 0.28, 1.12, L.GENERATOR[2] - 0.36]
@@ -483,27 +488,54 @@ export class View {
     }
 
     private sheets(): Mesh {
-        const flat = (id: keyof typeof L.SHEETS, map: Texture | null, zone: L.Zone, glow = 0): Mesh => {
-            const s = L.SHEETS[id];
+        const d = this.details;
+        const img = (id: Parameters<Assets['image']>[0]) => this.assets.image(id);
+        const look = (map: Texture | null, glow = 0): Look => ({
             // El papel y la chapa pintada son claros: bajados, no se queman con luz cercana.
-            const look: Look = { map, color: 0xa8a49c, roughness: 0.85, alphaTest: 0.5 };
-            if (glow) Object.assign(look, { emissive: new Color(glow, glow, glow), emissiveMap: map });
-            const m = this.add(new PlaneGeometry(s.w, s.h), this.mats.make(look, { ambient: ZONE_LIGHT[zone] }), false);
-            m.position.set(...s.p);
-            m.rotation.y = s.yaw;
+            map,
+            color: 0xa8a49c,
+            roughness: 0.85,
+            alphaTest: 0.5,
+            ...(glow ? { emissive: new Color(glow, glow, glow), emissiveMap: map } : {})
+        });
+        const place = (id: keyof typeof L.SHEETS, zone: L.Zone, g: BufferGeometry, l: Look, extra: Object3D[] = []): Mesh => {
+            const s = L.SHEETS[id];
+            const m = new Mesh(g, this.mats.make(l, { ambient: ZONE_LIGHT[zone] }));
+            m.castShadow = m.receiveShadow = true;
+            const at = new Group();
+            at.position.set(...s.p);
+            at.rotation.y = s.yaw;
+            at.add(m, ...extra);
+            this.scene.add(at);
             return m;
         };
-        flat('croquis', this.assets.image('croquis'), 'cabana');
-        flat('registro', this.assets.image('registro'), 'cabana');
-        flat('lamina', this.assets.image('lamina'), 'cabana');
-        flat('cartel', C.lockSignTexture(), 'afuera', 0.04);
+        const S = L.SHEETS;
+        const planks = img('valla');
+        // El croquis y el registro son los papeles originales, sin el marco y las tablas que traían pintados.
+        const { croquis, registro, lamina } = S;
+        place('croquis', 'cabana', paper(0.845, 0.635, 0.012, [0.116, 0.884, 0.138, 0.859]).translate(0, 0, -0.008), look(img('croquis')), [
+            d.frame(croquis.w, croquis.h, 'cabana', planks),
+            d.pin(0.004, 0.292, 'cabana')
+        ]);
+        const log: [number, number] = [registro.w * 0.557, registro.h * 0.922];
+        place('registro', 'cabana', paper(...log, 0.012, [0.224, 0.781, 0.031, 0.953]), look(img('registro')), [
+            d.backing(registro.w, registro.h, 'cabana', planks),
+            d.tacks(log[0] / 2 - 0.035, log[1] / 2 - 0.037, 'cabana')
+        ]);
+        place('lamina', 'cabana', paper(lamina.w, lamina.h, 0.008), look(img('lamina')), [d.rods(lamina.w, lamina.h, 'cabana')]);
+        place('cartel', 'afuera', new BoxGeometry(S.cartel.w, S.cartel.h, 0.006), look(C.lockSignTexture(), 0.04), [
+            d.screws(S.cartel.w, S.cartel.h, 'afuera')
+        ]);
+        const plate = img('chapaPosta');
         for (const id of PLATES) {
             const post = id.slice(6) as PostId;
-            this.plates.set(post, flat(id as Extract<DocId, keyof typeof L.SHEETS>, this.assets.image('chapaPosta'), 'afuera', 0.05));
+            const { w, h } = S[id as keyof typeof S];
+            const g = new PlaneGeometry(w, h);
+            this.plates.set(post, place(id as keyof typeof S, 'afuera', g, look(plate, 0.05), [d.rim(w, h, plate)]));
         }
-        const note = flat('hoja', null, 'afuera', 0.06);
-        note.rotation.set(-Math.PI / 2, 0, 0.5);
-        note.position.y = 0.035;
+        const note = place('hoja', 'afuera', paper(S.hoja.w, S.hoja.h, 0.03), look(null, 0.06));
+        note.parent!.rotation.set(-Math.PI / 2, 0, 0.5);
+        note.parent!.position.y = 0.035;
         return note;
     }
 
@@ -561,23 +593,7 @@ export class View {
             key.rotation.set(0, place.yaw, 0);
             key.translateZ(0.035);
             key.rotateZ(-Math.PI / 2);
-            const board = new Group();
-            const pale = this.props.mat('tablita', zone, {
-                map: this.assets.image('marco'),
-                color: 0xffe9c4,
-                emissive: new Color(0x2a2013),
-                roughness: 0.8
-            });
-            const back = new Mesh(new BoxGeometry(0.19, 0.34, 0.022), pale);
-            board.add(back);
-            if (place.on === 'mueble') {
-                const base = new Mesh(new BoxGeometry(0.24, 0.025, 0.14), pale);
-                base.position.y = -0.18;
-                board.add(base);
-            }
-            const peg = new Mesh(new BoxGeometry(0.016, 0.016, 0.06), this.props.iron(zone));
-            peg.position.set(0, 0.115, 0.03);
-            board.add(peg);
+            const board = this.details.hook(place.on === 'mueble', zone, this.assets.image('marco'));
             board.position.set(...place.p);
             board.rotation.y = place.yaw;
             this.scene.add(key, board);

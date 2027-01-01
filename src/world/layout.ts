@@ -219,6 +219,8 @@ legs(-4, -3.3, -10.1, -9, F, F + 0.74);
 span(3.3, 4, F, F + 0.9, -9.8, -8.2, 'marco');
 span(3.25, 4, F + 0.9, F + 0.95, -9.85, -8.15, 'marco');
 for (const z of [-9.38, -8.62]) for (const y of [0.25, 0.65]) span(3.27, 3.31, F + y - 0.16, F + y + 0.16, z - 0.33, z + 0.33, 'interior');
+for (const z of [-9.38, -8.62])
+    for (const y of [0.25, 0.65]) span(3.235, 3.27, F + y - 0.012, F + y + 0.012, z - 0.07, z + 0.07, 'hierro', { hard: false });
 // Mesa con dos bancos.
 span(-1, 0.55, F + 0.72, F + 0.78, -11.1, -10.1, 'marco');
 legs(-0.95, 0.5, -11.05, -10.15, F, F + 0.72);
@@ -229,12 +231,42 @@ for (const z of [-11.55, -9.65]) {
 // Catre.
 span(-4, -3.05, F + 0.28, F + 0.36, -14.95, -12.95, 'marco');
 legs(-4, -3.05, -14.95, -12.95, F, F + 0.5);
-span(-3.97, -3.08, F + 0.36, F + 0.5, -14.9, -13, 'tela');
-span(-3.9, -3.15, F + 0.5, F + 0.6, -14.85, -14.45, 'tela');
+// Cabecera de tablas; el colchón y la frazada van en details.ts.
+for (const y of [0.55, 0.72]) span(-3.98, -3.07, F + y, F + y + 0.13, -14.95, -14.92, 'marco');
+for (const x of [-3.95, -3.1]) span(x - 0.035, x + 0.035, F + 0.5, F + 0.92, -14.96, -14.89, 'marco');
 // Cocina a leña y caño.
 span(-1.1, -0.2, F, F + 0.1, -15, -14.3, 'piedra');
-span(-1, -0.3, F + 0.1, F + 0.85, -14.95, -14.4, 'hierro');
-cyl([-0.65, 1.95, -14.75], 0.14, 1.9, 'hierro', { hard: false });
+const iron = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
+    span(x0, x1, F + y0, F + y1, z0, z1, 'hierro', { hard: false });
+span(-0.98, -0.32, F + 0.24, F + 0.82, -14.93, -14.42, 'hierro');
+iron(-1.01, -0.29, 0.2, 0.25, -14.96, -14.39);
+iron(-1.04, -0.26, 0.81, 0.85, -14.97, -14.36);
+for (const x of [-0.95, -0.35]) for (const z of [-14.89, -14.46]) iron(x - 0.03, x + 0.03, 0.1, 0.2, z - 0.03, z + 0.03);
+// Puerta del fuego a la izquierda, horno a la derecha y cenicero abajo.
+iron(-0.95, -0.69, 0.44, 0.76, -14.42, -14.395);
+iron(-0.92, -0.72, 0.53, 0.72, -14.395, -14.385);
+iron(-0.64, -0.35, 0.3, 0.76, -14.42, -14.395);
+iron(-0.61, -0.38, 0.34, 0.72, -14.395, -14.385);
+iron(-0.95, -0.69, 0.28, 0.4, -14.42, -14.395);
+for (let i = 0; i < 4; i++) iron(-0.9 + i * 0.05, -0.875 + i * 0.05, 0.465, 0.505, -14.397, -14.388);
+for (const [x0, x1, y] of [
+    [-0.74, -0.71, 0.6],
+    [-0.6, -0.39, 0.67],
+    [-0.87, -0.77, 0.34]
+] as const)
+    iron(x0, x1, y - 0.01, y + 0.012, -14.385, -14.35);
+iron(-1.04, -0.26, 0.77, 0.79, -14.35, -14.33);
+for (const x of [-1.02, -0.28]) iron(x - 0.01, x + 0.01, 0.77, 0.79, -14.42, -14.34);
+// Hornallas y caño con sus uniones.
+for (const [x, z, d] of [
+    [-0.82, -14.56, 0.24],
+    [-0.47, -14.62, 0.2]
+] as const) {
+    cyl([x, F + 0.852, z], d, 0.012, 'hierro', { hard: false });
+    cyl([x, F + 0.86, z], d * 0.55, 0.01, 'hierro', { hard: false });
+}
+cyl([-0.65, 1.95, -14.82], 0.14, 1.9, 'hierro', { hard: false });
+for (const y of [1.0, 1.65, 2.35]) cyl([-0.65, y, -14.82], 0.16, 0.04, 'hierro', { hard: false });
 // Baranda de la compuerta.
 for (const x of [HATCH.x0 - 0.05, HATCH.x1 + 0.05]) {
     span(x - 0.035, x + 0.035, F + 0.82, F + 0.9, HATCH.z0 - 0.08, HATCH.z1, 'marco');
@@ -290,6 +322,14 @@ crate([0.2, B.floor, -19.55], [0.9, 0.6, 0.55]);
 crate([3.15, B.floor, -19.75], [0.45, 0.42, 0.45]);
 crate([2.5, B.floor, -17.2], [0.6, 0.5, 0.6]);
 span(3.78, 3.9, B.floor + 1, B.floor + 1.75, -18.1, -17.5, 'oxido');
+// Puerta, bisagras, palanca y caños del tablero viejo.
+const fuse = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: MatId = 'hierro') =>
+    span(x0, x1, B.floor + y0, B.floor + y1, z0, z1, m, { hard: false });
+fuse(3.765, 3.78, 1.04, 1.71, -18.06, -17.54, 'oxido');
+for (const y of [1.16, 1.53]) fuse(3.755, 3.78, y, y + 0.07, -17.56, -17.53);
+fuse(3.745, 3.765, 1.33, 1.42, -18.02, -17.99);
+fuse(3.82, 3.86, 1.75, 2.3, -17.7, -17.66);
+fuse(3.82, 3.86, 1.75, 2.3, -17.95, -17.91);
 
 // --- Cobertizo ----------------------------------------------------------
 const S = SHED;
