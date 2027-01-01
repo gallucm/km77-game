@@ -28,3 +28,10 @@ Sin backend ni React: el proyecto es TypeScript y Three.js en el navegador. El r
 ## Commits, ramas y PRs
 
 Anteponer `feature/{descripcion-de-la-feature}` en ramas, mensajes de commit y títulos de PR, también en correcciones y tareas de mantenimiento. Ejemplo: `feature/fix-grass-load: corregir la carga del pasto`. Esta regla reemplaza a los commits convencionales.
+
+Cada pedido de Cristian sigue siempre este camino:
+
+1. Rama nueva desde `development`, con el nombre `feature/descripcion-de-la-feature`.
+2. Un commit por ajuste, ni muy chico ni muy grande: tiene que tener sentido por sí solo.
+3. Al terminar todo el pedido, avisarle y darle una vista privada (`npm run build:vista`) para que lo pruebe. Sin PR todavía.
+4. Cuando diga «Subilo!»: PR de la rama a `development` y merge; después PR de `development` a `main` y merge.
