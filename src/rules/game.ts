@@ -1,0 +1,370 @@
+// Las reglas de la partida. No conoce la imagen, el sonido ni la interfaz.
+import { areaOf, codeOf, drawNight, type Draw, type HiddenId, type ItemId } from './draw.ts';
+import type { PostId } from './round.ts';
+import * as T from './texts.ts';
+
+export type PlateId = `placa-${PostId}`;
+export type PaperId = 'croquis' | 'hoja' | 'registro';
+export type DocId = PlateId | PaperId | 'lamina' | 'cartel';
+export type DoorId = 'cabana' | 'cobertizo' | 'sotano';
+export type TargetId = DocId | ItemId | 'panel' | 'seguro' | 'generador' | 'puerta-cabana' | 'puerta-cobertizo' | 'puerta-sotano';
+export type CheckpointId = 'porton' | 'cabana' | 'cobertizo' | 'sotano' | 'patio';
+export type EventId = 'auto' | 'regreso';
+export type LampId = string;
+
+export const PLATES: readonly PlateId[] = ['placa-entrada', 'placa-luz', 'placa-maquina', 'placa-agua'];
+export const PAPERS: readonly PaperId[] = ['croquis', 'hoja', 'registro'];
+export const plateOf = (post: PostId): PlateId => `placa-${post}`;
+/** Segundos que el panel queda apagado después de un error. */
+export const PANEL_REST = 6;
+
+export interface Game {
+    night: string;
+    draw: Draw;
+    taken: ItemId[];
+    used: ItemId[];
+    doors: DoorId[];
+    fuse: boolean;
+    fuel: boolean;
+    power: boolean;
+    crank: boolean;
+    lockFree: boolean;
+    codeOk: boolean;
+    escaped: boolean;
+    /** Todo lo que ya se leyó o examinó. */
+    seen: TargetId[];
+    events: EventId[];
+    /** Faroles del camino que ya se apagaron. */
+    lampsOut: LampId[];
+    notepad: PostId[];
+    /** Hora de salida de la partida anterior, si hubo. */
+    lastExit: string | null;
+    time: number;
+    lastAdvance: number;
+    panelRest: number;
+    checkpoint: CheckpointId;
+}
+
+export type Effect =
+    | 'puerta'
+    | 'candado'
+    | 'compuerta'
+    | 'recoger'
+    | 'fusible'
+    | 'nafta'
+    | 'arranque'
+    | 'no-arranca'
+    | 'colocar-manivela'
+    | 'girar-manivela'
+    | 'traba'
+    | 'codigo-bien'
+    | 'codigo-mal'
+    | 'papel';
+
+export interface Outcome {
+    text?: string;
+    effect?: Effect;
+    /** Abrir este papel o placa. */
+    read?: DocId;
+    /** Abrir el panel del portón. */
+    panel?: true;
+    /** Abrir la mochila para elegir qué probar acá. */
+    choose?: TargetId;
+    /** Esta acción abrió el portón. */
+    opened?: true;
+    /** La partida cambió y hay que guardarla. */
+    changed?: true;
+}
+
+export function newGame(night: string, lastExit: string | null = null): Game {
+    const draw = drawNight(night);
+    return {
+        night,
+        draw,
+        taken: [],
+        used: [],
+        doors: [],
+        fuse: false,
+        fuel: false,
+        power: false,
+        crank: false,
+        lockFree: false,
+        codeOk: false,
+        escaped: false,
+        seen: [],
+        events: [],
+        lampsOut: [],
+        notepad: [...draw.mixed],
+        lastExit,
+        time: 0,
+        lastAdvance: 0,
+        panelRest: 0,
+        checkpoint: 'porton'
+    };
+}
+
+export const gateOpen = (g: Game) => g.power && g.lockFree && g.codeOk;
+export const bag = (g: Game) => g.taken.filter((i) => !g.used.includes(i));
+export const hasSeen = (g: Game, id: TargetId) => g.seen.includes(id);
+
+/** Hora del juego: 23:47 más lo que lleva la partida. */
+export function clock(seconds: number): string {
+    const m = (23 * 60 + 47 + Math.floor(Math.max(0, seconds) / 60)) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+function advance(g: Game, checkpoint?: CheckpointId): void {
+    g.lastAdvance = g.time;
+    if (checkpoint) g.checkpoint = checkpoint;
+}
+
+/** Marca algo como visto. Devuelve si era la primera vez. */
+export function see(g: Game, id: TargetId): boolean {
+    if (hasSeen(g, id)) return false;
+    g.seen.push(id);
+    advance(g);
+    return true;
+}
+
+export function once(g: Game, id: EventId): boolean {
+    if (g.events.includes(id)) return false;
+    g.events.push(id);
+    return true;
+}
+
+export function lampOut(g: Game, id: LampId): boolean {
+    if (!g.power || g.lampsOut.includes(id)) return false;
+    g.lampsOut.push(id);
+    return true;
+}
+
+const KEY_DOOR = { 'llave-cobertizo': 'cobertizo', 'llave-sotano': 'sotano' } as const;
+
+/** ¿Está a la vista y del lado de acá de una puerta cerrada? */
+export function reachable(g: Game, id: TargetId): boolean {
+    const inCabin = g.doors.includes('cabana');
+    const inShed = g.doors.includes('cobertizo');
+    const inBasement = g.doors.includes('sotano');
+    switch (id) {
+        case 'croquis':
+        case 'registro':
+        case 'lamina':
+        case 'puerta-sotano':
+            return inCabin;
+        case 'generador':
+            return inShed;
+        case 'llave-cobertizo':
+        case 'llave-sotano':
+            return !g.taken.includes(id) && (g.draw.keys[id].startsWith('afuera') || inCabin);
+        case 'fusible':
+        case 'bidon':
+        case 'manivela': {
+            if (g.taken.includes(id)) return false;
+            const area = areaOf(g.draw.hidden[id]);
+            return area === 'patio' || (area === 'cobertizo' ? inShed : inBasement);
+        }
+        default:
+            return true;
+    }
+}
+
+function openDoor(g: Game, door: DoorId): Outcome {
+    if (g.doors.includes(door)) return {};
+    if (door === 'sotano' && !g.doors.includes('cabana')) return {};
+    g.doors.push(door);
+    advance(g, door);
+    const effect = door === 'cabana' ? 'puerta' : door === 'cobertizo' ? 'candado' : 'compuerta';
+    return { effect, changed: true };
+}
+
+function locked(g: Game, target: TargetId, text: string): Outcome {
+    const first = see(g, target);
+    const out: Outcome = bag(g).length ? { text, choose: target } : { text };
+    if (first) out.changed = true;
+    return out;
+}
+
+function openedNow(g: Game, out: Outcome): Outcome {
+    if (gateOpen(g)) out.opened = true;
+    return out;
+}
+
+/** Apretar E sobre algo. */
+export function interact(g: Game, id: TargetId): Outcome {
+    if (g.escaped || !reachable(g, id)) return {};
+    if (id.startsWith('placa-') || id === 'croquis' || id === 'hoja' || id === 'registro') {
+        const doc = id as DocId;
+        const first = see(g, doc);
+        if (first && (id === 'croquis' || id === 'registro')) g.checkpoint = 'cabana';
+        return first ? { read: doc, effect: 'papel', changed: true } : { read: doc, effect: 'papel' };
+    }
+    switch (id) {
+        case 'lamina':
+        case 'cartel':
+            return { read: id, effect: 'papel' };
+        case 'puerta-cabana':
+            return openDoor(g, 'cabana');
+        case 'puerta-cobertizo':
+            return g.doors.includes('cobertizo') ? {} : locked(g, id, T.SHED_LOCKED);
+        case 'puerta-sotano':
+            return g.doors.includes('sotano') ? {} : locked(g, id, T.HATCH_LOCKED);
+        case 'llave-cobertizo':
+        case 'llave-sotano':
+        case 'fusible':
+        case 'bidon':
+        case 'manivela':
+            return take(g, id);
+        case 'generador':
+            return startGenerator(g);
+        case 'seguro':
+            return useLock(g);
+        case 'panel': {
+            const first = see(g, id);
+            return first ? { panel: true, changed: true } : { panel: true };
+        }
+    }
+    return {};
+}
+
+function take(g: Game, id: ItemId): Outcome {
+    g.taken.push(id);
+    const inHouse = id in KEY_DOOR && !g.draw.keys[id as keyof typeof KEY_DOOR].startsWith('afuera');
+    const area = id in KEY_DOOR ? 'patio' : areaOf(g.draw.hidden[id as HiddenId]);
+    advance(g, inHouse ? 'cabana' : area);
+    return { text: T.taken(id), effect: 'recoger', changed: true };
+}
+
+function startGenerator(g: Game): Outcome {
+    if (g.power) return { text: T.GENERATOR_ON };
+    if (g.fuse && g.fuel) {
+        g.power = true;
+        g.seen.includes('generador') || g.seen.push('generador');
+        advance(g, 'cobertizo');
+        return openedNow(g, { text: T.POWER_ON, effect: 'arranque', changed: true });
+    }
+    const text = !g.fuse && !g.fuel ? T.NO_START_BOTH : g.fuse ? T.NO_START_FUEL : T.NO_START_FUSE;
+    return { ...locked(g, 'generador', text), effect: 'no-arranca' };
+}
+
+function useLock(g: Game): Outcome {
+    if (g.lockFree) return { text: T.LOCK_DONE };
+    if (!g.crank) return locked(g, 'seguro', T.LOCK_STUCK);
+    g.lockFree = true;
+    advance(g, 'porton');
+    return openedNow(g, { text: T.LOCK_FREED, effect: 'girar-manivela', changed: true });
+}
+
+/** Probar un objeto de la mochila en un lugar. Equivocarse no tiene castigo. */
+export function useItem(g: Game, item: ItemId, target: TargetId): Outcome {
+    if (g.escaped || !bag(g).includes(item) || !reachable(g, target)) return {};
+    const spend = (out: Outcome, at?: CheckpointId): Outcome => {
+        g.used.push(item);
+        advance(g, at);
+        return { ...out, changed: true };
+    };
+    if (item === 'llave-cobertizo' && target === 'puerta-cobertizo') {
+        return spend({ ...openDoor(g, 'cobertizo'), text: T.SHED_OPEN });
+    }
+    if (item === 'llave-sotano' && target === 'puerta-sotano') {
+        return spend({ ...openDoor(g, 'sotano'), text: T.HATCH_OPEN });
+    }
+    if (item === 'fusible' && target === 'generador') {
+        g.fuse = true;
+        return spend({ text: T.FUSE_IN, effect: 'fusible' }, 'cobertizo');
+    }
+    if (item === 'bidon' && target === 'generador') {
+        g.fuel = true;
+        return spend({ text: T.FUEL_IN, effect: 'nafta' }, 'cobertizo');
+    }
+    if (item === 'manivela' && target === 'seguro') {
+        g.crank = true;
+        return spend({ text: T.CRANK_IN, effect: 'colocar-manivela' }, 'porton');
+    }
+    return { text: T.WRONG_ITEM };
+}
+
+export type PanelState = 'sin-energia' | 'descanso' | 'pide' | 'aceptado' | 'abierto';
+export function panelState(g: Game): PanelState {
+    if (!g.power) return 'sin-energia';
+    if (gateOpen(g)) return 'abierto';
+    if (g.codeOk) return 'aceptado';
+    return g.panelRest > 0 ? 'descanso' : 'pide';
+}
+
+export function tryCode(g: Game, code: string): Outcome {
+    if (panelState(g) !== 'pide' || !/^\d{4}$/.test(code)) return {};
+    if (code !== codeOf(g.draw)) {
+        g.panelRest = PANEL_REST;
+        return { text: T.CODE_BAD, effect: 'codigo-mal', changed: true };
+    }
+    g.codeOk = true;
+    advance(g, 'porton');
+    const text = g.lockFree ? T.GATE_OPENS : T.CODE_OK_LOCKED;
+    return openedNow(g, { text, effect: 'codigo-bien', changed: true });
+}
+
+export function swapNotes(g: Game, i: number, j: number): void {
+    const n = g.notepad;
+    if (n[i] && n[j]) [n[i], n[j]] = [n[j], n[i]];
+}
+
+/** El anotador aparece con la primera pista de la clave. */
+export const notepadReady = (g: Game) =>
+    g.seen.some((id) => id.startsWith('placa-') || id === 'panel' || id === 'hoja' || id === 'registro' || id === 'croquis');
+
+export function tick(g: Game, dt: number): void {
+    if (g.escaped) return;
+    g.time += dt;
+    g.panelRest = Math.max(0, g.panelRest - dt);
+}
+
+export function cross(g: Game): boolean {
+    if (!gateOpen(g) || g.escaped) return false;
+    g.escaped = true;
+    return true;
+}
+
+export interface Hurdle {
+    text: string;
+    done: boolean;
+}
+/** El objetivo suma cada traba recién cuando se la examina. */
+export function objective(g: Game): { text: string; hurdles: Hurdle[] } {
+    if (gateOpen(g)) return { text: T.GOAL_CROSS, hurdles: [] };
+    const hurdles: Hurdle[] = [];
+    if (hasSeen(g, 'panel') || g.power) {
+        hurdles.push({ text: g.power ? 'con corriente' : 'sin corriente', done: g.power });
+    }
+    if (hasSeen(g, 'seguro') || g.crank) {
+        hurdles.push({ text: g.lockFree ? 'seguro liberado' : 'seguro puesto', done: g.lockFree });
+    }
+    if (hasSeen(g, 'panel')) {
+        hurdles.push({ text: g.codeOk ? 'clave aceptada' : 'falta la clave', done: g.codeOk });
+    }
+    return { text: T.GOAL_OPEN, hurdles };
+}
+
+/**
+ * Qué falta ahora mismo, para el farol que titila. Nunca se le dice a quien juega:
+ * el mundo lo usa solo para elegir un farol cercano.
+ */
+export function nextNeed(g: Game): TargetId | null {
+    if (g.escaped || gateOpen(g)) return null;
+    const need: TargetId[] = [];
+    if (!hasSeen(g, 'panel')) need.push('panel');
+    if (!g.doors.includes('cabana')) need.push('puerta-cabana');
+    for (const key of ['llave-cobertizo', 'llave-sotano'] as const) {
+        if (!g.taken.includes(key)) need.push(key);
+        else if (!g.used.includes(key)) need.push(`puerta-${KEY_DOOR[key]}`);
+    }
+    for (const id of ['fusible', 'bidon', 'manivela'] as const) {
+        if (!g.taken.includes(id)) need.push(id);
+    }
+    if (!g.lockFree) need.push('seguro');
+    if (!g.power) need.push('generador');
+    if (!g.codeOk) {
+        for (const id of [...PLATES, ...PAPERS]) if (!hasSeen(g, id)) need.push(id);
+        need.push('panel');
+    }
+    return need.find((id) => reachable(g, id)) ?? null;
+}

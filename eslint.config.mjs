@@ -1,12 +1,10 @@
-import typescriptConfig from '@playcanvas/eslint-config/typescript';
+import js from '@eslint/js';
+import ts from 'typescript-eslint';
 
-export default [
-    { ignores: ['.claude'] },
-    ...typescriptConfig,
-    {
-        // Los generadores de assets se corren a mano, con el driver del navegador instalado en el momento:
-        // npm install --no-save @playwright/test@1.65.0
-        files: ['scripts/generate-*.mjs'],
-        rules: { 'import-x/no-unresolved': ['error', { ignore: ['^@playwright/test$'] }] }
+export default ts.config({ ignores: ['dist', 'node_modules'] }, js.configs.recommended, ...ts.configs.recommended, {
+    rules: {
+        '@typescript-eslint/no-non-null-assertion': 'off',
+        '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true, varsIgnorePattern: '^_', argsIgnorePattern: '^_' }],
+        '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }]
     }
-];
+});
