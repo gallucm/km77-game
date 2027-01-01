@@ -3,7 +3,6 @@ import {
     ACESFilmicToneMapping,
     BoxGeometry,
     Color,
-    CylinderGeometry,
     DirectionalLight,
     DoubleSide,
     FogExp2,
@@ -36,6 +35,7 @@ import { applyBake, buildStatic, hill, type MeshId } from '../world/geometry.ts'
 import * as L from '../world/layout.ts';
 import type { Assets } from './assets.ts';
 import * as C from './canvases.ts';
+import { buildCar } from './car.ts';
 import { Footprints, MOON, Mist, Motes, Smoke, ringPoint, sky, treeLine } from './effects.ts';
 import { LampRig } from './lamps.ts';
 import { Materials, ZONE_LIGHT, shared, type Look } from './materials.ts';
@@ -45,6 +45,8 @@ import { PRESETS, type Preset, type Quality } from './quality.ts';
 
 const GATE_RISE = 2.45;
 const GATE_H = 2.95;
+/** La luz cae menos que en la realidad: alcanza lejos sin quemar lo que está cerca. */
+const FLASH = { power: 21, decay: 0.85, near: 2.6, floor: 0.2 };
 
 interface Hinge {
     o: Object3D;
@@ -62,7 +64,7 @@ export interface Pose {
     pitch: number;
     bob: number;
     roll?: number;
-    /** Metros libres delante de los ojos: la mano se recoge contra una pared. */
+    /** Metros libres delante de los ojos: la mano se recoge contra una pared y el haz baja. */
     clear?: number;
 }
 
@@ -86,7 +88,7 @@ export class View {
     private readonly motes: Motes;
     private readonly smoke: Smoke;
     private readonly sun = new DirectionalLight(0x9fc0ff, 1.15);
-    private readonly flash = new SpotLight(0xfff0d2, 0, 26, 0.5, 0.55, 1.5);
+    private readonly flash = new SpotLight(0xfff0d2, 0, 26, 0.5, 0.55, FLASH.decay);
     private readonly flashRig = new Group();
     private readonly hand: Group;
     private readonly heaven;
@@ -108,6 +110,7 @@ export class View {
     private readonly engine: Object3D;
     private readonly car: Group;
     private readonly carLight;
+    private readonly carBeam;
     private drawn = '';
     private flashLevel = 0;
     flashOn = false;
@@ -160,7 +163,8 @@ export class View {
         this.forest();
         this.grass();
         this.lamps = new LampRig(this.scene, p, this.props);
-        this.carLight = this.lamps.addMoving('auto', 0xff1a0a, 5, 9);
+        this.carLight = this.lamps.addMoving('auto', 0xff1a0a, 4, 9);
+        this.carBeam = this.lamps.addMoving('auto-faros', 0xffe3b4, 26, 15);
         this.prints = new Footprints(this.scene, this.mats, p);
         this.mist = new Mist(this.scene, p.mist);
         this.motes = new Motes(this.scene, p);
@@ -521,7 +525,8 @@ export class View {
     private sheets(): Mesh {
         const flat = (id: keyof typeof L.SHEETS, map: Texture | null, zone: L.Zone, glow = 0): Mesh => {
             const s = L.SHEETS[id];
-            const look: Look = { map, roughness: 0.85, alphaTest: 0.5 };
+            // El papel y la chapa pintada son claros: bajados, no se queman con luz cercana.
+            const look: Look = { map, color: 0xa8a49c, roughness: 0.85, alphaTest: 0.5 };
             if (glow) Object.assign(look, { emissive: new Color(glow, glow, glow), emissiveMap: map });
             const m = this.add(new PlaneGeometry(s.w, s.h), this.mats.make(look, { ambient: ZONE_LIGHT[zone] }), false);
             m.position.set(...s.p);
@@ -543,37 +548,12 @@ export class View {
     }
 
     private buildCar(): Group {
-        const g = new Group();
-        const body = this.props.mat('auto', 'afuera', { color: 0x07080a, roughness: 0.35, metalness: 0.4 });
-        for (const [w, h, d, y, z] of [
-            [1.72, 0.62, 4.1, 0.62, 0],
-            [1.46, 0.5, 2.1, 1.16, -0.1]
-        ] as const) {
-            const m = new Mesh(new BoxGeometry(w, h, d), body);
-            m.position.set(0, y, z);
-            g.add(m);
-        }
-        for (const x of [-0.78, 0.78]) {
-            for (const z of [-1.3, 1.3]) {
-                const w = new Mesh(
-                    new CylinderGeometry(0.33, 0.33, 0.2, 18).rotateZ(Math.PI / 2),
-                    this.props.mat('goma', 'afuera', { color: 0x040404, roughness: 0.9 })
-                );
-                w.position.set(x, 0.33, z);
-                g.add(w);
-            }
-        }
-        for (const s of [-1, 1]) {
-            const m = new Mesh(
-                new BoxGeometry(0.34, 0.14, 0.04),
-                new MeshBasicMaterial({ color: new Color(this.post ? 9 : 1.4, 0.12, 0.05) })
-            );
-            m.position.set(s * 0.62, 0.76, -2.06);
-            g.add(m);
-        }
-        g.visible = false;
-        this.scene.add(g);
-        return g;
+        const { car, wheels, radius } = buildCar(this.props, !!this.post);
+        this.wheels = wheels;
+        this.wheelRadius = radius;
+        car.visible = false;
+        this.scene.add(car);
+        return car;
     }
 
     // --- Estado ----------------------------------------------------------
@@ -676,10 +656,20 @@ export class View {
         const on = t !== null && t < 11;
         this.car.visible = on;
         this.carLight.goal = on ? Math.max(0, 1 - t / 9) : 0;
+        this.carBeam.goal = on ? 1 : 0;
         if (!on) return;
         const z = 13.4 + Math.max(0, t - 0.8) ** 1.75 * 0.78;
         this.car.position.set(0.2, hill(0, z), z);
-        this.carLight.p.set(0.2, 0.8, z - 2.6);
+        // Se hamaca un poco al arrancar y en los pozos.
+        const speed = t > 0.8 ? Math.min(1, (t - 0.8) / 3) : 0;
+        this.car.rotation.set(
+            -0.012 * Math.sin(Math.min(1, speed * 2) * Math.PI) + Math.sin(z * 2.1) * 0.006 * speed,
+            0,
+            Math.sin(z * 1.3) * 0.009 * speed
+        );
+        for (const w of this.wheels) w.rotation.x = (z - 13.4) / this.wheelRadius;
+        this.carLight.p.set(0.2, 0.8, z - 2.9);
+        this.carBeam.p.set(0.2, 1.1, z + 5);
         this.gateSpeed = 0.55;
         this.gateY = Math.max(0, GATE_RISE - Math.max(0, t - 1.6) * 0.62);
     }
@@ -797,7 +787,10 @@ export class View {
 
         this.flashLevel += ((this.flashOn ? 1 : 0) - this.flashLevel) * Math.min(1, dt * 22);
         if (this.flashLevel < 0.01) this.flashLevel = 0;
-        this.flash.intensity = this.flashLevel * 120;
+        // Cerca de algo el haz baja, como el ojo que se acostumbra.
+        const close = Math.max(FLASH.floor, Math.min(1, (pose.clear ?? 9) / FLASH.near));
+        this.glare += (close - this.glare) * Math.min(1, dt * 7);
+        this.flash.intensity = this.flashLevel * FLASH.power * this.glare;
         this.flash.shadow.autoUpdate = false;
         if (this.flashLevel > 0 && (this.quality !== 'baja' || (this.odd = !this.odd))) this.flash.shadow.needsUpdate = true;
         this.hand.visible = this.flashOn;
@@ -808,6 +801,10 @@ export class View {
         this.tuck += (Math.max(0, 0.95 - (pose.clear ?? 9)) - this.tuck) * Math.min(1, dt * 14);
         this.flashRig.position.copy(eye).add(new Vector3(0, -this.tuck * 0.12, this.tuck).applyQuaternion(q));
         this.hand.position.set(Math.cos(pose.bob) * 0.006, Math.abs(Math.sin(pose.bob)) * -0.008, 0);
+        // El haz apunta a lo que se mira, también de cerca: la mano está corrida a la derecha.
+        const reach = Math.max(0.5, Math.min(7, pose.clear ?? 9)) + this.tuck;
+        this.aimAt += (reach - this.aimAt) * Math.min(1, dt * 10);
+        this.flash.target.position.set(0, 0, -this.aimAt);
         this.flashRig.updateMatrixWorld();
 
         this.lamps.update(dt, this.time, eye, zone, cabinOpen);
@@ -833,6 +830,10 @@ export class View {
             this.renderer.render(this.scene, cam);
         }
     }
+    private wheels: Mesh[] = [];
+    private wheelRadius = 1;
+    private glare = 1;
+    private aimAt = 7;
     private tuck = 0;
     private wasMoving = false;
     private odd = false;

@@ -202,7 +202,7 @@ export class Screens {
                 { class: 'teclas' },
                 ...row('W A S D', 'Caminar'),
                 ...row('Mouse', 'Mirar'),
-                ...row('Shift', 'Correr'),
+                ...row('Shift', 'Correr, manteniendo apretado'),
                 ...row('E', 'Leer, agarrar, usar'),
                 ...row('F', 'Linterna'),
                 ...row('Tab', 'Mochila y pistas'),

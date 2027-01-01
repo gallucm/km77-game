@@ -272,6 +272,11 @@ export class Sound {
         }
     }
 
+    /** Jadeo: entra y sale el aire. `k` de 0 a 1, cuánto falta. */
+    pant(k: number) {
+        this.burst({ len: 0.26, freq: 1250, to: 1700, vol: 0.035 * k, q: 1.1 });
+        this.burst({ at: 0.36, len: 0.34, freq: 950, to: 560, vol: 0.05 * k, q: 1 });
+    }
     step(surface: 'tierra' | 'madera' | 'piedra', run: boolean) {
         const v = run ? 1.25 : 1;
         const r = 0.9 + Math.random() * 0.25;

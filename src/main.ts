@@ -6,6 +6,7 @@ import { View, createRenderer, type Pose } from './render/view.ts';
 import * as R from './rules/game.ts';
 import { newNight } from './rules/rng.ts';
 import * as S from './rules/save.ts';
+import { breathe, fresh } from './rules/stamina.ts';
 import * as T from './rules/texts.ts';
 import { loadSettings, openStore, saveSettings, type Settings } from './settings.ts';
 import { el } from './ui/dom.ts';
@@ -39,6 +40,8 @@ let saveWarned = false;
 
 const body = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bob: 0, stride: 0, left: true, view: 0 };
 const keys = new Set<string>();
+let air = fresh();
+let pantAt = 0;
 /** Segundos desde que arranca el auto, o -1. */
 let carTime = -1;
 /** Cuenta atrás del golpe al volver al portón, o -1. */
@@ -53,7 +56,9 @@ const torch = el('p', { class: 'linterna' });
 const toasts = el('div', { class: 'avisos', role: 'status', 'aria-live': 'polite' });
 const resume = el('p', { class: 'retomar', hidden: true });
 const marks = new Map<R.TargetId, HTMLElement>();
-hud.append(goalBox, cross, action, torch, toasts, resume);
+const breathFill = el('i', {});
+const breathBar = el('div', { class: 'aire', 'aria-hidden': 'true' }, breathFill);
+hud.append(goalBox, cross, action, torch, toasts, resume, breathBar);
 
 function say(text: string, caption = false) {
     if (caption && !settings.captions) return;
@@ -278,6 +283,7 @@ function refresh(instant: boolean) {
     drawGoal();
 }
 function place(at: { p: L.V3; yaw: number }) {
+    air = fresh();
     Object.assign(body, { x: at.p[0], y: at.p[1], z: at.p[2], view: at.p[1], yaw: at.yaw, pitch: 0 });
 }
 
@@ -439,11 +445,12 @@ function move(dt: number) {
     let fx = Number(key('KeyD', 'ArrowRight')) - Number(key('KeyA', 'ArrowLeft'));
     let fz = Number(key('KeyS', 'ArrowDown')) - Number(key('KeyW', 'ArrowUp'));
     const len = Math.hypot(fx, fz);
-    const run = key('ShiftLeft', 'ShiftRight');
+    const run = breathe(air, len > 0 && key('ShiftLeft', 'ShiftRight'), dt);
+    drawAir(dt);
     if (len) {
         fx /= len;
         fz /= len;
-        const v = (run ? 4 : 2.75) * dt;
+        const v = (run ? 4.5 : 2.75) * dt;
         const [s, c] = [Math.sin(body.yaw), Math.cos(body.yaw)];
         const [x, z] = [body.x, body.z];
         walk(body, (fx * c + fz * s) * v, (fz * c - fx * s) * v, walls, g.doors.includes('sotano'));
@@ -461,6 +468,17 @@ function move(dt: number) {
     }
     // El ojo sigue al piso con suavidad en escalones.
     body.view += (body.y - body.view) * Math.min(1, dt * 11);
+}
+
+function drawAir(dt: number) {
+    breathBar.classList.toggle('visible', air.level < 1);
+    breathBar.classList.toggle('agotado', air.spent);
+    breathFill.style.transform = `scaleX(${air.level.toFixed(3)})`;
+    pantAt -= dt;
+    if (air.level < 0.4 && pantAt <= 0) {
+        sound.pant(1 - air.level);
+        pantAt = 0.75 + air.level;
+    }
 }
 
 function tension(dt: number) {
@@ -544,7 +562,10 @@ function ahead(): number {
     const c = Math.cos(body.pitch);
     const dir: L.V3 = [-Math.sin(body.yaw) * c, Math.sin(body.pitch), -Math.cos(body.yaw) * c];
     const eye = eyeAt(body);
-    return walls.reduce((d, w) => Math.min(d, rayBox(eye, dir, w)), 9);
+    // Lo que se apunta puede no chocar: una llave, una placa, el generador.
+    const p = target && spots.find((s) => s.id === target)?.p;
+    const near = p ? Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]) : 9;
+    return walls.reduce((d, w) => Math.min(d, rayBox(eye, dir, w)), near);
 }
 
 let last = 0;

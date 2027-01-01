@@ -14,6 +14,8 @@ El portón tiene tres trabas que se resuelven en cualquier orden:
 
 La cabaña está abierta. El cobertizo y el sótano se abren con llaves. Equivocarse de objeto no cuesta nada. Un error en la clave apaga el panel 6 segundos.
 
+Se corre manteniendo Shift, unos 7 segundos de corrido. El aire vuelve de a poco al dejar de correr. Sin aire, hay que recuperar un tercio para volver a correr.
+
 ## Sorteo
 
 Cada noche sale de un código de seis letras y números. El mismo código da la misma noche.

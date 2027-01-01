@@ -212,7 +212,7 @@ kbd {
         sans-serif;
     text-align: center;
 }
-.con-pantalla #hud > :is(.objetivo, .linterna, .mira, .accion, .marca, .retomar) {
+.con-pantalla #hud > :is(.objetivo, .linterna, .mira, .accion, .marca, .retomar, .aire) {
     visibility: hidden;
 }
 #hud > .objetivo {
@@ -832,4 +832,32 @@ button.objeto {
     .menu h1 {
         font-size: 3rem;
     }
+}
+
+/* Cansancio: aparece al correr y se va cuando vuelve todo el aire. */
+.aire {
+    position: absolute;
+    left: 50%;
+    bottom: 1.9rem;
+    width: 11rem;
+    height: 4px;
+    margin-left: -5.5rem;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgb(8 11 13 / 0.7);
+    box-shadow: 0 0 0 1px rgb(232 222 200 / 0.18);
+    opacity: 0;
+    transition: opacity 0.5s;
+}
+.aire.visible {
+    opacity: 1;
+}
+.aire i {
+    display: block;
+    height: 100%;
+    background: #d9cfb6;
+    transform-origin: left;
+}
+.aire.agotado i {
+    background: var(--ambar);
 }

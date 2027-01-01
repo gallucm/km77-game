@@ -4,7 +4,7 @@ Fecha: 1/1/2027. Rama: `feature/porton-nuevo`.
 
 ## Verificado
 
-- `npm run check` completo: tipos, lint, formato, 23 pruebas y build.
+- `npm run check` completo: tipos, lint, formato, 26 pruebas y build.
 - Sorteos de 5.000 noches y 3.000 partidas jugadas al azar: todas tienen solución y llegan al final.
 - Los ocho lugares de llaves y los doce escondites se alcanzan. Desde los puntos probados se vuelve al portón.
 - Una partida completa en un navegador automatizado, en Baja: intro, papeles, mochila, recarga y continuar, generador, seguro, clave mala y buena, cruce, final y segunda noche con el registro cambiado. El mouse se capturó con una simulación, y entre un lugar y otro se saltó sin caminar.

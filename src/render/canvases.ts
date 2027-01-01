@@ -222,9 +222,9 @@ export const beamTexture = () =>
         x.fillRect(0, 0, w, w);
         const c = w / 2;
         const g = x.createRadialGradient(c, c, 0, c, c, c);
-        g.addColorStop(0, '#fff');
-        g.addColorStop(0.18, '#fff6e2');
-        g.addColorStop(0.3, '#b9ae9b');
+        g.addColorStop(0, '#d6cebe');
+        g.addColorStop(0.16, '#cbc2b0');
+        g.addColorStop(0.32, '#a89f8f');
         g.addColorStop(0.55, '#8b8375');
         g.addColorStop(0.72, '#9a9182');
         g.addColorStop(0.84, '#3c3832');

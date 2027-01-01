@@ -1,7 +1,7 @@
 // Caminar, apuntar y ver. Geometría pura, sin Three.js.
 import type { Game, TargetId } from '../rules/game.ts';
 import { gateOpen, reachable } from '../rules/game.ts';
-import { DOOR_BOX, EYE, RADIUS, REACH, ROUND, WALLS, floorAt, type Aabb, type Spot, type V3 } from './layout.ts';
+import { DOOR_BOX, EYE, RADIUS, REACH, ROUND, WALLS, floorAt, zoneAt, type Aabb, type Spot, type V3 } from './layout.ts';
 
 /** Obstáculos según qué puertas están abiertas. */
 export function obstacles(g: Pick<Game, 'doors'>, gate: boolean): Aabb[] {
@@ -106,10 +106,13 @@ export function sees(eye: V3, p: V3, walls: readonly Aabb[], slack = 0.3): boole
 
 /** Qué se está apuntando, o null. */
 export function aim(g: Game, spots: readonly Spot[], eye: V3, dir: V3, walls: readonly Aabb[]): TargetId | null {
+    const here = zoneAt(eye[0], eye[1] - EYE, eye[2]);
     let best: TargetId | null = null;
     let score = 1;
     for (const s of spots) {
         if (!active(g, s.id)) continue;
+        // Nada se lee ni se agarra a través de una pared.
+        if (!s.id.startsWith('puerta-') && zoneAt(...s.p) !== here) continue;
         const v: V3 = [s.p[0] - eye[0], s.p[1] - eye[1], s.p[2] - eye[2]];
         const along = v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2];
         const far = Math.hypot(...v);
