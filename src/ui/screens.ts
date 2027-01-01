@@ -278,7 +278,8 @@ export class Screens {
                 'p',
                 {},
                 'Letras: Covered By Your Grace, Barlow y Barlow Condensed (SIL OFL 1.1), y Rock Salt (Apache 2.0). Motor: Three.js (MIT).'
-            )
+            ),
+            el('p', {}, 'Kilómetro 77 es un proyecto sin fines de lucro, hecho con fines de entretenimiento y de aprendizaje.')
         );
     }
 
