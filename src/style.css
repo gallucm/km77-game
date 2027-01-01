@@ -1,983 +1,863 @@
+@font-face {
+    font-family: 'Covered By Your Grace';
+    src: url('/assets/fonts/tiza.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Rock Salt';
+    src: url('/assets/fonts/sangre.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Barlow';
+    font-weight: 400;
+    src: url('/assets/fonts/barlow-400.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Barlow';
+    font-weight: 500;
+    src: url('/assets/fonts/barlow-500.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Barlow Condensed';
+    font-weight: 500;
+    src: url('/assets/fonts/barlow-condensed-500.woff2') format('woff2');
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Barlow Condensed';
+    font-weight: 600;
+    src: url('/assets/fonts/barlow-condensed-600.woff2') format('woff2');
+    font-display: swap;
+}
+
 :root {
+    --noche: #080b0d;
+    --noche-2: #11171a;
+    --crema: #eadfc6;
+    --tenue: #a69c87;
+    --ambar: #f0a04b;
+    --papel: #dccfac;
+    --tinta: #2a241c;
+    --borde: rgb(234 223 198 / 0.18);
     color-scheme: dark;
-    font-family: system-ui, sans-serif;
-    color: #e8e4d9;
-    background: #0a1113;
+    font-size: calc(17px * var(--texto, 1));
 }
-
+* {
+    box-sizing: border-box;
+}
+html,
 body {
+    height: 100%;
     margin: 0;
-    min-height: 100vh;
+    overflow: hidden;
+    background: var(--noche);
 }
-
+body {
+    color: var(--crema);
+    font:
+        400 1rem/1.5 Barlow,
+        'Segoe UI',
+        sans-serif;
+    user-select: none;
+}
 [hidden] {
     display: none !important;
 }
-
-#game-canvas {
+h1,
+h2,
+h3,
+button,
+.objetivo,
+kbd {
+    font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+h1,
+h2,
+h3,
+p,
+ul {
+    margin: 0;
+}
+#escena {
     position: fixed;
     inset: 0;
-    display: block;
     width: 100%;
     height: 100%;
+    display: block;
+    outline: 0;
 }
-
-#backend,
-#render-stats {
-    position: fixed;
-    z-index: 2;
-    right: 1rem;
-    margin: 0;
-    color: #e8e4d9;
-    font:
-        0.75rem ui-monospace,
-        monospace;
-    text-shadow: 0 1px 3px #000;
-}
-
-#backend {
-    top: 1rem;
-}
-
-#render-stats {
-    bottom: 3rem;
-    pointer-events: none;
-}
-
-.menu {
+.vineta {
     position: fixed;
     inset: 0;
-    display: grid;
-    overflow: auto;
-    align-items: safe center;
-    padding: clamp(1rem, 5vh, 4rem) clamp(1.5rem, 8vw, 8rem);
-    background: linear-gradient(90deg, #090e10ed, #090e10bd 38%, #090e1026);
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 52%, rgb(0 0 0 / 0.6));
 }
-
-.menu section {
-    width: min(100%, 36rem);
-}
-
-.eyebrow {
-    color: #e0ac6f;
-    font:
-        0.8rem ui-monospace,
-        monospace;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-}
-
-h1 {
-    margin: 0;
-    font:
-        normal clamp(3rem, 7vw, 6rem) / 0.95 Georgia,
-        serif;
-}
-
-h1 span {
-    display: block;
-    margin-top: 0.6em;
-    color: #e0ac6f;
-    font:
-        0.28em ui-monospace,
-        monospace;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-}
-
-#status {
-    margin: 2rem 0 1rem;
-}
-
-#save-notice {
-    margin: 0 0 1.25rem;
-    padding: 0.75rem 1rem;
-    border-left: 3px solid #e0ac6f;
-    background: #090e10cc;
-}
-
-#save-notice:empty {
+.con-efectos .vineta {
     display: none;
+}
+#velo {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 1.6s;
+}
+#velo.puesto {
+    opacity: 1;
 }
 
 button {
-    min-width: 10rem;
-    padding: 0.7rem 1.2rem;
-    border: 1px solid #dcb685;
-    border-radius: 2px;
-    background: #e0ac6f;
-    color: #17120c;
-    font: inherit;
-    font-weight: 650;
+    min-height: 44px;
+    padding: 0.35rem 1.1rem;
+    border: 1px solid var(--borde);
+    border-radius: 3px;
+    background: rgb(17 23 26 / 0.82);
+    color: var(--crema);
+    font-size: 1.15rem;
+    font-weight: 500;
     cursor: pointer;
 }
-
+button:hover:not(:disabled) {
+    border-color: var(--ambar);
+    color: #fff6e4;
+}
+button:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid var(--ambar);
+    outline-offset: 2px;
+}
 button:disabled {
-    opacity: 0.55;
-    cursor: wait;
+    opacity: 0.4;
+    cursor: default;
+}
+button.principal {
+    background: var(--ambar);
+    border-color: var(--ambar);
+    color: #1a1006;
+    font-weight: 600;
+}
+button.principal:hover:not(:disabled) {
+    background: #ffb869;
+    color: #1a1006;
+}
+button.suave {
+    background: none;
+}
+.symbol {
+    width: 1.9rem;
+    height: 1.9rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    flex: none;
 }
 
-button:focus-visible {
-    outline: 2px solid #faf3e2;
-    outline-offset: 5px;
-}
-
-.menu-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    width: min(100%, 14rem);
-}
-
-.menu-actions button {
-    min-height: 2.75rem;
-}
-
-#reticle {
-    position: fixed;
-    top: calc(50% - 2px);
-    left: calc(50% - 2px);
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: #f8f3e0;
-    box-shadow: 0 0 4px #000;
-    pointer-events: none;
-}
-
-.secondary {
-    background: #131b1d;
-    color: #f1dfc4;
-}
-
-/* Espera para recuperar el mouse: toda la pantalla es el botón y la escena queda a la vista. */
-#resume-screen {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    text-align: center;
-    text-shadow: 0 1px 3px #000;
-}
-
-#resume-button,
-.resume-footer {
-    grid-area: 1 / 1;
-}
-
-#resume-button {
-    display: grid;
-    place-content: center;
-    min-width: 0;
-    padding: 1rem;
-    border: 0;
-    background: transparent;
-    color: #fff7e6;
-}
-
-.resume-label {
-    padding: 0.9rem 1.4rem;
-    border: 1px solid #dcb685;
-    border-radius: 2px;
-    background: #101819e6;
-    font-size: 1.25rem;
-}
-
-#resume-button:focus-visible {
-    outline: none;
-}
-
-#resume-button:focus-visible .resume-label {
-    outline: 2px solid #faf3e2;
-    outline-offset: 5px;
-}
-
-.resume-footer {
-    display: flex;
-    flex-direction: column;
-    align-self: end;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 1rem 1rem max(1.5rem, env(safe-area-inset-bottom));
-    /* El pie no le quita clics a la pantalla: solo su botón. */
-    pointer-events: none;
-}
-
-.resume-footer p {
-    margin: 0;
-}
-
-#resume-menu {
-    min-height: 2.75rem;
-    pointer-events: auto;
-}
-
+/* En juego */
 #hud {
     position: fixed;
     inset: 0;
     pointer-events: none;
-    color: #fff7e6;
+}
+.mira {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    margin: -2.5px;
+    border-radius: 50%;
+    background: rgb(234 223 198 / 0.6);
+}
+.mira.activa {
+    background: var(--ambar);
+    transform: scale(1.7);
+}
+.accion {
+    position: absolute;
+    left: 50%;
+    top: calc(50% + 2.2rem);
+    transform: translateX(-50%);
+    white-space: nowrap;
     text-shadow:
-        0 1px 5px #000,
-        0 1px 3px #000;
+        0 1px 6px #000,
+        0 0 2px #000;
 }
-
-#objective,
-#save-status {
-    margin: 1rem;
+kbd {
+    display: inline-block;
+    min-width: 1.7em;
+    padding: 0 0.4em;
+    border: 1px solid currentColor;
+    border-radius: 3px;
+    text-align: center;
+    font-weight: 600;
+    margin-right: 0.35em;
 }
-
-#prompt,
-#feedback {
+.marca {
     position: absolute;
-    left: 0;
-    right: 0;
-    margin: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: -0.75rem;
+    border: 1px solid rgb(234 223 198 / 0.7);
+    border-radius: 50%;
+    background: rgb(8 11 13 / 0.55);
+    font:
+        600 0.9rem/1.4rem 'Barlow Condensed',
+        sans-serif;
     text-align: center;
 }
-
-/* Marca sobre lo que se puede leer. Se oculta con el HUD en pausa y diálogos. */
-.read-mark {
+.con-pantalla #hud > :is(.objetivo, .linterna, .mira, .accion, .marca, .retomar, .aire) {
+    visibility: hidden;
+}
+#hud > .objetivo {
     position: absolute;
-    top: 0;
-    left: 0;
-    display: grid;
-    place-items: center;
-    width: 1.35rem;
-    height: 1.35rem;
-    margin: -0.7rem;
-    border: 1px solid #e0ac6f;
-    border-radius: 4px;
-    background: #101819b3;
-    font:
-        600 0.75rem ui-monospace,
-        monospace;
+    left: 1.6rem;
+    top: 1.4rem;
+    text-shadow:
+        0 1px 6px #000,
+        0 0 2px #000;
 }
-
-#prompt {
-    top: calc(50% + 1.2rem);
-    font-weight: 650;
+.objetivo p {
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.25;
 }
-
-#feedback {
-    bottom: 12%;
-}
-
-dialog {
-    box-sizing: border-box;
-    width: min(33rem, calc(100% - 5rem));
-    max-height: 80vh;
-    padding: 1.5rem;
-    color: #f4ede1;
-    background: #151d20;
-    border: 1px solid #927452;
-}
-
-/* Título y botón quedan a la vista; si el texto no entra, se desplaza solo el cuerpo. */
-dialog[open] {
+.objetivo ul {
     display: flex;
-    flex-direction: column;
-}
-
-#close-inspection,
-dialog [data-close] {
-    flex-shrink: 0;
-    align-self: flex-start;
-}
-
-dialog h2 {
-    margin-top: 0;
-}
-
-dialog::backdrop {
-    background: #050a0abf;
-}
-
-#inspection-body {
-    min-height: 6rem;
-    overflow-y: auto;
-    white-space: pre-wrap;
-    margin-bottom: 1.25rem;
-    line-height: 1.5;
-}
-
-.dialog-body {
-    overflow-y: auto;
-    margin-bottom: 1.25rem;
-    line-height: 1.5;
-}
-
-#controls-body dl {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.5rem 1rem;
-    margin: 0;
-}
-
-#controls-body dt {
-    font-family: ui-monospace, monospace;
-    font-weight: 650;
-}
-
-#controls-body dd {
-    margin: 0;
-}
-
-#keypad {
-    margin: 0 0 1rem;
-}
-
-#keypad label {
-    display: block;
-}
-
-#code {
-    display: block;
-    width: 8ch;
-    padding: 0.4rem;
-    margin: 0.5rem 0;
-    font:
-        1.2rem ui-monospace,
-        monospace;
-}
-
-#settings-status {
-    margin: 0;
-}
-
-#settings-fields {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-#quality,
-#sensitivity {
-    min-height: 2.75rem;
-}
-
-#quality {
-    padding: 0.35rem 0.6rem;
-    margin-bottom: 0.75rem;
-    color: #251f16;
-    background: #f7efdc;
-    border: 1px solid #927452;
-    font: inherit;
-}
-
-#sensitivity {
-    width: 100%;
-    margin: 0;
-    accent-color: #7a5730;
-}
-
-#inspection-body:focus-visible,
-#quality:focus-visible,
-#sensitivity:focus-visible,
-#code:focus-visible {
-    outline: 2px solid #faf3e2;
-    outline-offset: 3px;
-}
-
-#flashlight {
-    position: absolute;
-    right: 1rem;
-    bottom: 1rem;
-    margin: 0;
-    padding: 0.3rem 0.55rem;
-    background: #101819;
-    border: 1px solid #657173;
-    font:
-        0.75rem ui-monospace,
-        monospace;
-}
-
-dialog[data-document] {
-    color: #251f16;
-    background: #eee2c8;
-    border-color: #ae9675;
-    color-scheme: light;
-}
-
-dialog[data-document] h2 {
-    font:
-        1.6rem Georgia,
-        serif;
-}
-
-dialog[data-document] #inspection-body:focus-visible,
-#controls-body:focus-visible,
-#quality:focus-visible,
-#sensitivity:focus-visible,
-dialog[data-document] button:focus-visible {
-    outline-color: #342619;
-}
-
-#inspection-body {
-    overflow-wrap: anywhere;
-    max-inline-size: 66ch;
-}
-
-/* Mochila: lona abierta. Para usar una imagen propia, cambiar solo --backpack-cloth. */
-dialog[data-backpack] {
-    --backpack-cloth: url('/assets/player/tela-campera.webp');
-
-    width: min(33rem, calc(100% - 1.5rem));
-    max-height: 92dvh;
-    padding: 1.5rem 1.25rem;
-    background:
-        radial-gradient(ellipse at 50% 40%, #fff2, transparent 60%, #0007),
-        var(--backpack-cloth) center / 20rem,
-        #343d2e;
-    border: 4px solid #262c20;
-    border-radius: 1.4rem 1.1rem 1.6rem 1.2rem;
-    /* Pespunte. */
-    outline: 2px dashed #b9a67c;
-    outline-offset: -11px;
-    box-shadow:
-        0 1.5rem 3rem #000b,
-        inset 0 0 2.5rem #0009;
-}
-
-dialog[data-backpack] h2 {
-    font:
-        1.6rem Georgia,
-        serif;
-    text-align: center;
-    text-shadow: 0 2px 3px #000;
-}
-
-dialog[data-backpack] #close-inspection {
-    align-self: center;
-}
-
-dialog[data-backpack] #inspection-body {
-    white-space: normal;
-}
-
-.slots {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 5.5rem));
-    justify-content: center;
-    gap: 0.5rem;
-    margin: 0;
-    padding: 4px;
+    flex-wrap: wrap;
+    gap: 0 0.9rem;
+    padding: 0.15rem 0 0;
     list-style: none;
+    color: var(--ambar);
+    font-size: 1.05rem;
 }
-
-.slots li {
-    aspect-ratio: 1;
-    background: #0e120b66;
-    border: 1px dashed #b9a67c80;
-    border-radius: 0.6rem;
-    box-shadow: inset 0 2px 8px #0008;
+.objetivo .hecho {
+    color: #9fc7a1;
 }
-
-.slot {
-    position: relative;
-    display: block;
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    padding: 0.25rem;
-    border: 0;
-    border-radius: inherit;
-    background: transparent;
-    cursor: default;
-    /* El doble clic (o doble toque) usa el objeto: sin zoom ni selección de texto. */
-    touch-action: manipulation;
-    user-select: none;
+.objetivo .hecho::before {
+    content: '✓ ';
 }
-
-.slots[data-usable] .slot {
-    cursor: pointer;
-}
-
-.slot img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    filter: drop-shadow(0 3px 3px #000a);
-}
-
-.slot-name {
+.linterna {
     position: absolute;
-    inset: auto 0 0;
-    padding: 0.15rem 0.2rem;
-    border-radius: 0 0 0.6rem 0.6rem;
-    background: #10140df2;
-    color: #f4ede1;
-    font-size: 0.75rem;
-    font-weight: 400;
-    line-height: 1.2;
-    opacity: 0;
-    pointer-events: none;
+    right: 1.6rem;
+    bottom: 1.3rem;
+    color: var(--tenue);
+    font-size: 0.95rem;
+    text-shadow: 0 1px 4px #000;
 }
-
-.slot:focus-visible {
-    outline-offset: 1px;
+.avisos {
+    position: absolute;
+    left: 50%;
+    bottom: 13%;
+    transform: translateX(-50%);
+    display: grid;
+    gap: 0.4rem;
+    justify-items: center;
+    width: min(92vw, 40rem);
+    text-align: center;
 }
-
-.slot:focus-visible .slot-name {
-    opacity: 1;
+.avisos p {
+    padding: 0.3rem 0.9rem;
+    background: rgb(8 11 13 / 0.78);
+    border-radius: 3px;
+    animation: entra 0.25s;
 }
-
-@media (hover: hover) {
-    .slot:hover .slot-name {
-        opacity: 1;
+.avisos .sonido {
+    color: var(--tenue);
+    font-style: italic;
+}
+@keyframes entra {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
     }
 }
-
-.backpack-goal {
-    margin: 0 0 0.75rem;
-    font-weight: 650;
-    text-align: center;
-    text-shadow: 0 1px 3px #000;
+.retomar {
+    position: absolute;
+    left: 50%;
+    top: 62%;
+    transform: translateX(-50%);
+    padding: 0.5rem 1.1rem;
+    background: rgb(8 11 13 / 0.85);
+    border: 1px solid var(--ambar);
+    border-radius: 3px;
 }
 
-.backpack-need,
-.backpack-hint,
-.backpack-result {
-    text-align: center;
-    text-shadow: 0 1px 3px #000;
+/* Pantallas */
+#pantalla {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    display: grid;
 }
-
-.backpack-need {
-    margin: 0 0 0.75rem;
+#pantalla > section {
+    max-width: 100vw;
 }
-
-.backpack-hint {
-    margin: 0.75rem 0 0;
-    font-size: 0.875rem;
-}
-
-.backpack-result {
-    margin: 0.5rem 0 0;
-    font-weight: 650;
-}
-
-.backpack-result:empty {
-    margin: 0;
-}
-
-.backpack-empty {
-    margin: 0.75rem 0 0;
-    text-align: center;
-    text-shadow: 0 1px 3px #000;
-}
-
-/* Las pistas son papeles sueltos sobre la lona. */
-.clue {
-    margin: 1rem 4px 4px;
-    padding: 0.75rem 0.9rem;
-    color: #251f16;
-    background: #eee2c8;
-    border-radius: 2px;
-    box-shadow: 0 3px 8px #0009;
-    white-space: pre-line;
-}
-
-.clue h3 {
-    margin: 0 0 0.35rem;
-    font:
-        1.05rem Georgia,
-        serif;
-}
-
-.clue p {
-    margin: 0;
-}
-
-/* Final de partida y ranking: la hoja donde se anota la ronda. */
-#ranking,
-#victory {
-    width: min(33rem, calc(100% - 1.5rem));
-    max-height: 92dvh;
-}
-
-/* En ventanas bajas el cuerpo conserva altura y se desplaza el diálogo entero. */
-#ranking .dialog-body,
-#victory .dialog-body {
-    flex: 0 1 auto;
-    min-height: 7rem;
-    padding-inline-end: 0.5rem;
-    overflow-wrap: anywhere;
-}
-
-#ranking [data-close],
-.dialog-actions {
-    flex-shrink: 0;
-}
-
-.dialog-actions {
+.menu {
+    align-self: stretch;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.1rem;
+    width: min(100%, 34rem);
+    padding: 2rem clamp(1.4rem, 7vw, 6rem);
+    min-height: 100%;
+    background: linear-gradient(90deg, rgb(6 9 11 / 0.94) 0 55%, transparent);
+    width: min(100%, 52rem);
 }
-
-.dialog-actions button,
-#victory-form button,
-#ranking [data-close] {
-    min-height: 2.75rem;
+.menu > * {
+    max-width: 27rem;
 }
-
-dialog[data-document] button.secondary {
-    color: #251f16;
-    background: transparent;
-    border-color: #6d5435;
+.menu-pausa {
+    background: linear-gradient(90deg, rgb(6 9 11 / 0.96) 0 50%, rgb(6 9 11 / 0.5));
 }
-
-#victory-title {
-    text-wrap: balance;
+.menu-hora {
+    color: var(--ambar);
+    font-size: 1.1rem;
 }
-
-#victory-time {
-    margin: 1rem 0;
-    padding-block: 0.6rem;
-    border-block: 3px double #6d5435;
-    text-align: center;
+.menu h1 {
+    font-size: clamp(3.2rem, 8vw, 5.4rem);
+    line-height: 0.92;
+    font-weight: 600;
+    margin-bottom: 1.4rem;
 }
-
-#victory-time strong {
+.menu h1 span {
     display: block;
-    font:
-        600 clamp(2.5rem, 14vw, 4rem) / 1.1 ui-monospace,
-        monospace;
-    font-variant-numeric: tabular-nums;
+    font-size: 0.5em;
+    font-weight: 500;
+    color: var(--tenue);
+    margin-top: 0.15em;
 }
-
-#victory-form {
-    display: flex;
-    flex-wrap: wrap;
+nav {
+    display: grid;
     gap: 0.5rem;
-    padding: 4px;
+    justify-items: start;
 }
-
-#victory-form label,
-#victory-error {
-    flex-basis: 100%;
-}
-
-#victory-name {
-    box-sizing: border-box;
-    flex: 1 1 10rem;
-    min-width: 0;
-    min-height: 2.75rem;
-    padding: 0.35rem 0.6rem;
-    color: #251f16;
-    background: #f7efdc;
-    border: 1px solid #6d5435;
-    font: inherit;
-}
-
-#victory-name[aria-invalid='true'] {
-    border: 2px solid #8a2b18;
-}
-
-#victory-error {
-    margin: 0;
-    color: #8a2b18;
-    font-weight: 650;
-}
-
-#victory-result {
-    font-weight: 650;
-}
-
-#victory-result:empty {
-    margin: 0;
-}
-
-/* Recibe el foco al abrir solo para anunciarse: no es un control. */
-#victory-title:focus {
-    outline: none;
-}
-
-#victory-name:focus-visible,
-#victory .dialog-body:focus-visible,
-#ranking-body:focus-visible {
-    outline: 2px solid #342619;
-    outline-offset: 2px;
-}
-
-.ranking-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-variant-numeric: tabular-nums;
-}
-
-.ranking-table th,
-.ranking-table td {
-    padding: 0.4rem 0.5rem;
-    border-bottom: 1px solid #ae9675;
+.menu nav button {
+    min-width: 17rem;
     text-align: left;
 }
-
-.ranking-table th:first-child,
-.ranking-table td:first-child {
-    width: 1%;
-    white-space: nowrap;
+.resumen h2 {
+    font-size: 1.15rem;
+    font-weight: 600;
 }
-
-.ranking-table th:last-child,
-.ranking-table td:last-child {
-    width: 1%;
-    text-align: right;
-    white-space: nowrap;
+.resumen ul {
+    padding-left: 1.1rem;
+    color: var(--tenue);
 }
-
-.ranking-table [aria-current] {
-    background: #e0ac6f66;
-    font-weight: 700;
+.sugerencia {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--borde);
 }
-
-.ranking-message {
+.sugerencia p {
+    flex-basis: 100%;
+}
+.menu-pie,
+.nota {
+    color: var(--tenue);
+    font-size: 0.92rem;
+}
+.aviso-fijo {
+    padding: 0.5rem 0.8rem;
+    background: #3a2414;
+    border-radius: 3px;
+}
+.hoja-menu {
+    place-self: center;
+    width: min(94vw, 36rem);
+    margin: 2rem 0;
+    padding: 1.8rem 2rem;
+    display: grid;
+    gap: 0.85rem;
+    background: rgb(11 15 17 / 0.96);
+    border-radius: 4px;
+}
+.hoja-menu h2,
+.mochila h2,
+.hoja-menu h1 {
+    font-size: 2rem;
+    line-height: 1.1;
+    font-weight: 600;
+}
+.ajuste {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 15rem);
+    align-items: center;
+    gap: 1rem;
+    min-height: 2.2rem;
+}
+.ajuste input[type='range'] {
+    width: 100%;
+    accent-color: var(--ambar);
+}
+.ajuste input[type='checkbox'] {
+    width: 1.4rem;
+    height: 1.4rem;
+    accent-color: var(--ambar);
+    justify-self: start;
+}
+.calidades {
+    display: flex;
+    gap: 0.35rem;
+}
+.calidades button {
+    flex: 1;
+    padding: 0.2rem;
+}
+.calidades [aria-checked='true'] {
+    background: var(--crema);
+    color: #15110a;
+}
+input#noche {
+    min-height: 44px;
+    padding: 0 0.8rem;
+    background: #060809;
+    border: 1px solid var(--borde);
+    border-radius: 3px;
+    color: var(--crema);
+    font:
+        600 1.3rem 'Barlow Condensed',
+        sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+}
+.error {
+    color: #ffb08a;
+}
+.error:empty {
+    display: none;
+}
+.teclas {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.5rem 1.4rem;
+    margin: 0;
+}
+.teclas dd {
     margin: 0;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    #victory[open] {
-        animation: victory-in 0.45s ease-out;
-    }
-
-    @keyframes victory-in {
-        from {
-            opacity: 0;
-            transform: translateY(0.75rem) scale(0.96);
-        }
-    }
+.papel {
+    place-self: center;
+    width: min(94vw, 40rem);
+    margin: 1.5rem 0;
+    padding: 2rem 2.4rem;
+    display: grid;
+    gap: 0.8rem;
+    background: radial-gradient(circle at 20% 10%, #e9ddbc, var(--papel) 60%, #c6b58c);
+    color: var(--tinta);
+    box-shadow: 0 20px 70px #000;
+    font-size: 1.15rem;
 }
-
-/* Postas: símbolos en los textos y anotador de la ronda. */
-.post-symbol {
-    width: 1.15em;
-    height: 1.15em;
-    vertical-align: -0.2em;
-    fill: currentcolor;
+.papel h2 {
+    font-size: 1.7rem;
+    line-height: 1.15;
 }
-
-.note-image {
-    display: block;
+.papel button {
+    justify-self: start;
+    margin-top: 0.4rem;
+}
+.papel .croquis {
     width: 100%;
-    height: auto;
-    margin-bottom: 0.75rem;
+    max-height: 56vh;
+    object-fit: contain;
 }
-
-.notepad {
-    margin: 1rem 4px 4px;
-    padding: 0.75rem 0.9rem;
-    color: #251f16;
-    background: #eee2c8;
-    border-radius: 2px;
-    white-space: normal;
+.placa {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.6rem;
+    color: #27392f;
 }
-
-.notepad h3 {
-    margin: 0 0 0.5rem;
+.placa .symbol {
+    width: 7rem;
+    height: 7rem;
+}
+.placa strong {
     font:
-        1.05rem Georgia,
-        serif;
+        600 8rem/1 'Barlow Condensed',
+        sans-serif;
+    color: var(--tinta);
+}
+.apodos {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.6rem;
+    padding: 0;
+    list-style: none;
+    font:
+        2rem/1.1 'Covered By Your Grace',
+        cursive;
+}
+.apodos li {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+}
+.apodos .symbol {
+    width: 2.8rem;
+    height: 2.8rem;
+}
+.asiento {
+    border-top: 1px solid rgb(42 36 28 / 0.35);
+    padding-top: 0.8rem;
+    display: grid;
+    gap: 0.3rem;
 }
 
-.notepad-row {
+.mochila {
+    place-self: center;
+    width: min(95vw, 56rem);
+    margin: 1.5rem 0;
+    padding: 1.5rem 1.8rem;
+    display: grid;
+    gap: 1.1rem;
+    background: rgb(11 15 17 / 0.95);
+    border-radius: 4px;
+}
+.mochila header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.mochila h3,
+.panel h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+.problema {
+    font-size: 1.15rem;
+}
+.objetos {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: 0.6rem;
+}
+.objeto {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.15rem;
+    padding: 0.7rem;
+    background: var(--noche-2);
+    border: 1px solid transparent;
+    border-radius: 3px;
+    text-align: center;
+    line-height: 1.3;
+    font-family: Barlow, sans-serif;
+}
+button.objeto {
+    border-color: var(--borde);
+}
+.objeto img {
+    width: 6rem;
+    height: 6rem;
+}
+.objeto strong {
+    font-weight: 500;
+}
+.objeto span {
+    color: var(--tenue);
+    font-size: 0.88rem;
+    font-weight: 400;
+}
+.anotador {
+    display: grid;
+    gap: 0.5rem;
+    align-content: start;
+}
+.anotador ul {
+    padding-left: 1.1rem;
+}
+.postas {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.4rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
 }
-
-.notepad-row button {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.15rem;
-    width: 100%;
-    min-width: 0;
-    padding: 0.35rem 0.1rem;
-    color: inherit;
-    background: #f7efdc;
-    border: 1px solid #927452;
-    border-radius: 2px;
-    font-size: 0.8125rem;
-    font-weight: 400;
+.posta {
+    display: grid;
+    justify-items: center;
+    gap: 0.1rem;
+    padding: 0.5rem 0.2rem;
+    background: var(--papel);
+    color: var(--tinta);
+    border: 2px solid transparent;
+    line-height: 1.2;
 }
-
-.notepad-row button[aria-pressed='true'] {
-    background: #e3bd84;
-    border-color: #342619;
-    box-shadow: 0 0 0 1px #342619;
+.posta:hover:not(:disabled) {
+    color: var(--tinta);
 }
-
-.notepad-row button:focus-visible {
-    outline: 2px solid #342619;
-    outline-offset: 1px;
+.posta small {
+    font-size: 0.85rem;
 }
-
-.notepad-row .post-symbol {
-    width: 1.75rem;
-    height: 1.75rem;
+.posta strong {
+    font-size: 2rem;
+    line-height: 1;
 }
-
-.notepad-row strong {
-    font-size: 1.5rem;
-    line-height: 1.1;
+.posta[aria-pressed='true'] {
+    border-color: var(--ambar);
+    transform: translateY(-4px);
 }
-
-.notepad-hint,
-.notepad-missing,
-.notepad-rules {
-    margin: 0.5rem 0 0;
-    font-size: 0.875rem;
-}
-
-.notepad-rules {
-    padding-inline-start: 1.1rem;
-}
-
-/* El panel con el anotador y el croquis necesitan más lugar que una nota. */
-#inspection:has(.notepad, .note-image):not([data-backpack]) {
-    width: min(40rem, calc(100% - 1.5rem));
-    max-height: 96dvh;
-    padding: 1rem 1.25rem;
-}
-
-#inspection:has(.notepad) #keypad:not([hidden]) {
+.papeles {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     gap: 0.5rem;
-    margin-bottom: 0.75rem;
-}
-
-#inspection:has(.notepad) #keypad :is(label, #code-result) {
-    width: 100%;
-    margin: 0;
-}
-
-#inspection:has(.notepad) #code {
-    margin: 0;
-}
-
-/* Intro: pizarra que se escribe sola, con la escena del bosque detrás. */
-@font-face {
-    font-family: 'K17 Tiza';
-    src: url('/assets/fonts/tiza.woff2') format('woff2');
-}
-
-@font-face {
-    font-family: 'K17 Sangre';
-    src: url('/assets/fonts/sangre.woff2') format('woff2');
-}
-
-body:has(#intro[open]) #menu {
-    visibility: hidden;
-}
-
-#intro {
-    width: 100%;
-    max-width: none;
-    height: 100dvh;
-    max-height: none;
     align-items: center;
-    justify-content: center;
-    gap: clamp(0.6rem, 2dvh, 1.25rem);
-    padding: clamp(0.6rem, 3dvh, 2rem) clamp(0.6rem, 3vw, 2.5rem);
-    background: radial-gradient(ellipse at 50% 45%, #05080866, #030505e6 85%);
-    border: 0;
+}
+.papeles h3 {
+    flex-basis: 100%;
+}
+.papeles button {
+    display: inline-flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+.papeles .symbol {
+    width: 1.5rem;
+    height: 1.5rem;
 }
 
-.intro-frame {
-    position: relative;
-    box-sizing: border-box;
-    flex: 0 1 46rem;
-    width: min(100%, 74rem);
-    min-height: 0;
-    padding: clamp(0.6rem, 1.6vw, 1.25rem);
-    background:
-        linear-gradient(#1a0f0799, #1a0f07b3),
-        url('/assets/surfaces/madera-marcos.webp') center / 24rem,
-        #3a2718;
-    border-radius: 3px;
-    box-shadow:
-        0 1.5rem 4rem #000c,
-        inset 0 1px 0 #ffe2b433,
-        inset 0 0 0.6rem #000c;
-}
-
-#intro-board {
-    display: block;
-    width: 100%;
-    height: 100%;
-    background: #141b19;
-    box-shadow: 0 0 0 2px #0009;
-}
-
-/* La linterna que alumbra la pizarra: deja los bordes en sombra y parpadea apenas. */
-.intro-light {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse at 45% 42%, #ffdca812, transparent 45%, #0009 100%);
-    pointer-events: none;
-}
-
-#intro-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-}
-
-.intro-actions {
-    /* Por encima de la sombra del marco. */
-    position: relative;
+.panel {
+    place-self: center;
     display: flex;
-    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.6rem;
+    width: min(96vw, 54rem);
+    margin: 1.5rem 0;
+    padding: 1.5rem;
+    background: rgb(11 15 17 / 0.95);
+    border-radius: 4px;
+    outline: 0;
+}
+.caja {
+    display: grid;
+    gap: 0.8rem;
+    flex: 1 1 18rem;
+    max-width: 22rem;
+}
+.chapa {
+    padding: 0.6rem 0.8rem;
+    background: #cabf9f;
+    color: var(--tinta);
+    font-weight: 500;
+    line-height: 1.3;
+}
+.visor {
+    display: block;
+    height: 3.6rem;
+    background: #050807;
+    border: 1px solid var(--borde);
+    color: #7dffa4;
+    font:
+        600 2.6rem/3.5rem 'Barlow Condensed',
+        monospace;
+    letter-spacing: 0.35em;
+    text-indent: 0.35em;
+    text-align: center;
+}
+.mensaje {
+    min-height: 3em;
+}
+.teclado {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.35rem;
+}
+.teclado button {
+    font-size: 1.5rem;
+    padding: 0;
+}
+.teclado .texto {
+    font-size: 1rem;
+}
+.acciones {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+.panel .anotador {
+    flex: 1 1 20rem;
+}
+
+/* Pizarra */
+.pizarra {
+    display: flex;
+    flex-direction: column;
     justify-content: space-between;
-    gap: 0.75rem;
-    width: min(100%, 74rem);
+    gap: 1.5rem;
+    min-height: 100%;
+    padding: clamp(1.4rem, 6vh, 4rem) clamp(1.4rem, 9vw, 8rem);
+    background:
+        radial-gradient(ellipse 60% 22% at 40% 45%, rgb(220 230 225 / calc(0.055 * var(--mancha, 0))), transparent),
+        radial-gradient(circle at 30% 20%, #26302d, #161d1b 60%, #0e1312);
+    transition: opacity 0.7s;
+}
+.pizarra.se-va {
+    opacity: 0;
+}
+.tiza {
+    position: relative;
+    max-width: 54rem;
+    display: grid;
+    gap: 1.1rem;
+    align-content: center;
+    flex: 1;
+    font:
+        clamp(1.7rem, 3.6vw, 2.9rem)/1.25 'Covered By Your Grace',
+        cursive;
+    color: #e9ece6;
+}
+.tiza::before {
+    content: '';
+    position: absolute;
+    inset: 12% -6% 12% -3%;
+    background: linear-gradient(
+        96deg,
+        transparent,
+        rgb(225 235 230 / calc(0.05 * var(--mancha, 0))) 30%,
+        transparent 46%,
+        rgb(225 235 230 / calc(0.045 * var(--mancha, 0))) 70%,
+        transparent
+    );
+    filter: blur(9px);
+}
+.tiza p {
+    position: relative;
+    text-shadow: 0 0 1px rgb(233 236 230 / 0.6);
+}
+.tiza .sangre {
+    font:
+        clamp(1.5rem, 3.3vw, 2.6rem)/1.7 'Rock Salt',
+        cursive;
+    color: #a3150f;
+    text-shadow: 0 2px 3px rgb(40 0 0 / 0.8);
+}
+.sangre.chorrea::after {
+    content: '';
+    position: absolute;
+    left: 8%;
+    top: 70%;
+    width: 62%;
+    height: 3.4rem;
+    background:
+        linear-gradient(#8e100b, #6d0a07) 0 0 / 4px 100% no-repeat,
+        linear-gradient(#8e100b, #6d0a07) 37% 0 / 3px 64% no-repeat,
+        linear-gradient(#8e100b, #6d0a07) 71% 0 / 5px 84% no-repeat,
+        linear-gradient(#8e100b, #6d0a07) 100% 0 / 3px 46% no-repeat;
+    clip-path: inset(0 0 100% 0);
+    animation: chorrea 5s 0.3s ease-in forwards;
+}
+@keyframes chorrea {
+    to {
+        clip-path: inset(0);
+    }
 }
 
-.intro-actions button {
-    min-width: min(11rem, 48%);
-    min-height: 2.75rem;
-    padding-inline: 0.75rem;
+/* Final */
+.cierre {
+    display: grid;
+    place-items: center;
+    min-height: 100%;
+    background: #000;
+}
+.libro {
+    width: min(90vw, 34rem);
+    display: grid;
+    gap: 0.9rem;
+    padding: 2.4rem;
+    background: radial-gradient(circle at 50% 30%, #cdbd95, #a8976f 70%, #7c6d4c);
+    color: var(--tinta);
+    font:
+        1.75rem/1.25 'Covered By Your Grace',
+        cursive;
+    animation: aparece 2.4s;
+    min-height: 20rem;
+    align-content: start;
+}
+.libro h2 {
+    font-size: 1.3rem;
+}
+.libro .nueva {
+    min-height: 1.3em;
+}
+@keyframes aparece {
+    from {
+        opacity: 0;
+    }
+}
+.final-menu {
+    place-self: end center;
+    margin-bottom: 6vh;
+    display: grid;
+    gap: 0.9rem;
+    justify-items: center;
+    text-align: center;
+}
+.final-menu nav {
+    grid-auto-flow: column;
+}
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 0.01s !important;
+        animation-delay: 0s !important;
+        transition-duration: 0.01s !important;
+    }
+}
+@media (max-width: 700px) {
+    .final-menu nav {
+        grid-auto-flow: row;
+    }
+    .papel,
+    .mochila {
+        padding: 1.2rem;
+    }
+}
+@media (max-height: 620px) {
+    .menu {
+        gap: 0.6rem;
+    }
+    .menu h1 {
+        font-size: 3rem;
+    }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    #intro[open] {
-        animation: intro-in 0.8s ease-out;
-    }
-
-    .intro-light {
-        animation: intro-flicker 7s linear infinite;
-    }
-
-    @keyframes intro-in {
-        from {
-            opacity: 0;
-        }
-    }
-
-    @keyframes intro-flicker {
-        0%,
-        52%,
-        56%,
-        83%,
-        90%,
-        100% {
-            opacity: 1;
-        }
-
-        54% {
-            opacity: 0.6;
-        }
-
-        86% {
-            opacity: 0.75;
-        }
-    }
+/* Cansancio: aparece al correr y se va cuando vuelve todo el aire. */
+.aire {
+    position: absolute;
+    left: 50%;
+    bottom: 1.9rem;
+    width: 11rem;
+    height: 4px;
+    margin-left: -5.5rem;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgb(8 11 13 / 0.7);
+    box-shadow: 0 0 0 1px rgb(232 222 200 / 0.18);
+    opacity: 0;
+    transition: opacity 0.5s;
+}
+.aire.visible {
+    opacity: 1;
+}
+.aire i {
+    display: block;
+    height: 100%;
+    background: #d9cfb6;
+    transform-origin: left;
+}
+.aire.agotado i {
+    background: var(--ambar);
 }

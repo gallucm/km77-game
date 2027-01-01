@@ -1,31 +1,29 @@
-# Kilómetro 17 · El Portón
+# Kilómetro 17: El Portón
 
-Prototipo 3D de suspense para navegador de escritorio. La muestra de la Fase 2 viste el recorrido entre el portón y la cabaña. El resto del predio conserva el graybox jugable. La partida se guarda en este navegador al avanzar en las pistas y mecanismos.
+Juego de suspenso en primera persona, en el navegador y sin instalar nada. A las 23:47 un conductor te deja adentro de una propiedad forestal y el portón se cierra. Hay que encontrar la forma de abrirlo.
 
-## Ejecutar
+## Correrlo
 
-Requiere Node.js 22.23.2 o posterior, npm y un navegador de escritorio con WebGL2.
+Hace falta Node 22.23.2 o posterior.
 
-```sh
+```
 npm ci
-npm run dev
+npm run dev      # juego en http://localhost:5173
+npm run check    # tipos, lint, formato, pruebas y build: lo mismo que corre CI
+npm run build    # versión para publicar, en dist/
+npm run build:vista  # la misma versión con los modelos juntos, para la vista privada
+npm run bake     # recalcula la luz fija; correr si cambia el escenario
 ```
 
-Abrí la URL local que muestra Vite y pulsá **Iniciar**. Movete con **WASD**, corré con **Shift** y mirá con el mouse. Usá **F** para encender o apagar la linterna, **E** para interactuar y **Tab** para revisar la mochila y las pistas. Podés cambiar la calidad gráfica con el botón **Ajustes** del menú de inicio o pausa. **Esc** suelta el cursor. Pulsá **Reanudar** para volver al recorrido, o **Continuar** para cargar una partida después de recargar la página. WebGL2 es el modo predeterminado. Para ensayar WebGPU, agregá `?renderer=webgpu` a la URL y verificá el backend que aparece arriba a la derecha.
+`scripts/texturas.py` (Python con Pillow y NumPy) rehace los relieves de `public/assets/relieve/` a partir de las texturas.
 
-## Verificar
+## Dónde está cada cosa
 
-```sh
-npm run check
-```
+- `src/rules/`: reglas, sorteos, textos y guardado. No conoce la imagen ni la interfaz.
+- `src/world/`: medidas del predio, choques, puntería y malla del escenario.
+- `src/render/`: imagen con Three.js y las tres calidades.
+- `src/audio/`: sonido, todo generado por código.
+- `src/ui/`: menú, papeles, mochila, panel, pizarra y final.
+- `docs/`: [diseño](docs/diseno.md), [decisiones](docs/decisions/), [verificación](docs/qa/mvp.md) y [créditos de assets](docs/creditos.md).
 
-Corre typecheck, lint, formato, pruebas unitarias y build. GitHub Actions lo ejecuta en cada PR y en cada push a `development`. El juego en el navegador se prueba a mano.
-
-El build estático queda en `dist/`. `npm run start` lo sirve en local.
-
-- [Roadmap](ROADMAP.md): estado, orden y tareas
-- [Plan de desarrollo](plan-km77-game.md): referencia de diseño
-- [Muestra visual y sonora de G2](docs/design/fase-2-muestra.md)
-- [Plano del graybox y guion del playtest](docs/design/fase-1-graybox.md)
-- [Decisiones técnicas](docs/decisions/)
-- [Verificación en navegador](docs/qa/)
+El estado y el orden de trabajo están en [ROADMAP.md](ROADMAP.md).
