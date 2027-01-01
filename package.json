@@ -7,6 +7,7 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
+        "build:vista": "vite build --mode vista --outDir dist-vista",
         "start": "vite preview",
         "bake": "node --experimental-strip-types scripts/bake.ts",
         "check": "npm run typecheck && npm run lint && npm run fmt && npm run test:unit && npm run build",

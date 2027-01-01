@@ -113,19 +113,18 @@ export class Assets {
             jobs.push(
                 this.track(
                     path,
-                    twice(() => gltf.loadAsync(BASE + path))
+                    twice(async () => gltf.parseAsync(await bytes(path), ''))
                 ).then((m) => {
                     if (m) this.models.set(id, m.scene);
                 })
             );
         }
-        const file = new FileLoader().setResponseType('arraybuffer');
         jobs.push(
             this.track(
                 'luz.bin',
-                twice(() => file.loadAsync(`${BASE}luz.bin`))
+                twice(() => bytes('luz.bin'))
             ).then((b) => {
-                this.light = b as ArrayBuffer | null;
+                this.light = b;
             })
         );
         await Promise.all(jobs);
@@ -175,6 +174,28 @@ export class Assets {
         });
         return out;
     }
+}
+
+let pack: Promise<Record<string, string>> | null = null;
+/**
+ * Modelos y luz. La vista privada no sirve archivos .glb ni .bin a cualquier visita,
+ * así que `npm run build:vista` los junta en un solo JSON.
+ */
+async function bytes(path: string): Promise<ArrayBuffer> {
+    if (import.meta.env.MODE !== 'vista') {
+        return (await new FileLoader().setResponseType('arraybuffer').loadAsync(BASE + path)) as ArrayBuffer;
+    }
+    pack ??= new FileLoader()
+        .setResponseType('json')
+        .loadAsync(`${BASE}modelos.json`)
+        .catch((e) => {
+            pack = null;
+            throw e;
+        }) as unknown as Promise<Record<string, string>>;
+    const text = atob((await pack)[path]!);
+    const out = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
+    return out.buffer;
 }
 
 function repeat(t: Texture, space: string): Texture {

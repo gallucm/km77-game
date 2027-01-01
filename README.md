@@ -11,6 +11,7 @@ npm ci
 npm run dev      # juego en http://localhost:5173
 npm run check    # tipos, lint, formato, pruebas y build: lo mismo que corre CI
 npm run build    # versión para publicar, en dist/
+npm run build:vista  # la misma versión con los modelos juntos, para la vista privada
 npm run bake     # recalcula la luz fija; correr si cambia el escenario
 ```
 

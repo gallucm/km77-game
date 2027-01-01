@@ -325,6 +325,7 @@ kbd {
     font-size: clamp(3.2rem, 8vw, 5.4rem);
     line-height: 0.92;
     font-weight: 600;
+    margin-bottom: 1.4rem;
 }
 .menu h1 span {
     display: block;
