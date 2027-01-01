@@ -594,7 +594,7 @@ button.objeto {
     border: 2px solid transparent;
     line-height: 1.2;
 }
-.posta:hover:not(:disabled) {
+button.posta:hover:not(:disabled) {
     color: var(--tinta);
 }
 .posta small {

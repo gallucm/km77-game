@@ -2,7 +2,7 @@
     "name": "km77-game",
     "version": "0.1.0",
     "private": true,
-    "description": "Kilómetro 17: El Portón",
+    "description": "Kilómetro 77: El Portón",
     "type": "module",
     "scripts": {
         "dev": "vite",

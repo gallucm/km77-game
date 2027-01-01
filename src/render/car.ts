@@ -207,7 +207,7 @@ const plate = () =>
         x.strokeRect(6, 6, w - 12, h - 12);
         x.textAlign = 'center';
         x.font = '600 72px "Barlow Condensed", "Arial Narrow", sans-serif';
-        x.fillText('KMT 017', w / 2, 73);
+        x.fillText('KMT 077', w / 2, 73);
         x.fillStyle = 'rgba(90,70,46,.45)';
         x.fillRect(0, h * 0.6, w, h);
     });

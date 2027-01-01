@@ -88,7 +88,7 @@ export class Screens {
                 'section',
                 { class: `menu ${pause ? 'menu-pausa' : ''}`, 'aria-label': pause ? 'Pausa' : 'Menú principal' },
                 el('p', { class: 'menu-hora' }, pause ? 'En pausa' : '23:47 · Propiedad forestal'),
-                el('h1', {}, 'Kilómetro 17', el('span', {}, 'El Portón')),
+                el('h1', {}, 'Kilómetro 77', el('span', {}, 'El Portón')),
                 s.notice && el('p', { class: 'aviso-fijo', role: 'alert' }, s.notice),
                 !s.lasting &&
                     el('p', { class: 'aviso-fijo' }, 'Este navegador no deja guardar. Podés jugar, pero la partida se pierde al cerrar.'),
@@ -278,7 +278,8 @@ export class Screens {
                 'p',
                 {},
                 'Letras: Covered By Your Grace, Barlow y Barlow Condensed (SIL OFL 1.1), y Rock Salt (Apache 2.0). Motor: Three.js (MIT).'
-            )
+            ),
+            el('p', {}, 'Kilómetro 77 es un proyecto sin fines de lucro, hecho con fines de entretenimiento y de aprendizaje.')
         );
     }
 
@@ -313,17 +314,21 @@ export class Screens {
         );
     }
 
-    private notepad(g: R.Game, redraw: () => void): HTMLElement | null {
+    /** Sin `redraw` es de solo lectura, como en el panel del portón. */
+    private notepad(g: R.Game, redraw?: () => void): HTMLElement | null {
         if (!R.notepadReady(g)) return null;
         let picked = -1;
         const cells = g.notepad.map((p, i) => {
             const digit = R.hasSeen(g, R.plateOf(p)) ? String(g.draw.digits[p]) : '?';
-            const b = el(
+            const name = `${postName(p)}, símbolo ${SYMBOL_LABEL[p]}, cifra ${digit === '?' ? 'sin leer' : digit}`;
+            const face = [symbol(p), el('span', {}, postName(p)), el('strong', {}, digit)];
+            if (!redraw) return el('div', { class: 'posta', role: 'img', 'aria-label': name }, ...face);
+            return el(
                 'button',
                 {
                     class: 'posta',
                     'aria-pressed': 'false',
-                    'aria-label': `${i + 1}.º lugar: ${postName(p)}, símbolo ${SYMBOL_LABEL[p]}, cifra ${digit === '?' ? 'sin leer' : digit}`,
+                    'aria-label': `${i + 1}.º lugar: ${name}`,
                     onclick: () => {
                         if (picked < 0 || picked === i) {
                             picked = picked === i ? -1 : i;
@@ -335,11 +340,8 @@ export class Screens {
                     }
                 },
                 el('small', {}, `${i + 1}.º`),
-                symbol(p),
-                el('span', {}, postName(p)),
-                el('strong', {}, digit)
+                ...face
             );
-            return b;
         });
         const rules = R.hasSeen(g, 'registro');
         return el(
@@ -347,7 +349,7 @@ export class Screens {
             { class: 'anotador' },
             el('h3', {}, 'Anotador'),
             el('div', { class: 'postas' }, ...cells),
-            el('p', { class: 'nota' }, 'Elegí dos para cambiarlas de lugar.'),
+            redraw && el('p', { class: 'nota' }, 'Elegí dos para cambiarlas de lugar.'),
             rules
                 ? el('ul', {}, ...g.draw.rules.map((r) => el('li', {}, noteLine(r))))
                 : el('p', {}, 'Falta saber en qué orden se hacía la ronda. El guardia tiene que haberlo anotado.')
@@ -411,8 +413,8 @@ export class Screens {
     }
 
     private typed = '';
-    panel(g: R.Game, message: string | null, keep = false) {
-        if (!keep) this.typed = '';
+    panel(g: R.Game, message: string | null) {
+        this.typed = '';
         const state = R.panelState(g);
         const asks = state === 'pide';
         const screen = el('output', { class: 'visor', 'aria-label': 'Cifras ingresadas' });
@@ -456,7 +458,7 @@ export class Screens {
                     el('button', { class: 'suave', 'data-focus': '', onclick: () => this.on.close() }, 'Cerrar')
                 )
             ),
-            this.notepad(g, () => this.panel(g, message, true))
+            this.notepad(g)
         );
         node.addEventListener('keydown', (e) => {
             if (/^\d$/.test(e.key)) type(e.key);

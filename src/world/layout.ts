@@ -34,6 +34,8 @@ export interface Solid {
     cell?: number;
     /** Gira la textura un cuarto de vuelta. */
     turn?: boolean;
+    /** Textura alineada con el mundo: los paños de una misma pared siguen el dibujo. */
+    flush?: boolean;
 }
 
 export const EYE = 1.62;
@@ -86,8 +88,9 @@ function wall(
                 [side * 0.05, m],
                 [-side * 0.05, m2]
             ] as [number, MatId][]) {
-                if (axis === 'x') span(p, q, u, v, at + d - 0.05, at + d + 0.05, mat);
-                else span(at + d - 0.05, at + d + 0.05, u, v, p, q, mat);
+                const o = { cell: 0.5, flush: true };
+                if (axis === 'x') span(p, q, u, v, at + d - 0.05, at + d + 0.05, mat, o);
+                else span(at + d - 0.05, at + d + 0.05, u, v, p, q, mat, o);
             }
         }
     }
@@ -95,11 +98,59 @@ function wall(
 
 // --- Cabaña -------------------------------------------------------------
 const C = CABIN;
+/** Ventanas: centro a lo largo de la pared, eje y hacia dónde queda el afuera. */
+export interface Window {
+    axis: 'x' | 'z';
+    /** Centro de la abertura, en el medio de la pared. */
+    p: V3;
+    side: 1 | -1;
+}
+export const WINDOW = { half: 0.52, y0: 1.06, y1: 2.12 };
+export const WINDOWS: readonly Window[] = [
+    { axis: 'x', p: [3.05, 1.59, C.z1 - 0.1], side: 1 },
+    { axis: 'z', p: [C.x0 + 0.1, 1.59, -8], side: -1 },
+    { axis: 'z', p: [C.x1 - 0.1, 1.59, -11.4], side: 1 }
+];
+const opening = (i: number): Hole => {
+    const w = WINDOWS[i]!;
+    const c = w.axis === 'x' ? w.p[0] : w.p[2];
+    return { a: c - WINDOW.half, b: c + WINDOW.half, y0: WINDOW.y0, y1: WINDOW.y1 };
+};
 const DOOR: Hole = { a: -0.75, b: 0.75, y0: 0, y1: 2.15 };
-wall('x', C.x0, C.x1, C.z1 - 0.1, 1, 0, C.top + 0.1, 'pared', 'interior', [DOOR]);
+wall('x', C.x0, C.x1, C.z1 - 0.1, 1, 0, C.top + 0.1, 'pared', 'interior', [DOOR, opening(0)]);
 wall('x', C.x0, C.x1, C.z0 + 0.1, -1, 0, C.top + 0.1, 'pared', 'interior');
-wall('z', C.z0 + 0.2, C.z1 - 0.2, C.x0 + 0.1, -1, 0, C.top + 0.1, 'pared', 'interior');
-wall('z', C.z0 + 0.2, C.z1 - 0.2, C.x1 - 0.1, 1, 0, C.top + 0.1, 'pared', 'interior');
+wall('z', C.z0 + 0.2, C.z1 - 0.2, C.x0 + 0.1, -1, 0, C.top + 0.1, 'pared', 'interior', [opening(1)]);
+wall('z', C.z0 + 0.2, C.z1 - 0.2, C.x1 - 0.1, 1, 0, C.top + 0.1, 'pared', 'interior', [opening(2)]);
+// Carpintería de las ventanas: cajón, tapajuntas de los dos lados, alféizar, hoja y travesaños.
+for (const w of WINDOWS) {
+    const c = w.axis === 'x' ? w.p[0] : w.p[2];
+    const at = w.axis === 'x' ? w.p[2] : w.p[0];
+    // `u` a lo largo de la pared desde el centro; `d` hacia afuera desde el medio de la pared.
+    const put = (u0: number, u1: number, y0: number, y1: number, d0: number, d1: number) => {
+        const [a, b] = [at + d0 * w.side, at + d1 * w.side].sort((p, q) => p - q) as [number, number];
+        if (w.axis === 'x') span(c + u0, c + u1, y0, y1, a, b, 'marco', { hard: false });
+        else span(a, b, y0, y1, c + u0, c + u1, 'marco', { hard: false });
+    };
+    const { half: h, y0, y1 } = WINDOW;
+    const mid = (y0 + y1) / 2;
+    for (const s of [-1, 1]) {
+        const side = (from: number, to: number): [number, number] => (s > 0 ? [from, to] : [-to, -from]);
+        put(...side(h - 0.03, h), y0, y1, -0.1, 0.1);
+        put(...side(h - 0.02, h + 0.09), y0 - 0.02, y1 + 0.02, 0.1, 0.135);
+        put(...side(h - 0.02, h + 0.08), y0 - 0.02, y1 + 0.02, -0.13, -0.1);
+        put(...side(h - 0.085, h - 0.03), y0 + 0.03, y1 - 0.03, 0.005, 0.045);
+    }
+    put(-h, h, y1 - 0.03, y1, -0.1, 0.1);
+    put(-h, h, y0, y0 + 0.03, -0.1, 0.1);
+    put(-h - 0.13, h + 0.13, y1 - 0.02, y1 + 0.11, 0.1, 0.15);
+    put(-h - 0.1, h + 0.1, y1 - 0.02, y1 + 0.08, -0.14, -0.1);
+    put(-h - 0.14, h + 0.14, y0 - 0.07, y0 - 0.01, 0.08, 0.2);
+    put(-h - 0.11, h + 0.11, y0 - 0.05, y0 - 0.005, -0.19, -0.08);
+    put(-h + 0.085, h - 0.085, y1 - 0.085, y1 - 0.03, 0.005, 0.045);
+    put(-h + 0.085, h - 0.085, y0 + 0.03, y0 + 0.095, 0.005, 0.045);
+    put(-0.014, 0.014, y0 + 0.095, y1 - 0.085, 0.01, 0.04);
+    put(-h + 0.085, h - 0.085, mid - 0.014, mid + 0.014, 0.008, 0.042);
+}
 // Piso con el hueco de la compuerta.
 for (const [x0, x1, z0, z1] of [
     [C.x0 + 0.2, HATCH.x0, C.z0 + 0.2, C.z1 - 0.2],
@@ -168,6 +219,8 @@ legs(-4, -3.3, -10.1, -9, F, F + 0.74);
 span(3.3, 4, F, F + 0.9, -9.8, -8.2, 'marco');
 span(3.25, 4, F + 0.9, F + 0.95, -9.85, -8.15, 'marco');
 for (const z of [-9.38, -8.62]) for (const y of [0.25, 0.65]) span(3.27, 3.31, F + y - 0.16, F + y + 0.16, z - 0.33, z + 0.33, 'interior');
+for (const z of [-9.38, -8.62])
+    for (const y of [0.25, 0.65]) span(3.235, 3.27, F + y - 0.012, F + y + 0.012, z - 0.07, z + 0.07, 'hierro', { hard: false });
 // Mesa con dos bancos.
 span(-1, 0.55, F + 0.72, F + 0.78, -11.1, -10.1, 'marco');
 legs(-0.95, 0.5, -11.05, -10.15, F, F + 0.72);
@@ -178,12 +231,42 @@ for (const z of [-11.55, -9.65]) {
 // Catre.
 span(-4, -3.05, F + 0.28, F + 0.36, -14.95, -12.95, 'marco');
 legs(-4, -3.05, -14.95, -12.95, F, F + 0.5);
-span(-3.97, -3.08, F + 0.36, F + 0.5, -14.9, -13, 'tela');
-span(-3.9, -3.15, F + 0.5, F + 0.6, -14.85, -14.45, 'tela');
+// Cabecera de tablas; el colchón y la frazada van en details.ts.
+for (const y of [0.55, 0.72]) span(-3.98, -3.07, F + y, F + y + 0.13, -14.95, -14.92, 'marco');
+for (const x of [-3.95, -3.1]) span(x - 0.035, x + 0.035, F + 0.5, F + 0.92, -14.96, -14.89, 'marco');
 // Cocina a leña y caño.
 span(-1.1, -0.2, F, F + 0.1, -15, -14.3, 'piedra');
-span(-1, -0.3, F + 0.1, F + 0.85, -14.95, -14.4, 'hierro');
-cyl([-0.65, 1.95, -14.75], 0.14, 1.9, 'hierro', { hard: false });
+const iron = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
+    span(x0, x1, F + y0, F + y1, z0, z1, 'hierro', { hard: false });
+span(-0.98, -0.32, F + 0.24, F + 0.82, -14.93, -14.42, 'hierro');
+iron(-1.01, -0.29, 0.2, 0.25, -14.96, -14.39);
+iron(-1.04, -0.26, 0.81, 0.85, -14.97, -14.36);
+for (const x of [-0.95, -0.35]) for (const z of [-14.89, -14.46]) iron(x - 0.03, x + 0.03, 0.1, 0.2, z - 0.03, z + 0.03);
+// Puerta del fuego a la izquierda, horno a la derecha y cenicero abajo.
+iron(-0.95, -0.69, 0.44, 0.76, -14.42, -14.395);
+iron(-0.92, -0.72, 0.53, 0.72, -14.395, -14.385);
+iron(-0.64, -0.35, 0.3, 0.76, -14.42, -14.395);
+iron(-0.61, -0.38, 0.34, 0.72, -14.395, -14.385);
+iron(-0.95, -0.69, 0.28, 0.4, -14.42, -14.395);
+for (let i = 0; i < 4; i++) iron(-0.9 + i * 0.05, -0.875 + i * 0.05, 0.465, 0.505, -14.397, -14.388);
+for (const [x0, x1, y] of [
+    [-0.74, -0.71, 0.6],
+    [-0.6, -0.39, 0.67],
+    [-0.87, -0.77, 0.34]
+] as const)
+    iron(x0, x1, y - 0.01, y + 0.012, -14.385, -14.35);
+iron(-1.04, -0.26, 0.77, 0.79, -14.35, -14.33);
+for (const x of [-1.02, -0.28]) iron(x - 0.01, x + 0.01, 0.77, 0.79, -14.42, -14.34);
+// Hornallas y caño con sus uniones.
+for (const [x, z, d] of [
+    [-0.82, -14.56, 0.24],
+    [-0.47, -14.62, 0.2]
+] as const) {
+    cyl([x, F + 0.852, z], d, 0.012, 'hierro', { hard: false });
+    cyl([x, F + 0.86, z], d * 0.55, 0.01, 'hierro', { hard: false });
+}
+cyl([-0.65, 1.95, -14.82], 0.14, 1.9, 'hierro', { hard: false });
+for (const y of [1.0, 1.65, 2.35]) cyl([-0.65, y, -14.82], 0.16, 0.04, 'hierro', { hard: false });
 // Baranda de la compuerta.
 for (const x of [HATCH.x0 - 0.05, HATCH.x1 + 0.05]) {
     span(x - 0.035, x + 0.035, F + 0.82, F + 0.9, HATCH.z0 - 0.08, HATCH.z1, 'marco');
@@ -239,6 +322,14 @@ crate([0.2, B.floor, -19.55], [0.9, 0.6, 0.55]);
 crate([3.15, B.floor, -19.75], [0.45, 0.42, 0.45]);
 crate([2.5, B.floor, -17.2], [0.6, 0.5, 0.6]);
 span(3.78, 3.9, B.floor + 1, B.floor + 1.75, -18.1, -17.5, 'oxido');
+// Puerta, bisagras, palanca y caños del tablero viejo.
+const fuse = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: MatId = 'hierro') =>
+    span(x0, x1, B.floor + y0, B.floor + y1, z0, z1, m, { hard: false });
+fuse(3.765, 3.78, 1.04, 1.71, -18.06, -17.54, 'oxido');
+for (const y of [1.16, 1.53]) fuse(3.755, 3.78, y, y + 0.07, -17.56, -17.53);
+fuse(3.745, 3.765, 1.33, 1.42, -18.02, -17.99);
+fuse(3.82, 3.86, 1.75, 2.3, -17.7, -17.66);
+fuse(3.82, 3.86, 1.75, 2.3, -17.95, -17.91);
 
 // --- Cobertizo ----------------------------------------------------------
 const S = SHED;
@@ -522,6 +613,11 @@ export const WALLS: readonly Aabb[] = [
     ...postSolids.filter((s) => s.hard).map(aabb),
     ...YARD_TREES.map(([x, z]) => around(x, z, TRUNK, 0, 9)),
     { x0: GENERATOR[0] - 0.6, x1: GENERATOR[0] + 0.6, y0: 0, y1: 1.25, z0: GENERATOR[2] - 0.48, z1: GENERATOR[2] + 0.48 },
+    // El vidrio no se ve en la malla, pero frena el paso y la mano.
+    ...WINDOWS.map(({ axis, p }): Aabb => {
+        const [hx, hz] = axis === 'x' ? [WINDOW.half, 0.1] : [0.1, WINDOW.half];
+        return { x0: p[0] - hx, x1: p[0] + hx, y0: WINDOW.y0, y1: WINDOW.y1, z0: p[2] - hz, z1: p[2] + hz };
+    }),
     // Fin del camino, pasando el portón.
     { x0: -4, x1: 4, y0: 0, y1: 3, z0: 15, z1: 16 }
 ];
