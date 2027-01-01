@@ -2,11 +2,9 @@
 
 La guía completa, con las etapas y la historia, es el [roadmap del proyecto](https://claude.ai/artifact/KckL8fr2wfYJrGzdaebtBZ). Este archivo resume el estado en el repositorio.
 
-## Hito actual: MVP
+## Hito: MVP, cerrado
 
-Desarrollado en `feature/porton-nuevo`. Espera la prueba de Cristian.
-
-**Gate:** Cristian juega una noche completa, de la intro al final, y da el ok. Recién entonces se abre el PR a `development`.
+Desarrollado en `feature/porton-nuevo`. Cristian lo probó y dio el ok el 1/1/2027, después de ajustar la linterna, el cansancio al correr y el auto.
 
 Lo que falta comprobar está en [docs/qa/mvp.md](docs/qa/mvp.md).
 
