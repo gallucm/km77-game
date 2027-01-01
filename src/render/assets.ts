@@ -25,8 +25,6 @@ export const IMAGES = {
     corteza: 'surfaces/corteza.webp',
     bosque: 'ground/suelo-bosque.webp',
     camino: 'ground/suelo-camino.webp',
-    ventana: 'cabin/ventana.webp',
-    ventanaLuz: 'cabin/ventana-luz.webp',
     lamina: 'cabin/mapa-pared.webp',
     croquis: 'documents/croquis.webp',
     registro: 'documents/registro.webp',

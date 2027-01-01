@@ -34,6 +34,8 @@ export interface Solid {
     cell?: number;
     /** Gira la textura un cuarto de vuelta. */
     turn?: boolean;
+    /** Textura alineada con el mundo: los paños de una misma pared siguen el dibujo. */
+    flush?: boolean;
 }
 
 export const EYE = 1.62;
@@ -86,8 +88,9 @@ function wall(
                 [side * 0.05, m],
                 [-side * 0.05, m2]
             ] as [number, MatId][]) {
-                if (axis === 'x') span(p, q, u, v, at + d - 0.05, at + d + 0.05, mat);
-                else span(at + d - 0.05, at + d + 0.05, u, v, p, q, mat);
+                const o = { cell: 0.5, flush: true };
+                if (axis === 'x') span(p, q, u, v, at + d - 0.05, at + d + 0.05, mat, o);
+                else span(at + d - 0.05, at + d + 0.05, u, v, p, q, mat, o);
             }
         }
     }
@@ -95,11 +98,59 @@ function wall(
 
 // --- Cabaña -------------------------------------------------------------
 const C = CABIN;
+/** Ventanas: centro a lo largo de la pared, eje y hacia dónde queda el afuera. */
+export interface Window {
+    axis: 'x' | 'z';
+    /** Centro de la abertura, en el medio de la pared. */
+    p: V3;
+    side: 1 | -1;
+}
+export const WINDOW = { half: 0.52, y0: 1.06, y1: 2.12 };
+export const WINDOWS: readonly Window[] = [
+    { axis: 'x', p: [3.05, 1.59, C.z1 - 0.1], side: 1 },
+    { axis: 'z', p: [C.x0 + 0.1, 1.59, -8], side: -1 },
+    { axis: 'z', p: [C.x1 - 0.1, 1.59, -11.4], side: 1 }
+];
+const opening = (i: number): Hole => {
+    const w = WINDOWS[i]!;
+    const c = w.axis === 'x' ? w.p[0] : w.p[2];
+    return { a: c - WINDOW.half, b: c + WINDOW.half, y0: WINDOW.y0, y1: WINDOW.y1 };
+};
 const DOOR: Hole = { a: -0.75, b: 0.75, y0: 0, y1: 2.15 };
-wall('x', C.x0, C.x1, C.z1 - 0.1, 1, 0, C.top + 0.1, 'pared', 'interior', [DOOR]);
+wall('x', C.x0, C.x1, C.z1 - 0.1, 1, 0, C.top + 0.1, 'pared', 'interior', [DOOR, opening(0)]);
 wall('x', C.x0, C.x1, C.z0 + 0.1, -1, 0, C.top + 0.1, 'pared', 'interior');
-wall('z', C.z0 + 0.2, C.z1 - 0.2, C.x0 + 0.1, -1, 0, C.top + 0.1, 'pared', 'interior');
-wall('z', C.z0 + 0.2, C.z1 - 0.2, C.x1 - 0.1, 1, 0, C.top + 0.1, 'pared', 'interior');
+wall('z', C.z0 + 0.2, C.z1 - 0.2, C.x0 + 0.1, -1, 0, C.top + 0.1, 'pared', 'interior', [opening(1)]);
+wall('z', C.z0 + 0.2, C.z1 - 0.2, C.x1 - 0.1, 1, 0, C.top + 0.1, 'pared', 'interior', [opening(2)]);
+// Carpintería de las ventanas: cajón, tapajuntas de los dos lados, alféizar, hoja y travesaños.
+for (const w of WINDOWS) {
+    const c = w.axis === 'x' ? w.p[0] : w.p[2];
+    const at = w.axis === 'x' ? w.p[2] : w.p[0];
+    // `u` a lo largo de la pared desde el centro; `d` hacia afuera desde el medio de la pared.
+    const put = (u0: number, u1: number, y0: number, y1: number, d0: number, d1: number) => {
+        const [a, b] = [at + d0 * w.side, at + d1 * w.side].sort((p, q) => p - q) as [number, number];
+        if (w.axis === 'x') span(c + u0, c + u1, y0, y1, a, b, 'marco', { hard: false });
+        else span(a, b, y0, y1, c + u0, c + u1, 'marco', { hard: false });
+    };
+    const { half: h, y0, y1 } = WINDOW;
+    const mid = (y0 + y1) / 2;
+    for (const s of [-1, 1]) {
+        const side = (from: number, to: number): [number, number] => (s > 0 ? [from, to] : [-to, -from]);
+        put(...side(h - 0.03, h), y0, y1, -0.1, 0.1);
+        put(...side(h - 0.02, h + 0.09), y0 - 0.02, y1 + 0.02, 0.1, 0.135);
+        put(...side(h - 0.02, h + 0.08), y0 - 0.02, y1 + 0.02, -0.13, -0.1);
+        put(...side(h - 0.085, h - 0.03), y0 + 0.03, y1 - 0.03, 0.005, 0.045);
+    }
+    put(-h, h, y1 - 0.03, y1, -0.1, 0.1);
+    put(-h, h, y0, y0 + 0.03, -0.1, 0.1);
+    put(-h - 0.13, h + 0.13, y1 - 0.02, y1 + 0.11, 0.1, 0.15);
+    put(-h - 0.1, h + 0.1, y1 - 0.02, y1 + 0.08, -0.14, -0.1);
+    put(-h - 0.14, h + 0.14, y0 - 0.07, y0 - 0.01, 0.08, 0.2);
+    put(-h - 0.11, h + 0.11, y0 - 0.05, y0 - 0.005, -0.19, -0.08);
+    put(-h + 0.085, h - 0.085, y1 - 0.085, y1 - 0.03, 0.005, 0.045);
+    put(-h + 0.085, h - 0.085, y0 + 0.03, y0 + 0.095, 0.005, 0.045);
+    put(-0.014, 0.014, y0 + 0.095, y1 - 0.085, 0.01, 0.04);
+    put(-h + 0.085, h - 0.085, mid - 0.014, mid + 0.014, 0.008, 0.042);
+}
 // Piso con el hueco de la compuerta.
 for (const [x0, x1, z0, z1] of [
     [C.x0 + 0.2, HATCH.x0, C.z0 + 0.2, C.z1 - 0.2],
@@ -522,6 +573,11 @@ export const WALLS: readonly Aabb[] = [
     ...postSolids.filter((s) => s.hard).map(aabb),
     ...YARD_TREES.map(([x, z]) => around(x, z, TRUNK, 0, 9)),
     { x0: GENERATOR[0] - 0.6, x1: GENERATOR[0] + 0.6, y0: 0, y1: 1.25, z0: GENERATOR[2] - 0.48, z1: GENERATOR[2] + 0.48 },
+    // El vidrio no se ve en la malla, pero frena el paso y la mano.
+    ...WINDOWS.map(({ axis, p }): Aabb => {
+        const [hx, hz] = axis === 'x' ? [WINDOW.half, 0.1] : [0.1, WINDOW.half];
+        return { x0: p[0] - hx, x1: p[0] + hx, y0: WINDOW.y0, y1: WINDOW.y1, z0: p[2] - hz, z1: p[2] + hz };
+    }),
     // Fin del camino, pasando el portón.
     { x0: -4, x1: 4, y0: 0, y1: 3, z0: 15, z1: 16 }
 ];

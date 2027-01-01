@@ -41,6 +41,7 @@ import { LampRig } from './lamps.ts';
 import { Materials, ZONE_LIGHT, shared, type Look } from './materials.ts';
 import { Post } from './post.ts';
 import { Props } from './props.ts';
+import { windows } from './windows.ts';
 import { PRESETS, type Preset, type Quality } from './quality.ts';
 
 const GATE_RISE = 2.45;
@@ -172,7 +173,7 @@ export class View {
 
         this.padlock = this.doors();
         this.buildGate();
-        this.windows();
+        this.scene.add(windows(this.props, !!this.post));
         this.note = this.sheets();
         this.engine = this.props.generator();
         this.engine.position.set(...L.GENERATOR);
@@ -491,34 +492,6 @@ export class View {
             s.position.set(x, y, z);
             this.scene.add(s);
             this.lights.push(m);
-        }
-    }
-
-    private windows() {
-        const map = this.assets.image('ventana');
-        const lit = this.mats.make(
-            {
-                map,
-                emissiveMap: this.assets.image('ventanaLuz'),
-                emissive: new Color(0xffc890),
-                emissiveIntensity: this.preset.post ? 1.5 : 1,
-                roughness: 0.8
-            },
-            { ambient: ZONE_LIGHT.afuera }
-        );
-        const dark = this.mats.make({ map, color: 0x5a6a80, roughness: 0.6 }, { ambient: ZONE_LIGHT.cabana });
-        const g = new PlaneGeometry(1.15, 1.15);
-        for (const [x, z, yaw] of [
-            [3.05, L.CABIN.z1 + 0.012, 0],
-            [L.CABIN.x0 - 0.012, -8, -Math.PI / 2],
-            [L.CABIN.x1 + 0.012, -11.4, Math.PI / 2]
-        ] as const) {
-            const out = this.add(g, lit, false);
-            out.position.set(x, 1.6, z);
-            out.rotation.y = yaw;
-            const back = this.add(g, dark, false);
-            back.position.set(x - Math.sin(yaw) * 0.224, 1.6, z - Math.cos(yaw) * 0.224);
-            back.rotation.y = yaw + Math.PI;
         }
     }
 

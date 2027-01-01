@@ -233,3 +233,47 @@ export const beamTexture = () =>
         x.fillRect(0, 0, w, w);
         grime(x, w, w, 'rgba(0,0,0,.16)', 26, 41);
     });
+
+/** Lienzo crudo, con la trama a la vista y alguna mancha de humedad. */
+export const curtainTexture = () =>
+    canvasTexture(256, 256, (x, w, h) => {
+        x.fillStyle = '#9d9078';
+        x.fillRect(0, 0, w, h);
+        for (let i = 0; i < w; i += 2) {
+            x.fillStyle = `rgba(${i % 4 ? '60,48,32' : '235,224,200'},${0.02 + ((i * 7) % 5) * 0.006})`;
+            x.fillRect(i, 0, 1, h);
+            x.fillRect(0, i, w, 1);
+        }
+        grime(x, w, h, 'rgba(92,70,42,.22)', 30, 19);
+        // Dobladillo.
+        x.fillStyle = 'rgba(60,44,28,.35)';
+        x.fillRect(0, h - 16, w, 2);
+    });
+
+/** Vidrio viejo: casi todo transparente, con polvo en los rincones de cada paño y chorreaduras. */
+export const glassTexture = () =>
+    canvasTexture(512, 512, (x, w) => {
+        x.clearRect(0, 0, w, w);
+        x.fillStyle = 'rgba(120,130,135,.05)';
+        x.fillRect(0, 0, w, w);
+        const q = w / 2;
+        for (const px of [0, q]) {
+            for (const py of [0, q]) {
+                const g = x.createRadialGradient(px + q / 2, py + q * 0.44, q * 0.3, px + q / 2, py + q / 2, q * 0.74);
+                g.addColorStop(0, 'rgba(150,140,120,0)');
+                g.addColorStop(1, 'rgba(150,140,120,.3)');
+                x.fillStyle = g;
+                x.fillRect(px, py, q, q);
+            }
+        }
+        grime(x, w, w, 'rgba(150,142,124,.12)', 60, 29);
+        for (let i = 0; i < 22; i++) {
+            const px = (i * 197) % w;
+            const y0 = (i * 83) % w;
+            const g = x.createLinearGradient(0, y0, 0, y0 + 90);
+            g.addColorStop(0, 'rgba(160,150,130,.16)');
+            g.addColorStop(1, 'rgba(160,150,130,0)');
+            x.fillStyle = g;
+            x.fillRect(px, y0, 1 + (i % 3), 90);
+        }
+    });
