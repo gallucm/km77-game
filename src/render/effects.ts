@@ -212,6 +212,69 @@ void main(){
     gl_FragColor = vec4(uColor, vA * smoothstep(0.5, 0.15, r));
 }`;
 
+const SPARK_VERT = /* glsl */ `
+attribute vec4 fly;
+uniform float uTime, uScale;
+varying float vA;
+void main(){
+    float t = uTime - fly.w;
+    vec3 p = position + fly.xyz * t * (1.0 - 0.3 * min(t, 1.0));
+    p.y = max(0.03, p.y - 4.2 * t * t);
+    vA = t < 0.0 ? 0.0 : 1.0 - smoothstep(0.35, 1.1, t);
+    vec4 v = viewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * v;
+    gl_PointSize = vA <= 0.0 ? 0.0 : clamp(3.4 * uScale / max(0.3, -v.z), 1.5, 9.0);
+}`;
+/** Chispas y vidrio de los faroles que estallan. */
+export class Sparks {
+    private readonly points: Points<BufferGeometry, ShaderMaterial>;
+    private next = 0;
+    private last = -9;
+    constructor(
+        scene: Scene,
+        private readonly each: number
+    ) {
+        const n = each * 14;
+        const g = new BufferGeometry();
+        g.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3));
+        g.setAttribute('fly', new BufferAttribute(new Float32Array(n * 4).fill(1e6), 4));
+        const m = new ShaderMaterial({
+            vertexShader: SPARK_VERT,
+            fragmentShader: POINT_FRAG,
+            transparent: true,
+            depthWrite: false,
+            blending: AdditiveBlending,
+            uniforms: { uTime: { value: 0 }, uScale: { value: 6 }, uColor: { value: new Color(4, 2, 0.7) } }
+        });
+        this.points = new Points(g, m);
+        this.points.frustumCulled = false;
+        this.points.visible = false;
+        scene.add(this.points);
+    }
+    burst(p: readonly number[], time: number) {
+        const pos = this.points.geometry.getAttribute('position');
+        const fly = this.points.geometry.getAttribute('fly');
+        for (let i = 0; i < this.each; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const v = 0.6 + Math.random() * 2.6;
+            pos.setXYZ(this.next, p[0]!, p[1]!, p[2]!);
+            fly.setXYZW(this.next, Math.cos(a) * v, Math.random() * 3 - 0.6, Math.sin(a) * v, time);
+            this.next = (this.next + 1) % pos.count;
+        }
+        pos.needsUpdate = fly.needsUpdate = true;
+        this.last = time;
+    }
+    update(time: number, height: number) {
+        this.points.visible = time - this.last < 1.2;
+        this.points.material.uniforms.uTime!.value = time;
+        this.points.material.uniforms.uScale!.value = height * 0.006;
+    }
+    dispose() {
+        this.points.geometry.dispose();
+        this.points.material.dispose();
+    }
+}
+
 /** Polvo en el haz de la linterna y polillas en los faroles. */
 export class Motes {
     readonly dust: Points<BufferGeometry, ShaderMaterial> | null;

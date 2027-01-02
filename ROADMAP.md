@@ -28,6 +28,10 @@ Rama `feature/sonido-y-balance`. Sonidos grabados en lugar de sintéticos, port�
 
 Rama `feature/ranking-online`. Tabla de todos los jugadores, en lugar de la local. Cristian dio el ok para publicarla el 2/1/2027. Verificación: [docs/qa/ranking-online.md](docs/qa/ranking-online.md).
 
+## Modo Locura, cerrado
+
+Rama `feature/modo-locura`. Tercera dificultad, con guion de Cristian: llegar golpeado, a oscuras y con poca pila, y perder si el bosque completa el nombre. Cristian dio el ok para publicarla el 2/1/2027. Verificación: [docs/qa/modo-locura.md](docs/qa/modo-locura.md).
+
 ## Después del MVP
 
 - Papeles de quienes pasaron antes.

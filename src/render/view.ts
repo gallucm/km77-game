@@ -26,7 +26,7 @@ import {
     type Material,
     type Texture
 } from 'three';
-import type { ItemId } from '../rules/draw.ts';
+import type { CellId, ItemId } from '../rules/draw.ts';
 import { ITEMS } from '../rules/draw.ts';
 import { PLATES, gateOpen, letters, type Game } from '../rules/game.ts';
 import { rngFrom } from '../rules/rng.ts';
@@ -36,7 +36,8 @@ import * as L from '../world/layout.ts';
 import type { Assets } from './assets.ts';
 import * as C from './canvases.ts';
 import { buildCar } from './car.ts';
-import { Footprints, MOON, Mist, Motes, Smoke, ringPoint, sky, treeLine } from './effects.ts';
+import { Capture } from './capture.ts';
+import { Footprints, MOON, Mist, Motes, Smoke, Sparks, ringPoint, sky, treeLine } from './effects.ts';
 import { Details, paper, tiled } from './details.ts';
 import { Doors } from './doors.ts';
 import { Forest } from './forest.ts';
@@ -68,6 +69,8 @@ export interface Pose {
     pitch: number;
     bob: number;
     roll?: number;
+    /** Altura del ojo sobre el piso, si no está de pie. */
+    tall?: number;
     /** Metros libres delante de los ojos: la mano se recoge contra una pared y el haz baja. */
     clear?: number;
 }
@@ -94,6 +97,9 @@ export class View {
     private readonly mist: Mist;
     private readonly motes: Motes;
     private readonly smoke: Smoke;
+    private readonly sparks: Sparks;
+    private capture: Capture | null = null;
+    private captureLight = 0;
     private readonly sun = new DirectionalLight(0x9fc0ff, 1.15);
     private readonly flash = new SpotLight(0xfff0d2, 0, 26, 0.5, 0.55, FLASH.decay);
     private readonly flashRig = new Group();
@@ -106,6 +112,7 @@ export class View {
     private gateGoal = 0;
     private gateSpeed = 0.55;
     private readonly items = new Map<ItemId, Object3D>();
+    private readonly cells = new Map<CellId, Object3D>();
     private readonly hooks = new Map<ItemId, Object3D>();
     private readonly plates = new Map<PostId, Mesh>();
     private readonly note: Mesh;
@@ -121,6 +128,9 @@ export class View {
     private drawn = '';
     private flashLevel = 0;
     flashOn = false;
+    /** Lo que da la pila, de 0 a 1. */
+    flashPower = 1;
+    private darkGoal = 0;
     private time = 0;
     private width = 1;
     private height = 1;
@@ -177,6 +187,8 @@ export class View {
         this.mist = new Mist(this.scene, p.mist);
         this.motes = new Motes(this.scene, p);
         this.smoke = new Smoke(this.scene, new Vector3(L.GENERATOR[0] + 0.5, 1.3, L.GENERATOR[2]), quality === 'baja' ? 4 : 9);
+
+        this.sparks = new Sparks(this.scene, { baja: 14, media: 28, alta: 44 }[quality]);
 
         this.padlock = this.doors();
         this.buildGate();
@@ -571,14 +583,16 @@ export class View {
 
     /** Muestra el estado de la partida. `instant` saltea las animaciones. */
     apply(g: Game, instant: boolean) {
-        if (this.drawn !== g.night) {
-            this.drawn = g.night;
+        const key = `${g.night}/${g.draw.cells.length}`;
+        if (this.drawn !== key) {
+            this.drawn = key;
             this.deal(g);
         }
         for (const id of ITEMS) {
             const gone = g.taken.includes(id);
             this.items.get(id)!.visible = !gone;
         }
+        for (const [id, o] of this.cells) o.visible = !g.cells.includes(id);
         for (const door of ['cabana', 'cobertizo', 'sotano'] as const) {
             for (const h of this.hinges[door]) {
                 h.goal = g.doors.includes(door) ? h.open : 0;
@@ -595,15 +609,28 @@ export class View {
         if (instant) this.gateY = this.gateGoal;
         this.power = g.power;
         for (const m of this.lights) m.color.set(g.power ? 0x2cff6a : 0xff2a14).multiplyScalar(this.post ? 3 : 1);
-        this.lamps.set(g.power, g.lampsOut, instant);
+        this.lamps.set(g.power, g.lampsOut, instant, g.events.includes('estallido'));
+        this.darkGoal = this.lamps.gone;
+        if (instant) shared.dark.value = this.darkGoal;
         this.prints.others = g.power || g.events.includes('apagon');
         this.forestSigns.set(g.name, letters(g), instant);
         this.shadows();
     }
 
     private deal(g: Game) {
-        for (const o of [...this.items.values(), ...this.hooks.values()]) this.scene.remove(o);
+        for (const o of [...this.items.values(), ...this.hooks.values(), ...this.cells.values()]) this.scene.remove(o);
         this.items.clear();
+        this.cells.clear();
+        for (const id of g.draw.cells) {
+            const { p, yaw } = L.CELL_PLACE[id];
+            const o = this.props.cell();
+            o.position.set(p[0], 0.022, p[2]);
+            o.rotation.y = yaw;
+            // Un reflejo mínimo: se adivina sin linterna y en Baja.
+            o.add(this.lamps.glint());
+            this.scene.add(o);
+            this.cells.set(id, o);
+        }
         this.hooks.clear();
         for (const id of ['llave-cobertizo', 'llave-sotano'] as const) {
             const place = L.KEY_PLACE[g.draw.keys[id]];
@@ -645,6 +672,28 @@ export class View {
 
     stamp(x: number, z: number, yaw: number, left: boolean) {
         this.prints.stamp(x, z, yaw, left);
+    }
+
+    /** Prepara los faroles para estallar de a uno. Va antes de aplicar la partida ya a oscuras. */
+    armLamps() {
+        this.lamps.arm();
+    }
+    burstLamp(lamp: L.Lamp) {
+        this.lamps.burst(lamp.id);
+        this.sparks.burst(lamp.p, this.time);
+        this.darkGoal = this.lamps.gone;
+    }
+
+    /** La captura vista desde arriba. `t` en segundos; null la saca. */
+    captureAt(t: number | null) {
+        if (t === null) {
+            this.capture?.dispose();
+            this.capture = null;
+            return;
+        }
+        this.capture ??= new Capture(this.scene, this.props, this.quality === 'baja');
+        this.captureLight = this.capture.at(t);
+        for (const o of this.cells.values()) o.visible = false;
     }
 
     /** El auto que se va. `t` en segundos desde que arranca; null lo esconde. */
@@ -745,6 +794,9 @@ export class View {
 
     frame(dt: number, pose: Pose, cabinOpen: boolean) {
         this.time += dt;
+        const scene = this.capture;
+        if (scene) pose = { x: scene.eye.x, y: scene.eye.y, z: scene.eye.z, yaw: scene.yaw, pitch: -Math.PI / 2 + 0.04, bob: 0 };
+        shared.dark.value += (this.darkGoal - shared.dark.value) * Math.min(1, dt * 6);
         shared.time.value = this.time;
         const cam = this.camera;
         cam.position.set(pose.x, pose.y + Math.sin(pose.bob * 2) * 0.022, pose.z);
@@ -753,7 +805,7 @@ export class View {
         this.heaven.position.copy(cam.position);
         this.heaven.material.uniforms.uTime!.value = this.time;
         const eye = cam.position;
-        const zone = L.zoneAt(pose.x, pose.y - L.EYE, pose.z);
+        const zone = L.zoneAt(pose.x, pose.y - (pose.tall ?? L.EYE), pose.z);
 
         let moved = false;
         for (const list of Object.values(this.hinges)) {
@@ -780,16 +832,17 @@ export class View {
         if (moved && Math.floor(this.time * 12) !== Math.floor((this.time - dt) * 12)) this.shadows();
         else if (!moved && this.wasMoving) this.shadows();
         this.wasMoving = moved;
+        if (scene) this.sun.shadow.needsUpdate = true;
 
         this.flashLevel += ((this.flashOn ? 1 : 0) - this.flashLevel) * Math.min(1, dt * 22);
         if (this.flashLevel < 0.01) this.flashLevel = 0;
         // Cerca de algo el haz baja, como el ojo que se acostumbra.
         const close = Math.max(FLASH.floor, Math.min(1, (pose.clear ?? 9) / FLASH.near));
         this.glare += (close - this.glare) * Math.min(1, dt * 7);
-        this.flash.intensity = this.flashLevel * FLASH.power * this.glare;
+        this.flash.intensity = this.flashLevel * FLASH.power * this.glare * this.flashPower;
         this.flash.shadow.autoUpdate = false;
         if (this.flashLevel > 0 && (this.quality !== 'baja' || (this.odd = !this.odd))) this.flash.shadow.needsUpdate = true;
-        this.hand.visible = this.flashOn;
+        this.hand.visible = this.flashOn && !scene;
         // La linterna llega un poco después que la mirada.
         const q = this.flashRig.quaternion;
         q.slerp(cam.quaternion, Math.min(1, dt * 16));
@@ -801,6 +854,18 @@ export class View {
         const reach = Math.max(0.5, Math.min(7, pose.clear ?? 9)) + this.tuck;
         this.aimAt += (reach - this.aimAt) * Math.min(1, dt * 10);
         this.flash.target.position.set(0, 0, -this.aimAt);
+        // Arrastrándose, la mano no se hunde en el suelo.
+        this.flashRig.updateMatrixWorld();
+        const low = pose.y - (pose.tall ?? L.EYE) + 0.14 - this.flash.getWorldPosition(new Vector3()).y;
+        if (low > 0) this.flashRig.position.y += low;
+        if (scene) {
+            // La linterna quedó en el suelo, apuntando al cuerpo.
+            this.flash.intensity = this.captureLight * FLASH.power;
+            this.flash.shadow.needsUpdate = this.captureLight > 0;
+            this.flashRig.quaternion.identity();
+            this.flashRig.position.copy(scene.torch).sub(this.flash.position);
+            this.flash.target.position.copy(scene.torchAim).sub(this.flashRig.position);
+        }
         this.flashRig.updateMatrixWorld();
 
         this.lamps.update(dt, this.time, eye, zone, cabinOpen);
@@ -810,13 +875,14 @@ export class View {
         const dir = this.flash.target.getWorldPosition(new Vector3()).sub(from).normalize();
         this.motes.update(this.time, this.height, eye, from, dir, this.flashLevel, (id) => this.lamps.level(id) > 0.5);
         this.smoke.update(this.time, this.power, eye);
+        this.sparks.update(this.time, this.height);
 
-        const exposure = 1.1 * this.brightness;
+        const exposure = (scene ? 2.3 : 1.1) * this.brightness;
         if (this.post) {
             this.renderer.toneMappingExposure = 1;
             this.post.render(this.renderer, this.scene, cam, {
                 glows: this.lamps.glows,
-                flash: this.flashLevel,
+                flash: (scene ? this.captureLight : this.flashLevel) * this.flashPower,
                 flashPos: from,
                 flashDir: dir,
                 time: this.time,
@@ -836,6 +902,8 @@ export class View {
     private odd = false;
 
     dispose() {
+        this.capture?.dispose();
+        this.sparks.dispose();
         this.post?.dispose();
         this.lamps.dispose();
         this.forestSigns.dispose();

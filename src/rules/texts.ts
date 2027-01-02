@@ -40,6 +40,12 @@ export const CODE_OK_LOCKED = PANEL_TEXT.aceptado;
 export const GATE_OPENS = 'Código aceptado. El portón se abre.';
 export const KNOCK = 'Un golpe seco suena a tu izquierda.';
 
+export const CELL_TAKEN = 'Una pila. La linterna aguanta un poco más.';
+export const TORCH_DEAD = 'La linterna se quedó sin pila.';
+export const HURT = 'Te duele todo. No podés ponerte de pie.';
+export const STANDING = 'Te ponés de pie como podés.';
+export const RECOVERED = 'Ya podés correr.';
+export const ALMOST_LEARNED = 'Al bosque le falta poco para saber tu nombre.';
 export const LETTER_FIRST = 'Algo chirría contra un vidrio de la cabaña.';
 export const LETTER_MORE = 'Un dedo chirría contra un vidrio.';
 export const NAME_DONE = 'El bosque aprendió tu nombre.';
@@ -158,6 +164,26 @@ export const INTRO: IntroLine[][] = [
     [
         { text: 'No sos la primera persona que dejan acá.', blood: true },
         { text: 'Buscá, deducí y salí antes de que' },
+        { text: 'el bosque aprenda tu nombre.', blood: true }
+    ]
+];
+/** En locura no te bajás: te bajan. */
+export const INTRO_MAD: IntroLine[][] = [
+    [
+        { text: '23:47.' },
+        { text: 'Te subiste a un auto que no tendrías que haber tomado.' },
+        { text: 'El camino de tierra no figura en ningún mapa.' },
+        { text: 'El conductor cruzó un portón de hierro, frenó y no dijo nada.' }
+    ],
+    [
+        { text: 'Te bajó a los golpes.' },
+        { text: 'El auto arrancó a toda velocidad. El portón se cerró.' },
+        { text: 'No hay señal. No hay nadie. No te podés parar.' },
+        { text: 'Las luces tiemblan, como si algo se acercara.' }
+    ],
+    [
+        { text: 'No sos la primera persona que dejan acá.', blood: true },
+        { text: 'Arrastrate, buscá y salí antes de que' },
         { text: 'el bosque aprenda tu nombre.', blood: true }
     ]
 ];

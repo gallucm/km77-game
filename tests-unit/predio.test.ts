@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AREAS, KEY_SPOTS, SPOTS, type Draw, type SpotId } from '../src/rules/draw.ts';
+import { AREAS, CELLS, KEY_SPOTS, SPOTS, type Draw, type SpotId } from '../src/rules/draw.ts';
 import { newGame, type DoorId, type Game, type TargetId } from '../src/rules/game.ts';
 import * as L from '../src/world/layout.ts';
 import { aim, eyeAt, obstaclesFor, walk, type Walker } from '../src/world/physics.ts';
@@ -159,4 +159,24 @@ test('con el portón abierto se cruza', () => {
     g.power = g.fuse = g.fuel = g.crank = g.lockFree = g.codeOk = true;
     assert.ok(explore(g, L.START.p).some((w) => w.z > L.EXIT_Z));
     assert.ok(!everywhere.some((w) => w.z > 9));
+});
+
+test('todas las pilas se alcanzan, también arrastrándose', () => {
+    const g = newGame('ABC234', null, { difficulty: 'locura' });
+    const walls = obstaclesFor(g);
+    for (const id of CELLS) {
+        g.draw.cells = [id];
+        const spots = L.spotsFor(g.draw);
+        const { p } = spots.find((s) => s.id === id)!;
+        assert.ok(!L.onPath(p[0], p[2], 0.05), `${id} está en el camino`);
+        for (const tall of [0.38, L.EYE]) {
+            const ok = outside.some((w) => {
+                const eye = eyeAt(w, tall);
+                const d: L.V3 = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
+                const len = Math.hypot(...d);
+                return len < L.REACH && aim(g, spots, eye, [d[0] / len, d[1] / len, d[2] / len], walls, tall) === id;
+            });
+            assert.ok(ok, `${id} a ${tall} m`);
+        }
+    }
 });

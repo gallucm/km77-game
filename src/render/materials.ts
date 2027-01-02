@@ -20,7 +20,9 @@ import type { Preset } from './quality.ts';
 export const shared = {
     time: { value: 0 },
     /** Sube o baja toda la luz ambiente. */
-    ambient: { value: 1 }
+    ambient: { value: 1 },
+    /** De 0 a 1: cuánto se apagaron los faroles de verdad, para quitar también la luz que rebotaba de ellos. */
+    dark: { value: 0 }
 };
 /** Luz ambiente de los objetos sueltos, según dónde están. */
 export const ZONE_LIGHT: Record<Zone, Color> = {
@@ -35,16 +37,19 @@ interface Patch {
     baked?: boolean;
     ambient?: Color;
     wind?: number;
+    /** Lo que brilla gracias al farol de adentro: se apaga con él. */
+    lit?: boolean;
     ground?: { path: Texture; pathRelief: Texture | null; mask: Texture };
 }
 export function patch<T extends Material>(mat: T, o: Patch): T {
     mat.onBeforeCompile = (s) => {
         s.uniforms.uTime = shared.time;
         s.uniforms.uAmbient = shared.ambient;
+        s.uniforms.uDark = shared.dark;
         s.uniforms.uZone = { value: o.ambient ?? new Color(0, 0, 0) };
         let v = s.vertexShader;
         let f = s.fragmentShader;
-        f = f.replace('#include <common>', '#include <common>\nuniform float uAmbient;\nuniform vec3 uZone;\nvarying vec3 vLuz;');
+        f = f.replace('#include <common>', '#include <common>\nuniform float uAmbient, uDark;\nuniform vec3 uZone;\nvarying vec3 vLuz;');
         v = v.replace(
             '#include <common>',
             `#include <common>\nvarying vec3 vLuz;\nuniform float uTime;\n${o.baked ? 'attribute vec3 luz;' : ''}`
@@ -55,8 +60,16 @@ export function patch<T extends Material>(mat: T, o: Patch): T {
         );
         f = f.replace(
             '#include <lights_fragment_begin>',
-            '#include <lights_fragment_begin>\n#if defined( RE_IndirectDiffuse )\nirradiance += (vLuz + uZone) * uAmbient;\n#endif'
+            // Sin faroles queda la parte azul, que es la del cielo.
+            `#include <lights_fragment_begin>
+            #if defined( RE_IndirectDiffuse )
+            vec3 still = vLuz + uZone;
+            irradiance += mix(still, still.b * vec3(0.3, 0.42, 0.62) + dot(still, vec3(0.08)) * vec3(0.7, 0.9, 1.25), uDark) * uAmbient;
+            #endif`
         );
+        if (o.lit) {
+            f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - uDark;');
+        }
         if (o.wind) {
             v = v.replace(
                 '#include <project_vertex>',
@@ -108,7 +121,7 @@ export function patch<T extends Material>(mat: T, o: Patch): T {
         s.vertexShader = v;
         s.fragmentShader = f;
     };
-    mat.customProgramCacheKey = () => `km17-${!!o.baked}-${o.wind ?? 0}-${!!o.ground}`;
+    mat.customProgramCacheKey = () => `km17-${!!o.baked}-${o.wind ?? 0}-${!!o.ground}-${!!o.lit}`;
     return mat;
 }
 
@@ -154,7 +167,7 @@ function groundMask(): Texture {
     return t;
 }
 
-export type Look = MeshStandardMaterialParameters & { relief?: ReliefId; bump?: number };
+export type Look = MeshStandardMaterialParameters & { relief?: ReliefId; bump?: number; lit?: boolean };
 
 export class Materials {
     private readonly list: Material[] = [];
@@ -166,7 +179,7 @@ export class Materials {
     ) {}
 
     make(look: Look, o: Patch): Material {
-        const { relief, bump = 1, ...p } = look;
+        const { relief, bump = 1, lit = false, ...p } = look;
         let mat: Material;
         if (this.preset.pbr) {
             const normalMap = relief ? (this.assets.reliefs.get(relief) ?? null) : (p.normalMap ?? null);
@@ -176,7 +189,7 @@ export class Materials {
             mat = new MeshLambertMaterial(simple);
         }
         this.list.push(mat);
-        return patch(mat, o);
+        return patch(mat, { ...o, lit });
     }
 
     ground(): Material {

@@ -941,3 +941,95 @@ button.posta:hover:not(:disabled) {
 .aire.agotado i {
     background: var(--ambar);
 }
+
+/* Locura: el nombre que se completa, la pila, el dolor y la derrota. */
+.nombre-bosque {
+    position: absolute;
+    right: 1.6rem;
+    top: 1.2rem;
+    font:
+        1.15rem/1.7 'Rock Salt',
+        cursive;
+    color: #d6554b;
+    text-shadow:
+        0 1px 6px #000,
+        0 0 2px #000;
+}
+.con-pantalla .nombre-bosque {
+    visibility: hidden;
+}
+.bateria {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-bottom: 0.45rem;
+    color: #b9d6a6;
+    font-variant-numeric: tabular-nums;
+}
+.bateria-caja {
+    position: relative;
+    width: 7.5rem;
+    height: 1.3rem;
+    padding: 3px;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+    background: rgb(8 11 13 / 0.7);
+}
+.bateria-caja::after {
+    content: '';
+    position: absolute;
+    right: -7px;
+    top: 25%;
+    width: 4px;
+    height: 50%;
+    border-radius: 0 2px 2px 0;
+    background: currentColor;
+}
+.bateria-caja i {
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transform-origin: left;
+}
+.bateria > :last-child {
+    min-width: 3.4em;
+    text-align: right;
+}
+.floja .bateria {
+    color: var(--ambar);
+}
+.agotandose .bateria {
+    color: #e4574c;
+}
+.dolor {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: radial-gradient(ellipse at center, transparent 34%, rgb(70 4 2 / 0.5) 78%, rgb(30 0 0 / 0.85));
+}
+#velo.rapido {
+    transition-duration: 0.5s;
+}
+.perdiste {
+    display: grid;
+    place-items: center;
+    min-height: 100%;
+    background: #000;
+}
+.perdiste h1 {
+    font-size: clamp(4rem, 15vw, 11rem);
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: center;
+    color: #c8150d;
+    animation: aparece 1.6s ease-out;
+}
+.derrota {
+    color: #e4574c;
+}
+.tablas {
+    display: grid;
+    gap: 1.2rem;
+}
