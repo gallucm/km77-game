@@ -392,12 +392,7 @@ export class View {
         const inside = (x0: number, x1: number, z0: number, z1: number, m: number) => x > x0 - m && x < x1 + m && z > z0 - m && z < z1 + m;
         if (inside(-4.2, 4.2, -15.2, -4.4, 0.2) || inside(7, 13, -11, -5.5, 0.3) || inside(13, 14.2, -11, -5.8, 0.1)) return true;
         if (inside(0.5, 1.5, -18.5, -17.5, 0.1) || Math.hypot(x + 9.5, z + 9) < 1.4 || Math.hypot(x + 5.6, z + 3.35) < 0.5) return true;
-        return L.PATHS.some(([ax, az, bx, bz, w]) => {
-            const dx = bx - ax;
-            const dz = bz - az;
-            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-            return Math.hypot(x - ax - dx * t, z - az - dz * t) < w - 0.1;
-        });
+        return L.onPath(x, z, -0.1);
     }
 
     private doors(): Object3D {

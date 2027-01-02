@@ -191,6 +191,7 @@ function change(c: Partial<Settings>) {
 function applySettings() {
     document.documentElement.style.setProperty('--texto', String(settings.text));
     sound.setVolumes(settings);
+    sound.setQuality(settings.quality);
     if (view) {
         view.brightness = settings.brightness;
         view.lamps.calm = settings.calm;
@@ -488,7 +489,14 @@ function move(dt: number) {
             body.left = !body.left;
             const zone = L.zoneAt(body.x, body.y, body.z);
             const wood = L.onWood(body.x, body.y, body.z) || (zone === 'sotano' && body.y > -2.5);
-            sound.step(wood ? 'madera' : zone === 'sotano' ? 'piedra' : 'tierra', run);
+            const ground = wood
+                ? 'madera'
+                : zone === 'sotano'
+                  ? 'piedra'
+                  : zone === 'afuera' && !L.onPath(body.x, body.z)
+                    ? 'pasto'
+                    : 'tierra';
+            sound.step(ground, run, body.left);
             if (zone === 'afuera' && !wood) view!.stamp(body.x, body.z, body.yaw, body.left);
         }
     }
@@ -659,7 +667,7 @@ function frame(now: number) {
     if (mode === 'menu' && inRun && clock - drawnAt < 0.25) return;
     drawnAt = clock;
     view.frame(dt, pose, !!g?.doors.includes('cabana'));
-    sound.update(dt, clock, [pose.x, pose.y, pose.z], pose.yaw, L.zoneAt(pose.x, pose.y - L.EYE, pose.z), !!g?.power);
+    sound.update(dt, clock, [pose.x, pose.y, pose.z], pose.yaw, L.zoneAt(pose.x, pose.y - L.EYE, pose.z), !!g?.power, g?.known ?? 0);
 }
 let drawnAt = -1;
 /** Avisa una vez si la calidad elegida va lenta. */

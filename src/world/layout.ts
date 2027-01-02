@@ -452,6 +452,13 @@ export const PATHS: readonly [number, number, number, number, number][] = [
     [-6.4, -3.9, -7.6, -7, 0.85],
     [0.5, 6.6, 5.4, 6.3, 0.8]
 ];
+export const onPath = (x: number, z: number, margin = 0) =>
+    PATHS.some(([ax, az, bx, bz, w]) => {
+        const dx = bx - ax;
+        const dz = bz - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+        return Math.hypot(x - ax - dx * t, z - az - dz * t) < w + margin;
+    });
 
 // --- Luces --------------------------------------------------------------
 export type Zone = 'afuera' | 'cabana' | 'cobertizo' | 'sotano';
