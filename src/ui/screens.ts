@@ -393,7 +393,7 @@ export class Screens {
             'creditos',
             'Créditos',
             () => this.menu(s),
-            el('p', {}, 'Historia, diseño y dirección: Cristian. Programación, modelos por código y sonido: Claude.'),
+            el('p', {}, 'Historia, diseño y dirección: Cristian. Programación, modelos por código y mezcla de sonido: Claude.'),
             el(
                 'p',
                 {},
@@ -404,6 +404,7 @@ export class Screens {
                 {},
                 'Letras: Covered By Your Grace, Barlow y Barlow Condensed (SIL OFL 1.1), y Rock Salt (Apache 2.0). Motor: Three.js (MIT).'
             ),
+            el('p', {}, 'Sonidos: grabaciones de Kenney y de autores de OpenGameArt y Freesound, de dominio público (CC0).'),
             el('p', {}, 'Kilómetro 77 es un proyecto sin fines de lucro, hecho con fines de entretenimiento y de aprendizaje.')
         );
     }

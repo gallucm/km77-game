@@ -1,6 +1,6 @@
 import './style.css';
 import { Sound } from './audio/sound.ts';
-import { Assets } from './render/assets.ts';
+import { Assets, bytes } from './render/assets.ts';
 import type { Quality } from './render/quality.ts';
 import { View, createRenderer, type Pose } from './render/view.ts';
 import * as R from './rules/game.ts';
@@ -24,6 +24,7 @@ const { store, lasting } = openStore();
 const settings = loadSettings(store);
 const sound = new Sound();
 const assets = new Assets();
+sound.preload(bytes);
 let ranking = K.loadRanking(store);
 
 type Mode = 'menu' | 'intro' | 'juego' | 'pantalla' | 'final';
@@ -325,7 +326,7 @@ async function startNew(night: string | null) {
     persist();
     carTime = 0;
     sound.car([0.2, 0.8, 16]);
-    sound.gate(GATE, 5.4, true);
+    sound.gateClose(GATE);
     say('El auto se aleja. El portón baja.', true);
 }
 function enter() {
@@ -415,9 +416,9 @@ function react(out: R.Outcome, at: R.TargetId) {
         persist();
     }
     if (out.opened) {
-        sound.gate(GATE, 4.4, false);
+        sound.gateOpen(GATE);
         sound.silence(8);
-        sound.drone(6);
+        sound.gust();
         say('El portón sube.', true);
     }
     if (out.text && !out.choose && mode !== 'pantalla') say(out.text);
@@ -454,7 +455,7 @@ async function finish() {
     ranking = { entries, damaged: ranking.damaged || saved.damaged };
     K.saveRanking(store, entries);
     veil.classList.add('puesto');
-    sound.drone(7);
+    sound.gust();
     await new Promise((r) => setTimeout(r, 1900));
     inRun = false;
     const root = $('pantalla');
@@ -528,7 +529,7 @@ function forestWrites() {
     if (R.nameLearned(g)) {
         sound.silence(12);
         sound.whisper();
-        sound.drone(8);
+        sound.gust();
         say(T.NAME_DONE);
     } else if (first) say(T.LETTER_FIRST);
     else say(T.LETTER_MORE, true);
