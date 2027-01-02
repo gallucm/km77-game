@@ -1,6 +1,6 @@
 # ADR-006: los errores pesan cada vez más
 
-Estado: propuesta, a la espera de que Cristian la pruebe. Fecha: 2/1/2027.
+Estado: aceptada. Fecha: 2/1/2027.
 
 Cada error costaba lo mismo, un octavo o un cuarto del nombre. Así, un solo descuido en difícil pesaba tanto como probar al azar. En media, 40 minutos parejos mostraban pocas letras en una noche normal y castigaban a quien se perdía.
 
