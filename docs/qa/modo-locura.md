@@ -7,6 +7,7 @@ Fecha: 2/1/2027. Rama: `feature/modo-locura`.
 - `npm run check`: tipos, lint, formato, pruebas y build.
 - Pruebas nuevas: captura a los 15 minutos, adelanto por errores, media y difícil sin cambios, gasto de pila, recuperación, guardado y derrotas en el ranking. Las 12 posiciones de pilas se alcanzan de pie y en el suelo.
 - En un navegador automatizado, con el ranking simulado: la noche entera desde el menú hasta la derrota en Baja. La llegada, en Baja y Media; la captura, en Baja, Media y Alta.
+- Después de achicar las pilas y sumar el medidor de batería: gasto y carga en pantalla, solo en Baja.
 
 ## Pendiente
 
