@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ITEMS, codeOf } from '../src/rules/draw.ts';
-import { cleanName, NAME_MAX, PACE } from '../src/rules/forest.ts';
+import { cleanName, fullTime, mistakeCost, NAME_MAX, PACE } from '../src/rules/forest.ts';
 import * as R from '../src/rules/game.ts';
 import * as S from '../src/rules/save.ts';
 import { logLines, onGlass } from '../src/rules/texts.ts';
@@ -32,7 +32,7 @@ test('el bosque aprende el nombre con el tiempo, parejo para nombres cortos y la
         for (const name of ['B', 'ANA', 'MAXIMILIANO']) {
             const g = R.newGame('ABC234', null, { name, difficulty });
             let before = 0;
-            const { seconds } = PACE[difficulty];
+            const seconds = fullTime(difficulty);
             for (let t = 1; t < seconds; t++) {
                 R.tick(g, 1);
                 assert.ok(R.letters(g) >= before);
@@ -45,15 +45,17 @@ test('el bosque aprende el nombre con el tiempo, parejo para nombres cortos y la
     }
 });
 
-test('cada clave equivocada lo acerca: ocho errores en media y cuatro en difícil', () => {
+test('cada clave equivocada pesa más que la anterior: seis errores en media y cuatro en difícil', () => {
     for (const [difficulty, tries] of [
-        ['media', 8],
+        ['media', 6],
         ['dificil', 4]
     ] as const) {
         const g = powered('CRISTIAN', difficulty);
         for (let i = 0; i < tries; i++) {
             assert.ok(!R.nameLearned(g));
+            const before = g.known;
             R.tryCode(g, wrong(g));
+            assert.ok(Math.abs(g.known - Math.min(1, before + mistakeCost(difficulty, i + 1))) < 1e-9);
             g.panelRest = 0;
             R.interact(g, 'generador');
         }
@@ -97,9 +99,63 @@ test('el registro recuerda a quien se quedó, y se olvida si la próxima sale', 
 
 test('una partida guardada antes de estas reglas sigue en media', () => {
     const raw = JSON.parse(S.serialize(R.newGame('ABC234', '00:09')));
-    for (const k of ['name', 'difficulty', 'known', 'lastName']) delete raw.game[k];
+    for (const k of ['name', 'difficulty', 'known', 'mistakes', 'lastName']) delete raw.game[k];
     assert.deepEqual(S.parse(JSON.stringify(raw)), R.newGame('ABC234', '00:09'));
-    for (const bad of [{ name: '<b>' }, { difficulty: 'imposible' }, { known: 2 }, { known: null }, { lastName: 4 }]) {
+    for (const bad of [
+        { name: '<b>' },
+        { difficulty: 'imposible' },
+        { known: 2 },
+        { known: null },
+        { mistakes: -1 },
+        { mistakes: 1.5 },
+        { lastName: 4 }
+    ]) {
         assert.equal(S.parse(JSON.stringify({ ...raw, game: { ...raw.game, ...bad } })), 'danada');
     }
+});
+
+test('la mitad del nombre llega en su momento, de a poco o de un salto', () => {
+    for (const difficulty of ['media', 'dificil'] as const) {
+        const half = PACE[difficulty].halves[0];
+        const slow = R.newGame('ABC234', null, { difficulty });
+        for (let t = 0; t < half; t++) R.tick(slow, 1);
+        assert.ok(Math.abs(slow.known - 0.5) < 1e-6);
+        const jump = R.newGame('ABC234', null, { difficulty });
+        R.tick(jump, half + 60);
+        for (let t = 0; t < 60; t++) R.tick(slow, 1);
+        assert.ok(Math.abs(jump.known - slow.known) < 1e-6);
+    }
+});
+
+test('una noche típica con un error no completa el nombre; insistir con claves al azar, sí', () => {
+    for (const [difficulty, minutes] of [
+        ['media', 16],
+        ['dificil', 19]
+    ] as const) {
+        const g = powered('CRISTIAN', difficulty);
+        R.tick(g, minutes * 60);
+        R.tryCode(g, wrong(g));
+        assert.ok(!R.nameLearned(g));
+        // Pero la amenaza se nota: ya pasó la mitad.
+        assert.ok(g.known > 0.5);
+    }
+});
+
+test('el farol ayuda antes a quien busca que a quien piensa, y nunca en difícil', () => {
+    const lost = R.newGame('ABC234');
+    lost.time = R.HELP_AFTER.buscar;
+    assert.equal(R.helpNeed(lost), null);
+    lost.time += 1;
+    assert.equal(R.helpNeed(lost), 'panel');
+    const hard = R.newGame('ABC234', null, { difficulty: 'dificil' });
+    hard.time = 9999;
+    assert.equal(R.helpNeed(hard), null);
+
+    const g = powered('ANA');
+    R.useItem(g, 'manivela', 'seguro');
+    for (const id of [...R.PLATES, ...R.PAPERS, 'panel', 'seguro'] as const) R.interact(g, id);
+    g.time = g.lastAdvance + R.HELP_AFTER.pensar;
+    assert.equal(R.helpNeed(g), null);
+    g.time += 1;
+    assert.equal(R.helpNeed(g), 'panel');
 });

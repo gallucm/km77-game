@@ -1,6 +1,6 @@
 import './style.css';
 import { Sound } from './audio/sound.ts';
-import { Assets } from './render/assets.ts';
+import { Assets, bytes } from './render/assets.ts';
 import type { Quality } from './render/quality.ts';
 import { View, createRenderer, type Pose } from './render/view.ts';
 import * as R from './rules/game.ts';
@@ -24,6 +24,7 @@ const { store, lasting } = openStore();
 const settings = loadSettings(store);
 const sound = new Sound();
 const assets = new Assets();
+sound.preload(bytes);
 let ranking = K.loadRanking(store);
 
 type Mode = 'menu' | 'intro' | 'juego' | 'pantalla' | 'final';
@@ -191,6 +192,7 @@ function change(c: Partial<Settings>) {
 function applySettings() {
     document.documentElement.style.setProperty('--texto', String(settings.text));
     sound.setVolumes(settings);
+    sound.setQuality(settings.quality);
     if (view) {
         view.brightness = settings.brightness;
         view.lamps.calm = settings.calm;
@@ -324,7 +326,7 @@ async function startNew(night: string | null) {
     persist();
     carTime = 0;
     sound.car([0.2, 0.8, 16]);
-    sound.gate(GATE, 5.4, true);
+    sound.gateClose(GATE);
     say('El auto se aleja. El portón baja.', true);
 }
 function enter() {
@@ -414,9 +416,9 @@ function react(out: R.Outcome, at: R.TargetId) {
         persist();
     }
     if (out.opened) {
-        sound.gate(GATE, 4.4, false);
+        sound.gateOpen(GATE);
         sound.silence(8);
-        sound.drone(6);
+        sound.gust();
         say('El portón sube.', true);
     }
     if (out.text && !out.choose && mode !== 'pantalla') say(out.text);
@@ -453,7 +455,7 @@ async function finish() {
     ranking = { entries, damaged: ranking.damaged || saved.damaged };
     K.saveRanking(store, entries);
     veil.classList.add('puesto');
-    sound.drone(7);
+    sound.gust();
     await new Promise((r) => setTimeout(r, 1900));
     inRun = false;
     const root = $('pantalla');
@@ -488,7 +490,14 @@ function move(dt: number) {
             body.left = !body.left;
             const zone = L.zoneAt(body.x, body.y, body.z);
             const wood = L.onWood(body.x, body.y, body.z) || (zone === 'sotano' && body.y > -2.5);
-            sound.step(wood ? 'madera' : zone === 'sotano' ? 'piedra' : 'tierra', run);
+            const ground = wood
+                ? 'madera'
+                : zone === 'sotano'
+                  ? 'piedra'
+                  : zone === 'afuera' && !L.onPath(body.x, body.z)
+                    ? 'pasto'
+                    : 'tierra';
+            sound.step(ground, run, body.left);
             if (zone === 'afuera' && !wood) view!.stamp(body.x, body.z, body.yaw, body.left);
         }
     }
@@ -520,7 +529,7 @@ function forestWrites() {
     if (R.nameLearned(g)) {
         sound.silence(12);
         sound.whisper();
-        sound.drone(8);
+        sound.gust();
         say(T.NAME_DONE);
     } else if (first) say(T.LETTER_FIRST);
     else say(T.LETTER_MORE, true);
@@ -646,8 +655,7 @@ function frame(now: number) {
             saveAt = 0;
             persist();
         }
-        const stuck = settings.help && g.difficulty === 'media' && g.time - g.lastAdvance > 240;
-        const need = stuck ? R.nextNeed(g) : null;
+        const need = settings.help ? R.helpNeed(g) : null;
         view.lamps.hint = need ? L.lampNear(g, need) : null;
         watchSpeed(raw);
     }
@@ -659,7 +667,7 @@ function frame(now: number) {
     if (mode === 'menu' && inRun && clock - drawnAt < 0.25) return;
     drawnAt = clock;
     view.frame(dt, pose, !!g?.doors.includes('cabana'));
-    sound.update(dt, clock, [pose.x, pose.y, pose.z], pose.yaw, L.zoneAt(pose.x, pose.y - L.EYE, pose.z), !!g?.power);
+    sound.update(dt, clock, [pose.x, pose.y, pose.z], pose.yaw, L.zoneAt(pose.x, pose.y - L.EYE, pose.z), !!g?.power, g?.known ?? 0);
 }
 let drawnAt = -1;
 /** Avisa una vez si la calidad elegida va lenta. */

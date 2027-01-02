@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
-/** Junta modelos y luz en assets/modelos.json. Solo para la vista privada. */
+/** Junta modelos, luz y sonidos en assets/modelos.json. Solo para la vista privada. */
 function packModels(): Plugin {
     let out = '';
     return {
@@ -11,7 +11,7 @@ function packModels(): Plugin {
         closeBundle() {
             const pack: Record<string, string> = {};
             for (const f of readdirSync(out, { recursive: true, withFileTypes: true })) {
-                if (!/\.(glb|bin)$/.test(f.name)) continue;
+                if (!/\.(glb|bin|mp3)$/.test(f.name)) continue;
                 const path = join(f.parentPath, f.name);
                 pack[relative(out, path).replaceAll('\\', '/')] = readFileSync(path).toString('base64');
                 rmSync(path);
