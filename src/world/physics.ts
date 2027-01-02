@@ -104,9 +104,9 @@ export function sees(eye: V3, p: V3, walls: readonly Aabb[], slack = 0.3): boole
     return walls.every((w) => rayBox(eye, dir, w) >= len - slack);
 }
 
-/** Qué se está apuntando, o null. */
-export function aim(g: Game, spots: readonly Spot[], eye: V3, dir: V3, walls: readonly Aabb[]): TargetId | null {
-    const here = zoneAt(eye[0], eye[1] - EYE, eye[2]);
+/** Qué se está apuntando, o null. `tall` es la altura del ojo: más baja al arrastrarse. */
+export function aim(g: Game, spots: readonly Spot[], eye: V3, dir: V3, walls: readonly Aabb[], tall = EYE): TargetId | null {
+    const here = zoneAt(eye[0], eye[1] - tall, eye[2]);
     let best: TargetId | null = null;
     let score = 1;
     for (const s of spots) {
@@ -137,4 +137,4 @@ export function active(g: Game, id: TargetId): boolean {
     return true;
 }
 
-export const eyeAt = (w: Walker): V3 => [w.x, w.y + EYE, w.z];
+export const eyeAt = (w: Walker, tall = EYE): V3 => [w.x, w.y + tall, w.z];

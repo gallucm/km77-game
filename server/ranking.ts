@@ -1,6 +1,6 @@
 // Ranking online: lee y guarda tiempos en Redis por su API REST. Las claves llegan por variables de entorno.
 import { createHash } from 'node:crypto';
-import { isDifficulty, isRow, readPosted, SHOWN, type Placed, type Posted, type Row } from '../src/rules/online.ts';
+import { isDifficulty, isRow, readPosted, SHOWN, type Board, type Placed, type Posted, type Row } from '../src/rules/online.ts';
 import type { Difficulty } from '../src/rules/draw.ts';
 
 export type Env = Record<string, string | undefined>;
@@ -55,6 +55,8 @@ function database(env: Env): { url: string; token: string } | null {
 /** Las pruebas de una rama no se mezclan con la tabla del sitio publicado. */
 const prefix = (env: Env) => (env.VERCEL_ENV === 'production' ? 'km77:' : 'km77:prueba:');
 const keys = (env: Env, d: Difficulty) => [`${prefix(env)}tiempos:${d}`, `${prefix(env)}noches:${d}`];
+/** Las derrotas van aparte y en negativo: en la misma cuenta, aguantar más queda primero. */
+const lostKeys = (env: Env, d: Difficulty) => [`${prefix(env)}derrotas:${d}`, `${prefix(env)}derrotas-noches:${d}`];
 
 async function run(env: Env, script: string, names: string[], args: (string | number)[]): Promise<unknown[]> {
     const db = database(env);
@@ -70,24 +72,29 @@ async function run(env: Env, script: string, names: string[], args: (string | nu
     return data.result;
 }
 
-async function top(env: Env, d: Difficulty): Promise<Row[]> {
-    const flat = await run(env, READ, keys(env, d), [SHOWN]);
+async function read(env: Env, from: string[]): Promise<Row[]> {
+    const flat = await run(env, READ, from, [SHOWN]);
     const rows: unknown[] = [];
     for (let i = 0; i < flat.length; i += 3) {
-        rows.push({ name: String(flat[i]).split(':')[1], time: Number(flat[i + 1]), night: flat[i + 2] });
+        rows.push({ name: String(flat[i]).split(':')[1], time: Math.abs(Number(flat[i + 1])), night: flat[i + 2] });
     }
     return rows.filter(isRow);
+}
+async function top(env: Env, d: Difficulty): Promise<Partial<Board>> {
+    if (d !== 'locura') return { rows: await read(env, keys(env, d)) };
+    const [rows, lost] = await Promise.all([read(env, keys(env, d)), read(env, lostKeys(env, d))]);
+    return { rows, lost };
 }
 async function publish(env: Env, p: Posted, ip: string): Promise<Placed | null> {
     const who = createHash('sha256').update(ip).digest('hex').slice(0, 24);
     const [ok, place, best] = await run(
         env,
         PUBLISH,
-        [...keys(env, p.difficulty), `${prefix(env)}freno:${who}`],
-        [`${p.player}:${p.name}`, p.time, p.night, KEPT, LIMIT, WINDOW]
+        [...(p.lost ? lostKeys : keys)(env, p.difficulty), `${prefix(env)}freno:${who}`],
+        [`${p.player}:${p.name}`, p.lost ? -p.time : p.time, p.night, KEPT, LIMIT, WINDOW]
     );
     if (!Number(ok)) return null;
-    return Number(place) ? { place: Number(place), best: Number(best) } : { place: null, best: null };
+    return Number(place) ? { place: Number(place), best: Math.abs(Number(best)) } : { place: null, best: null };
 }
 
 const reply = (status: number, body: unknown, cache = 'no-store') =>
@@ -99,7 +106,7 @@ export async function handle(req: Request, env: Env): Promise<Response> {
             const d = new URL(req.url, 'http://km77').searchParams.get('dificultad');
             if (!isDifficulty(d)) return reply(400, { error: 'dificultad' });
             // La red de Vercel repite la respuesta 10 segundos, para no gastar la cuota de la base.
-            return reply(200, { rows: await top(env, d) }, 'public, max-age=0, s-maxage=10');
+            return reply(200, await top(env, d), 'public, max-age=0, s-maxage=10');
         }
         if (req.method === 'POST') {
             const origin = req.headers.get('origin');

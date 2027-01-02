@@ -1,5 +1,5 @@
 // Guardado local. Nunca pisa en silencio una partida que no entiende.
-import { DIFFICULTIES, ITEMS, drawNight, type Difficulty } from './draw.ts';
+import { CELLS, DIFFICULTIES, ITEMS, drawNight, type Difficulty } from './draw.ts';
 import { isName } from './forest.ts';
 import { newGame, type Game } from './game.ts';
 import { parseNight } from './rng.ts';
@@ -48,6 +48,10 @@ export function parse(text: string): Game | 'danada' | 'mas-nueva' {
     if (game.lastName !== undefined && game.lastName !== null && !isName(game.lastName)) return 'danada';
     if (game.known !== undefined && !(typeof game.known === 'number' && game.known >= 0 && game.known <= 1)) return 'danada';
     if (game.mistakes !== undefined && !(Number.isInteger(game.mistakes) && (game.mistakes as number) >= 0)) return 'danada';
+    // Lo de locura tampoco está en las partidas viejas.
+    const { caught = false, battery = 0, cells = [] } = game;
+    if (typeof caught !== 'boolean' || typeof battery !== 'number' || !Number.isFinite(battery) || battery < 0) return 'danada';
+    if (!Array.isArray(cells) || new Set(cells).size !== cells.length || cells.some((c) => !CELLS.includes(c))) return 'danada';
     for (const k of LISTS) {
         const list = game[k];
         if (!Array.isArray(list) || list.some((x) => typeof x !== 'string')) return 'danada';
@@ -64,6 +68,8 @@ export function parse(text: string): Game | 'danada' | 'mas-nueva' {
     const has = (item: string) => (g.used as string[]).includes(item);
     const possible =
         inList(g.taken, ITEMS) &&
+        inList(g.cells, g.draw.cells) &&
+        (!g.caught || (difficulty === 'locura' && !g.escaped)) &&
         inList(g.used, g.taken) &&
         inList(g.doors, DOORS) &&
         g.notepad.length === 4 &&

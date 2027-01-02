@@ -1,6 +1,6 @@
 // Ranking online visto desde el juego. Si falla, la partida sigue igual.
 import type { Difficulty } from './rules/draw.ts';
-import { isRow, publishable, readPosted, roundTime, type Placed, type Entry, type Posted, type Row } from './rules/online.ts';
+import { isRow, publishable, readPosted, roundTime, type Board, type Placed, type Entry, type Posted, type Row } from './rules/online.ts';
 import type { Store } from './rules/save.ts';
 
 const URL_API = '/api/ranking';
@@ -40,7 +40,9 @@ function keep(store: Store, list: Posted[]) {
         // Sin guardado no hay reintento: el tiempo se pierde.
     }
 }
-const same = (a: Posted, b: Posted) => a.name === b.name && a.difficulty === b.difficulty && a.night === b.night && a.time === b.time;
+const same = (a: Posted, b: Posted) =>
+    a.name === b.name && a.difficulty === b.difficulty && a.night === b.night && a.time === b.time && a.lost === b.lost;
+const ownKey = (d: Difficulty, lost = false) => `${OWN_KEY}.${d}${lost ? '.derrota' : ''}`;
 
 async function post(p: Posted): Promise<Sent> {
     try {
@@ -65,7 +67,14 @@ export async function send(store: Store, e: Entry): Promise<Sent | null> {
     if (!publishable(e)) return null;
     let p: Posted;
     try {
-        p = { player: player(store), name: e.name, difficulty: e.difficulty, night: e.night, time: roundTime(e.time) };
+        p = {
+            player: player(store),
+            name: e.name,
+            difficulty: e.difficulty,
+            night: e.night,
+            time: roundTime(e.time),
+            ...(e.lost ? { lost: true } : {})
+        };
     } catch {
         return { kind: 'rechazado' };
     }
@@ -82,16 +91,16 @@ async function settle(store: Store, p: Posted): Promise<Sent> {
     // Si ya tenía un tiempo mejor, el que figura en la tabla es el otro.
     if (sent.kind === 'publicado' && sent.best === p.time) {
         try {
-            store.setItem(`${OWN_KEY}.${p.difficulty}`, JSON.stringify({ name: p.name, night: p.night, time: p.time }));
+            store.setItem(ownKey(p.difficulty, p.lost), JSON.stringify({ name: p.name, night: p.night, time: p.time }));
         } catch {
             // Sin guardado, su fila no se resalta.
         }
     }
     return sent;
 }
-export function ownRow(store: Store, d: Difficulty): Row | null {
+export function ownRow(store: Store, d: Difficulty, lost = false): Row | null {
     try {
-        const raw = JSON.parse(store.getItem(`${OWN_KEY}.${d}`) ?? 'null') as unknown;
+        const raw = JSON.parse(store.getItem(ownKey(d, lost)) ?? 'null') as unknown;
         return isRow(raw) ? raw : null;
     } catch {
         return null;
@@ -102,13 +111,13 @@ export async function sendPending(store: Store): Promise<void> {
     for (const p of pending(store)) if ((await settle(store, p)).kind === 'pendiente') return;
 }
 
-/** Los mejores tiempos de todos, o null si no se pudo leer. */
-export async function readTop(d: Difficulty): Promise<Row[] | null> {
+/** La tabla de todos, o null si no se pudo leer. `fresh` saltea la copia de la red: recién se publicó algo. */
+export async function readTop(d: Difficulty, fresh = false): Promise<Board | null> {
     try {
-        const res = await fetch(`${URL_API}?dificultad=${d}`, { signal: AbortSignal.timeout(WAIT) });
+        const res = await fetch(`${URL_API}?dificultad=${d}${fresh ? `&t=${Date.now()}` : ''}`, { signal: AbortSignal.timeout(WAIT) });
         if (!res.ok) return null;
-        const { rows } = (await res.json()) as { rows?: unknown };
-        return Array.isArray(rows) ? rows.filter(isRow) : null;
+        const { rows, lost } = (await res.json()) as { rows?: unknown; lost?: unknown };
+        return Array.isArray(rows) ? { rows: rows.filter(isRow), lost: Array.isArray(lost) ? lost.filter(isRow) : [] } : null;
     } catch {
         return null;
     }
