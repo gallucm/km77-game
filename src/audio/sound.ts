@@ -20,6 +20,7 @@ export class Sound {
     private chirpAt = 0;
     private hush = 0;
     private zone: Zone = 'afuera';
+    private eye: V3 = [0, 1.6, 0];
 
     /** Hay que llamarlo desde un clic o una tecla. */
     start() {
@@ -83,6 +84,7 @@ export class Sound {
         const c = this.ctx;
         if (!c || c.state !== 'running') return;
         this.zone = zone;
+        this.eye = eye;
         const now = c.currentTime;
         const l = c.listener;
         const [fx, fz] = [-Math.sin(yaw), -Math.cos(yaw)];
@@ -177,6 +179,9 @@ export class Sound {
         this.engine.filter.frequency.setTargetAtTime(this.zone === 'cobertizo' ? 900 : 260, now, 0.4);
     }
 
+    private around(angle: number): V3 {
+        return [this.eye[0] + Math.cos(angle) * 2.5, this.eye[1], this.eye[2] + Math.sin(angle) * 2.5];
+    }
     private panner(p: V3, ref = 1.5, roll = 1.2): PannerNode {
         const n = this.ctx!.createPanner();
         n.panningModel = 'equalpower';
@@ -385,6 +390,40 @@ export class Sound {
     };
     wipe = () => this.burst({ len: 0.5, freq: 900, to: 1700, vol: 0.14, attack: 0.15 });
     scratch = () => this.burst({ len: 0.05, freq: 5200 + Math.random() * 900, vol: 0.045, q: 1.2 });
+    /** Un trazo largo que tacha un renglón. */
+    strike = () => this.burst({ len: 0.7, freq: 2600, to: 900, vol: 0.16, q: 1.4, attack: 0.05 });
+    /** Un dedo que escribe sobre un vidrio. */
+    squeak = (p: V3) => {
+        for (const [at, len, freq, to] of [
+            [0, 0.34, 1150, 1720],
+            [0.46, 0.2, 1680, 1240],
+            [0.74, 0.42, 1080, 1560]
+        ] as const) {
+            this.tone({ at, len, freq, to, vol: 0.05, type: 'triangle', attack: 0.05, pos: p });
+            this.burst({ at, len, freq: freq * 2, to: to * 2, vol: 0.12, q: 9, attack: 0.05, pos: p });
+        }
+    };
+    /** Voces sin palabras, alrededor. */
+    whisper = () => {
+        for (let i = 0; i < 7; i++) {
+            const a = (i / 7) * Math.PI * 2;
+            this.burst({
+                at: i * 0.32,
+                len: 0.55,
+                freq: 1900 + (i % 3) * 700,
+                to: 1300,
+                vol: 0.06,
+                q: 2.5,
+                attack: 0.18,
+                pos: this.around(a)
+            });
+        }
+    };
+    /** El generador que se ahoga. */
+    stall = (p: V3) => {
+        this.tone({ len: 2.2, freq: 54, to: 16, vol: 0.5, type: 'sawtooth', pos: p });
+        for (let i = 0; i < 4; i++) this.burst({ at: 0.3 + i * i * 0.16, len: 0.12, freq: 320, to: 120, vol: 0.4, pos: p });
+    };
     drone = (len: number) => {
         this.tone({ len, freq: 41, vol: 0.28, attack: len * 0.4 });
         this.tone({ len, freq: 61.7, vol: 0.14, attack: len * 0.5 });

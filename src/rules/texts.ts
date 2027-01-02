@@ -18,6 +18,7 @@ export const NO_START_FUSE = 'No arranca. En el tablero falta una pieza.';
 export const FUSE_IN = 'El fusible encaja con un golpe seco.';
 export const FUEL_IN = 'El tanque se llena de a poco.';
 export const POWER_ON = 'El generador arranca. Afuera, algo cambió.';
+export const POWER_BACK = 'El generador vuelve a arrancar.';
 export const GENERATOR_ON = 'El generador está en marcha.';
 
 export const LOCK_STUCK = 'El seguro no cede con la mano. Hace falta algo para hacer palanca.';
@@ -34,9 +35,16 @@ export const PANEL_TEXT = {
     abierto: 'Código aceptado. El portón está abierto.'
 } as const;
 export const CODE_BAD = 'Código incorrecto. Revisá los números y el orden de la ronda.';
+export const CODE_BAD_STALL = 'Código incorrecto. El generador se ahogó y todo se apagó.';
 export const CODE_OK_LOCKED = PANEL_TEXT.aceptado;
 export const GATE_OPENS = 'Código aceptado. El portón se abre.';
 export const KNOCK = 'Un golpe seco suena a tu izquierda.';
+
+export const LETTER_FIRST = 'Algo chirría contra un vidrio de la cabaña.';
+export const LETTER_MORE = 'Un dedo chirría contra un vidrio.';
+export const NAME_DONE = 'El bosque aprendió tu nombre.';
+/** Lo que se lee en los vidrios, con un guion por cada letra que falta. */
+export const onGlass = (name: string, letters: number) => [...name].map((c, i) => (i < letters ? c : '_')).join(' ');
 
 export const ITEM_NAME: Record<ItemId, string> = {
     'llave-cobertizo': 'Llave del cobertizo',
@@ -121,9 +129,13 @@ export function docText(g: Game, id: DocId): Doc {
 /** Las últimas líneas del registro. Si ya jugaste, el guardia se acuerda. */
 export function logLines(g: Game): string[] {
     if (!g.lastExit) return ['23:47. El conductor volvió a dejar a alguien en el portón.'];
-    return [`Anoche, ${g.lastExit}. Salió caminando.`, '23:47. El conductor volvió a dejar a alguien en el portón. La misma persona.'];
+    return [
+        `Anoche, ${g.lastExit}. ${g.lastName ? stayed(g.lastName) : 'Salió caminando.'}`,
+        '23:47. El conductor volvió a dejar a alguien en el portón. La misma persona.'
+    ];
 }
 
+export const stayed = (name: string) => `${name} se quedó.`;
 export const exitLine = (time: string) => `${time}. Salió caminando.`;
 
 export interface IntroLine {

@@ -1,6 +1,8 @@
 // Pantallas sobre el juego: menú, lectura, mochila, panel, ajustes y final.
-import { ITEMS, type ItemId } from '../rules/draw.ts';
+import { ITEMS, type Difficulty, type ItemId } from '../rules/draw.ts';
+import { cleanName, NAME_MAX, NOBODY } from '../rules/forest.ts';
 import * as R from '../rules/game.ts';
+import { tableOf, type Entry, type Result } from '../rules/ranking.ts';
 import { NIGHT_LENGTH, parseNight } from '../rules/rng.ts';
 import { noteLine, postName, type PostId } from '../rules/round.ts';
 import * as T from '../rules/texts.ts';
@@ -23,6 +25,7 @@ export interface MenuState {
 }
 export interface Handlers {
     play(): void;
+    /** `night` en null sortea una. Nombre y dificultad salen de los ajustes. */
     newGame(night: string | null): void;
     settings(change: Partial<Settings>): void;
     close(): void;
@@ -33,6 +36,8 @@ export interface Handlers {
     reread(doc: R.DocId): void;
     menu(): void;
     suggestDone(): void;
+    ranking(): { entries: readonly Entry[]; damaged: boolean };
+    clearRanking(): void;
 }
 
 export class Screens {
@@ -95,9 +100,9 @@ export class Screens {
                 el(
                     'nav',
                     {},
-                    el('button', { class: 'principal', 'data-focus': '', onclick: () => this.on.play() }, main),
+                    el('button', { class: 'principal', 'data-focus': '', onclick: () => (g ? this.on.play() : this.confirmNew(s)) }, main),
                     g && el('button', { onclick: () => this.confirmNew(s) }, 'Nueva noche'),
-                    !g && el('button', { onclick: () => this.confirmNew(s) }, 'Jugar una noche compartida'),
+                    el('button', { onclick: () => this.ranking(() => this.menu(s), this.settingsNow().difficulty) }, 'Mejores tiempos'),
                     el('button', { onclick: () => this.controls(s) }, 'Controles'),
                     el('button', { onclick: () => this.settingsPage(s) }, 'Ajustes'),
                     el('button', { onclick: () => this.credits(s) }, 'Créditos')
@@ -131,7 +136,7 @@ export class Screens {
                             'Seguir en Baja'
                         )
                     ),
-                g && el('p', { class: 'menu-pie' }, `Noche ${g.night} · ${time(g.time)}`)
+                g && el('p', { class: 'menu-pie' }, `Noche ${g.night} · ${LEVEL[g.difficulty].name} · ${time(g.time)}`)
             )
         );
     }
@@ -165,12 +170,44 @@ export class Screens {
             'aria-describedby': 'noche-ayuda'
         });
         const error = el('p', { class: 'error', role: 'alert' });
+        const now = this.settingsNow();
+        const name = el('input', {
+            id: 'nombre',
+            value: now.name,
+            maxLength: 40,
+            autocomplete: 'off',
+            spellcheck: false,
+            'data-focus': '',
+            'aria-describedby': 'nombre-ayuda'
+        });
+        let difficulty = now.difficulty;
+        const about = el('p', { class: 'nota', id: 'nivel-ayuda' }, LEVEL[difficulty].about);
+        const levels = el(
+            'div',
+            { class: 'calidades', role: 'radiogroup', 'aria-label': 'Dificultad', 'aria-describedby': 'nivel-ayuda' },
+            ...(['media', 'dificil'] as const).map((d) =>
+                el(
+                    'button',
+                    {
+                        role: 'radio',
+                        'aria-checked': String(difficulty === d),
+                        onclick: (e: Event) => {
+                            difficulty = d;
+                            about.textContent = LEVEL[d].about;
+                            levels.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget)));
+                        }
+                    },
+                    LEVEL[d].name
+                )
+            )
+        );
         const go = () => {
             const night = code.value.trim() ? parseNight(code.value) : null;
             if (code.value.trim() && !night) {
                 error.textContent = `Ese código no es de una noche. Son ${NIGHT_LENGTH} letras y números.`;
                 return;
             }
+            this.on.settings({ name: cleanName(name.value) ?? '', difficulty });
             this.on.newGame(night);
         };
         this.page(
@@ -178,17 +215,105 @@ export class Screens {
             'Nueva noche',
             () => this.menu(s),
             s.game && !s.game.escaped && el('p', {}, 'Se va a perder la partida que tenés empezada.'),
-            el('label', { htmlFor: 'noche' }, 'Código de la noche'),
-            code,
+            el('label', { htmlFor: 'nombre' }, 'Tu nombre'),
+            name,
+            el('p', { class: 'nota', id: 'nombre-ayuda' }, `Opcional, hasta ${NAME_MAX} letras. Queda guardado solo en este navegador.`),
+            el('div', { class: 'ajuste' }, el('span', {}, 'Dificultad'), levels),
+            about,
+            el('button', { class: 'principal', onclick: go }, 'Empezar la noche'),
             el(
-                'p',
-                { class: 'nota', id: 'noche-ayuda' },
-                'Con el mismo código, dos personas juegan la misma noche y pueden comparar tiempos.'
+                'details',
+                {},
+                el('summary', {}, 'Jugar una noche compartida'),
+                el('label', { htmlFor: 'noche' }, 'Código de la noche'),
+                code,
+                el(
+                    'p',
+                    { class: 'nota', id: 'noche-ayuda' },
+                    'Con el mismo código y la misma dificultad, dos personas juegan la misma noche y pueden comparar tiempos.'
+                )
             ),
-            error,
-            el('button', { onclick: go }, 'Empezar')
+            error
         );
-        code.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+        for (const i of [name, code]) i.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+    }
+
+    /** La tabla de este navegador. Resalta el nombre de quien juega. */
+    private ranking(back: () => void, difficulty: Difficulty) {
+        const { entries, damaged } = this.on.ranking();
+        const { out, stayed } = tableOf(entries, difficulty);
+        const mine = cleanName(this.settingsNow().name) ?? NOBODY;
+        const row = (e: Entry, place: string) =>
+            el(
+                'tr',
+                e.name === mine ? { class: 'propio' } : {},
+                el('td', {}, place),
+                el('th', { scope: 'row' }, e.name),
+                el('td', {}, time(e.time)),
+                el('td', {}, e.night)
+            );
+        const table = (title: string, rows: HTMLElement[]) =>
+            el(
+                'table',
+                { class: 'tiempos' },
+                el('caption', {}, title),
+                el('thead', {}, el('tr', {}, ...['Puesto', 'Nombre', 'Tiempo', 'Noche'].map((h) => el('th', { scope: 'col' }, h)))),
+                el('tbody', {}, ...rows)
+            );
+        const levels = el(
+            'div',
+            { class: 'calidades', role: 'radiogroup', 'aria-label': 'Dificultad' },
+            ...(['media', 'dificil'] as const).map((d) =>
+                el(
+                    'button',
+                    {
+                        role: 'radio',
+                        'aria-checked': String(d === difficulty),
+                        ...(d === difficulty ? { 'data-focus': '' } : {}),
+                        onclick: () => this.ranking(back, d)
+                    },
+                    LEVEL[d].name
+                )
+            )
+        );
+        let sure = false;
+        const wipe = el(
+            'button',
+            {
+                class: 'suave',
+                onclick: () => {
+                    if (!sure) {
+                        sure = true;
+                        wipe.textContent = 'Borrar los tiempos de las dos dificultades. ¿Seguro?';
+                        return;
+                    }
+                    this.on.clearRanking();
+                    this.ranking(back, difficulty);
+                }
+            },
+            'Borrar tiempos'
+        );
+        this.page(
+            'tiempos',
+            'Mejores tiempos',
+            back,
+            damaged &&
+                el('p', { class: 'aviso-fijo', role: 'alert' }, 'La tabla anterior estaba dañada. Guardamos una copia y empezamos otra.'),
+            levels,
+            out.length > 0 &&
+                table(
+                    'Salieron caminando',
+                    out.map((e, i) => row(e, `${i + 1}.º`))
+                ),
+            !out.length && el('p', {}, 'Todavía no salió nadie caminando.'),
+            stayed.length > 0 &&
+                table(
+                    'Se quedaron',
+                    stayed.map((e) => row(e, '—'))
+                ),
+            el('p', { class: 'nota' }, 'El mejor tiempo de cada nombre, solo en este navegador.'),
+            entries.length > 0 && wipe
+        );
     }
 
     private controls(s: MenuState) {
@@ -256,7 +381,7 @@ export class Screens {
             range('text', 'Tamaño del texto', 0.85, 1.5, 0.05),
             check('captions', 'Subtítulos de sonidos'),
             check('calm', 'Reducir destellos'),
-            check('help', 'Un farol titila si te perdés')
+            check('help', 'Un farol titila si te perdés (en media)')
         );
     }
     settingsNow: () => Settings = () => {
@@ -350,9 +475,11 @@ export class Screens {
             el('h3', {}, 'Anotador'),
             el('div', { class: 'postas' }, ...cells),
             redraw && el('p', { class: 'nota' }, 'Elegí dos para cambiarlas de lugar.'),
-            rules
-                ? el('ul', {}, ...g.draw.rules.map((r) => el('li', {}, noteLine(r))))
-                : el('p', {}, 'Falta saber en qué orden se hacía la ronda. El guardia tiene que haberlo anotado.')
+            rules && g.difficulty === 'dificil'
+                ? el('p', {}, 'El orden sale de lo que anotó el guardia en el registro.')
+                : rules
+                  ? el('ul', {}, ...g.draw.rules.map((r) => el('li', {}, noteLine(r))))
+                  : el('p', {}, 'Falta saber en qué orden se hacía la ronda. El guardia tiene que haberlo anotado.')
         );
     }
 
@@ -391,6 +518,18 @@ export class Screens {
                     !items.length && el('p', { class: 'nota' }, 'No llevás nada.')
                 ),
                 !target && this.notepad(g, redraw),
+                !target &&
+                    R.letters(g) > 0 &&
+                    el(
+                        'div',
+                        { class: 'vidrio' },
+                        el('h3', {}, 'En los vidrios de la cabaña'),
+                        el(
+                            'p',
+                            { role: 'img', 'aria-label': `${R.letters(g)} de ${g.name.length} letras: ${g.name.slice(0, R.letters(g))}` },
+                            T.onGlass(g.name, R.letters(g))
+                        )
+                    ),
                 !target &&
                     papers.length > 0 &&
                     el(
@@ -474,17 +613,20 @@ export class Screens {
         paint();
     }
 
-    end(g: R.Game) {
+    end(g: R.Game, result: Result) {
         this.show(
             'final-menu',
             el(
                 'section',
                 { class: 'final-menu', 'aria-label': 'Fin de la noche' },
-                el('p', {}, `Estuviste ${time(g.time)} adentro. Noche ${g.night}.`),
+                el('p', {}, `Estuviste ${time(g.time)} adentro. Noche ${g.night}, dificultad ${LEVEL[g.difficulty].name.toLowerCase()}.`),
+                el('p', {}, learnedLine(g)),
+                el('p', { class: 'puesto' }, placeLine(g, result)),
                 el(
                     'nav',
                     {},
                     el('button', { class: 'principal', 'data-focus': '', onclick: () => this.on.newGame(null) }, 'Volver a subir al auto'),
+                    el('button', { onclick: () => this.ranking(() => this.end(g, result), g.difficulty) }, 'Mejores tiempos'),
                     el('button', { onclick: () => this.on.menu() }, 'Volver al menú')
                 )
             )
@@ -505,6 +647,28 @@ export class Screens {
     }
 }
 
+const LEVEL: Record<Difficulty, { name: string; about: string }> = {
+    media: { name: 'Media', about: 'El guardia anotó la ronda con claridad. Un error apaga el panel unos segundos.' },
+    dificil: {
+        name: 'Difícil',
+        about: 'El guardia escribió menos de lo que hace falta. Un error apaga el generador, nadie te orienta y el bosque aprende más rápido.'
+    }
+};
+function placeLine(g: R.Game, { place, before }: Result): string {
+    const level = LEVEL[g.difficulty].name.toLowerCase();
+    if (R.nameLearned(g))
+        return before === null
+            ? 'Te quedaste: figurás en la tabla, sin puesto.'
+            : `Te quedaste. Sigue en pie tu tiempo de ${time(before)}.`;
+    if (place === null) return `Tu mejor tiempo en ${level} sigue siendo ${time(before ?? 0)}.`;
+    return `${before === null ? 'Quedaste' : 'Es tu mejor tiempo. Quedaste'} en el ${place}.º puesto de ${level}.`;
+}
+function learnedLine(g: R.Game): string {
+    const n = R.letters(g);
+    if (R.nameLearned(g)) return 'El bosque aprendió tu nombre.';
+    if (!n) return 'El bosque no llegó a aprender nada de vos.';
+    return `El bosque aprendió ${n === 1 ? 'una letra' : `${n} letras`} de ${g.name.length}.`;
+}
 const label = (q: Quality) => ({ baja: 'Baja', media: 'Media', alta: 'Alta' })[q];
 export function goalNode(goal: ReturnType<typeof R.objective>): HTMLElement {
     return el(

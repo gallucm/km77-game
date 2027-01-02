@@ -91,7 +91,8 @@ export function playIntro(root: HTMLElement, sound: Sound, loading: () => number
     });
 }
 
-export async function playEnding(root: HTMLElement, sound: Sound, before: string[], last: string): Promise<void> {
+/** `stays` es lo que escribe el bosque cuando sabe el nombre: tacha la salida y pone otra cosa. */
+export async function playEnding(root: HTMLElement, sound: Sound, before: string[], last: string, stays: string | null): Promise<void> {
     const book = el('div', { class: 'libro' }, el('h2', {}, 'Registro de guardia'), ...before.map((t) => el('p', {}, t)));
     root.replaceChildren(el('section', { class: 'cierre', 'aria-label': 'Registro de guardia' }, book));
     root.hidden = false;
@@ -100,4 +101,12 @@ export async function playEnding(root: HTMLElement, sound: Sound, before: string
     book.append(p);
     await write(p, last, 120, still, () => sound.scratch());
     await wait(still() ? 300 : 2200);
+    if (!stays) return;
+    p.classList.add('tachada');
+    sound.strike();
+    await wait(still() ? 300 : 1500);
+    const q = el('p', { class: 'sangre' });
+    book.append(q);
+    await write(q, stays, 170, still, () => sound.chalk(true));
+    await wait(still() ? 300 : 2600);
 }

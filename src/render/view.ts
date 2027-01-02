@@ -28,7 +28,7 @@ import {
 } from 'three';
 import type { ItemId } from '../rules/draw.ts';
 import { ITEMS } from '../rules/draw.ts';
-import { PLATES, gateOpen, type Game } from '../rules/game.ts';
+import { PLATES, gateOpen, letters, type Game } from '../rules/game.ts';
 import { rngFrom } from '../rules/rng.ts';
 import type { PostId } from '../rules/round.ts';
 import { applyBake, buildStatic, hill, type MeshId } from '../world/geometry.ts';
@@ -39,6 +39,7 @@ import { buildCar } from './car.ts';
 import { Footprints, MOON, Mist, Motes, Smoke, ringPoint, sky, treeLine } from './effects.ts';
 import { Details, paper, tiled } from './details.ts';
 import { Doors } from './doors.ts';
+import { Forest } from './forest.ts';
 import { LampRig } from './lamps.ts';
 import { Materials, ZONE_LIGHT, shared, type Look } from './materials.ts';
 import { Post } from './post.ts';
@@ -88,6 +89,7 @@ export class View {
     private readonly props: Props;
     private readonly details: Details;
     private readonly fixed = new Group();
+    private readonly forestSigns: Forest;
     private readonly prints: Footprints;
     private readonly mist: Mist;
     private readonly motes: Motes;
@@ -179,6 +181,7 @@ export class View {
         this.padlock = this.doors();
         this.buildGate();
         this.fixed.add(windows(this.props, !!this.post));
+        this.forestSigns = new Forest(this.scene);
         this.note = this.sheets();
         this.engine = this.props.generator();
         this.engine.position.set(...L.GENERATOR);
@@ -598,7 +601,8 @@ export class View {
         this.power = g.power;
         for (const m of this.lights) m.color.set(g.power ? 0x2cff6a : 0xff2a14).multiplyScalar(this.post ? 3 : 1);
         this.lamps.set(g.power, g.lampsOut, instant);
-        this.prints.others = g.power;
+        this.prints.others = g.power || g.events.includes('apagon');
+        this.forestSigns.set(g.name, letters(g), instant);
         this.shadows();
     }
 
@@ -805,6 +809,7 @@ export class View {
         this.flashRig.updateMatrixWorld();
 
         this.lamps.update(dt, this.time, eye, zone, cabinOpen);
+        this.forestSigns.update(dt, eye, zone);
         this.mist.update(dt, this.time, eye, zone === 'afuera');
         const from = this.flash.getWorldPosition(new Vector3());
         const dir = this.flash.target.getWorldPosition(new Vector3()).sub(from).normalize();
@@ -838,6 +843,7 @@ export class View {
     dispose() {
         this.post?.dispose();
         this.lamps.dispose();
+        this.forestSigns.dispose();
         this.mats.dispose();
         this.scene.traverse((o) => {
             if (o instanceof InstancedMesh) o.dispose();
