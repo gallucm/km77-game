@@ -24,9 +24,12 @@ Rama `feature/ranking-local`, salida de `feature/nombre-y-dificultad` porque usa
 
 Rama `feature/sonido-y-balance`. Sonidos grabados en lugar de sintéticos, portón nuevo, volúmenes emparejados, eco y ambiente por lugar, pasos según el suelo, y una curva de dificultad con errores que pesan cada vez más. Cristian lo aprobó el 2/1/2027. Verificación: [docs/qa/sonido-y-balance.md](docs/qa/sonido-y-balance.md).
 
+## Ranking online, a prueba
+
+Rama `feature/ranking-online`. Tabla de todos los jugadores, sobre la local. Falta que Cristian la pruebe. Verificación: [docs/qa/ranking-online.md](docs/qa/ranking-online.md).
+
 ## Después del MVP
 
 - Papeles de quienes pasaron antes.
-- Ranking online.
 - Celular.
 - Más momentos de tensión.
