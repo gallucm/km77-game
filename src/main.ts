@@ -726,9 +726,12 @@ async function boot() {
     requestAnimationFrame(frame);
     assets.onProgress = (k) => (loaded = k * 0.95);
     await Promise.all(
-        [assets.load(), document.fonts.load('600 20px "Barlow Condensed"'), document.fonts.load('20px "Covered By Your Grace"')].map((p) =>
-            p.catch(() => null)
-        )
+        [
+            assets.load(),
+            document.fonts.load('600 20px "Barlow Condensed"'),
+            document.fonts.load('20px "Covered By Your Grace"'),
+            document.fonts.load('20px "Rock Salt"')
+        ].map((p) => p.catch(() => null))
     );
     await buildView();
     screens.icons = view!.icons();

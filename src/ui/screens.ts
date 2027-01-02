@@ -216,15 +216,20 @@ export class Screens {
             el('p', { class: 'nota', id: 'nombre-ayuda' }, `Opcional, hasta ${NAME_MAX} letras. Queda guardado solo en este navegador.`),
             el('div', { class: 'ajuste' }, el('span', {}, 'Dificultad'), levels),
             about,
-            el('label', { htmlFor: 'noche' }, 'Código de la noche'),
-            code,
+            el('button', { class: 'principal', onclick: go }, 'Empezar la noche'),
             el(
-                'p',
-                { class: 'nota', id: 'noche-ayuda' },
-                'Con el mismo código y la misma dificultad, dos personas juegan la misma noche y pueden comparar tiempos.'
+                'details',
+                {},
+                el('summary', {}, 'Jugar una noche compartida'),
+                el('label', { htmlFor: 'noche' }, 'Código de la noche'),
+                code,
+                el(
+                    'p',
+                    { class: 'nota', id: 'noche-ayuda' },
+                    'Con el mismo código y la misma dificultad, dos personas juegan la misma noche y pueden comparar tiempos.'
+                )
             ),
-            error,
-            el('button', { onclick: go }, 'Empezar la noche')
+            error
         );
         for (const i of [name, code]) i.addEventListener('keydown', (e) => e.key === 'Enter' && go());
     }
