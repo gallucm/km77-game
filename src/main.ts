@@ -4,11 +4,12 @@ import { Assets, bytes } from './render/assets.ts';
 import type { Quality } from './render/quality.ts';
 import { View, createRenderer, type Pose } from './render/view.ts';
 import * as R from './rules/game.ts';
-import * as K from './rules/ranking.ts';
+import { entryOf } from './rules/online.ts';
 import { newNight } from './rules/rng.ts';
 import * as S from './rules/save.ts';
 import { breathe, fresh } from './rules/stamina.ts';
 import * as T from './rules/texts.ts';
+import * as O from './online.ts';
 import { loadSettings, openStore, saveSettings, type Settings } from './settings.ts';
 import { el } from './ui/dom.ts';
 import { playEnding, playIntro } from './ui/chalkboard.ts';
@@ -25,7 +26,6 @@ const settings = loadSettings(store);
 const sound = new Sound();
 const assets = new Assets();
 sound.preload(bytes);
-let ranking = K.loadRanking(store);
 
 type Mode = 'menu' | 'intro' | 'juego' | 'pantalla' | 'final';
 let mode: Mode = 'menu';
@@ -139,11 +139,8 @@ const screens = new Screens($('pantalla'), {
         }
     },
     menu: () => showMenu(),
-    ranking: () => ranking,
-    clearRanking() {
-        K.clearRanking(store);
-        ranking = { entries: [], damaged: false };
-    },
+    own: (d) => O.ownRow(store, d),
+    top: (d) => O.readTop(d),
     suggestDone() {
         suggest = null;
         showMenu();
@@ -449,11 +446,8 @@ async function finish() {
     S.clear(store);
     const stays = R.nameLearned(g);
     S.rememberExit(store, hour, stays ? g.name : null);
-    // Se anota al cruzar, por si alguien cierra durante el final. Se relee antes: puede haber otra pestaña abierta.
-    const saved = K.loadRanking(store);
-    const { entries, result } = K.record(saved.entries, K.entryOf(g));
-    ranking = { entries, damaged: ranking.damaged || saved.damaged };
-    K.saveRanking(store, entries);
+    // Se manda al cruzar, por si alguien cierra durante el final.
+    const sent = settings.publish === 'si' ? O.send(store, entryOf(g)) : null;
     veil.classList.add('puesto');
     sound.gust();
     await new Promise((r) => setTimeout(r, 1900));
@@ -461,7 +455,7 @@ async function finish() {
     const root = $('pantalla');
     await playEnding(root, sound, T.logLines(g), T.exitLine(hour), stays ? T.stayed(g.name) : null);
     const book = root.firstElementChild;
-    screens.end(g, result);
+    screens.end(g, sent);
     if (book) root.prepend(book);
     game = null;
 }
@@ -742,6 +736,7 @@ async function boot() {
     }
     applySettings();
     showMenu();
+    if (settings.publish === 'si') void O.sendPending(store);
     last = performance.now();
     requestAnimationFrame(frame);
     assets.onProgress = (k) => (loaded = k * 0.95);

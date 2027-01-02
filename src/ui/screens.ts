@@ -1,11 +1,12 @@
 // Pantallas sobre el juego: menú, lectura, mochila, panel, ajustes y final.
 import { ITEMS, type Difficulty, type ItemId } from '../rules/draw.ts';
-import { cleanName, NAME_MAX, NOBODY } from '../rules/forest.ts';
+import { cleanName, NAME_MAX } from '../rules/forest.ts';
 import * as R from '../rules/game.ts';
-import { tableOf, type Entry, type Result } from '../rules/ranking.ts';
+import { SHOWN, type Row } from '../rules/online.ts';
 import { NIGHT_LENGTH, parseNight } from '../rules/rng.ts';
 import { noteLine, postName, type PostId } from '../rules/round.ts';
 import * as T from '../rules/texts.ts';
+import type { Sent } from '../online.ts';
 import type { Settings } from '../settings.ts';
 import { symbolSvg } from '../symbols.ts';
 import type { Quality } from '../render/quality.ts';
@@ -36,8 +37,10 @@ export interface Handlers {
     reread(doc: R.DocId): void;
     menu(): void;
     suggestDone(): void;
-    ranking(): { entries: readonly Entry[]; damaged: boolean };
-    clearRanking(): void;
+    /** La tabla online, o null si no se pudo leer. */
+    top(difficulty: Difficulty): Promise<Row[] | null>;
+    /** Lo que publicó este navegador en esa dificultad. */
+    own(difficulty: Difficulty): Row | null;
 }
 
 export class Screens {
@@ -180,6 +183,7 @@ export class Screens {
             'data-focus': '',
             'aria-describedby': 'nombre-ayuda'
         });
+        const publish = el('input', { type: 'checkbox', id: 'publicar', checked: now.publish !== 'no' });
         let difficulty = now.difficulty;
         const about = el('p', { class: 'nota', id: 'nivel-ayuda' }, LEVEL[difficulty].about);
         const levels = el(
@@ -207,7 +211,7 @@ export class Screens {
                 error.textContent = `Ese código no es de una noche. Son ${NIGHT_LENGTH} letras y números.`;
                 return;
             }
-            this.on.settings({ name: cleanName(name.value) ?? '', difficulty });
+            this.on.settings({ name: cleanName(name.value) ?? '', difficulty, publish: publish.checked ? 'si' : 'no' });
             this.on.newGame(night);
         };
         this.page(
@@ -217,7 +221,9 @@ export class Screens {
             s.game && !s.game.escaped && el('p', {}, 'Se va a perder la partida que tenés empezada.'),
             el('label', { htmlFor: 'nombre' }, 'Tu nombre'),
             name,
-            el('p', { class: 'nota', id: 'nombre-ayuda' }, `Opcional, hasta ${NAME_MAX} letras. Queda guardado solo en este navegador.`),
+            el('p', { class: 'nota', id: 'nombre-ayuda' }, `Opcional, hasta ${NAME_MAX} letras. Puede ser un apodo.`),
+            el('div', { class: 'ajuste' }, el('label', { htmlFor: 'publicar' }, 'Publicar mi tiempo en el ranking online'), publish),
+            el('p', { class: 'nota' }, 'Si salís, cualquiera puede ver tu nombre, tu tiempo y la noche. Sin nombre no se publica.'),
             el('div', { class: 'ajuste' }, el('span', {}, 'Dificultad'), levels),
             about,
             el('button', { class: 'principal', onclick: go }, 'Empezar la noche'),
@@ -238,27 +244,19 @@ export class Screens {
         for (const i of [name, code]) i.addEventListener('keydown', (e) => e.key === 'Enter' && go());
     }
 
-    /** La tabla de este navegador. Resalta el nombre de quien juega. */
+    /** La tabla de todos. Resalta lo que publicó este navegador. */
     private ranking(back: () => void, difficulty: Difficulty) {
-        const { entries, damaged } = this.on.ranking();
-        const { out, stayed } = tableOf(entries, difficulty);
-        const mine = cleanName(this.settingsNow().name) ?? NOBODY;
-        const row = (e: Entry, place: string) =>
+        const mine = this.on.own(difficulty);
+        // Dos personas pueden llamarse igual: no alcanza con mirar el nombre.
+        const own = (r: Row) => r.name === mine?.name && r.night === mine.night && r.time === mine.time;
+        const row = (r: Row, i: number) =>
             el(
                 'tr',
-                e.name === mine ? { class: 'propio' } : {},
-                el('td', {}, place),
-                el('th', { scope: 'row' }, e.name),
-                el('td', {}, time(e.time)),
-                el('td', {}, e.night)
-            );
-        const table = (title: string, rows: HTMLElement[]) =>
-            el(
-                'table',
-                { class: 'tiempos' },
-                el('caption', {}, title),
-                el('thead', {}, el('tr', {}, ...['Puesto', 'Nombre', 'Tiempo', 'Noche'].map((h) => el('th', { scope: 'col' }, h)))),
-                el('tbody', {}, ...rows)
+                own(r) ? { class: 'propio' } : {},
+                el('td', {}, `${i + 1}.º`),
+                el('th', { scope: 'row' }, r.name),
+                el('td', {}, time(r.time)),
+                el('td', {}, r.night)
             );
         const levels = el(
             'div',
@@ -276,44 +274,31 @@ export class Screens {
                 )
             )
         );
-        let sure = false;
-        const wipe = el(
-            'button',
-            {
-                class: 'suave',
-                onclick: () => {
-                    if (!sure) {
-                        sure = true;
-                        wipe.textContent = 'Borrar los tiempos de las dos dificultades. ¿Seguro?';
-                        return;
-                    }
-                    this.on.clearRanking();
-                    this.ranking(back, difficulty);
-                }
-            },
-            'Borrar tiempos'
-        );
-        this.page(
-            'tiempos',
-            'Mejores tiempos',
-            back,
-            damaged &&
-                el('p', { class: 'aviso-fijo', role: 'alert' }, 'La tabla anterior estaba dañada. Guardamos una copia y empezamos otra.'),
-            levels,
-            out.length > 0 &&
-                table(
-                    'Salieron caminando',
-                    out.map((e, i) => row(e, `${i + 1}.º`))
+        const box = el('div', { role: 'status' }, el('p', {}, 'Buscando los tiempos…'));
+        this.page('tiempos', 'Mejores tiempos', back, levels, box);
+        void this.on.top(difficulty).then((rows) => {
+            if (!rows) {
+                box.replaceChildren(
+                    el('p', {}, 'No se pudo leer el ranking.'),
+                    el('button', { class: 'suave', onclick: () => this.ranking(back, difficulty) }, 'Reintentar')
+                );
+                return;
+            }
+            if (!rows.length) {
+                box.replaceChildren(el('p', {}, 'Todavía no publicó nadie en esta dificultad.'));
+                return;
+            }
+            box.replaceChildren(
+                el(
+                    'table',
+                    { class: 'tiempos' },
+                    el('caption', {}, 'Salieron caminando'),
+                    el('thead', {}, el('tr', {}, ...['Puesto', 'Nombre', 'Tiempo', 'Noche'].map((h) => el('th', { scope: 'col' }, h)))),
+                    el('tbody', {}, ...rows.map(row))
                 ),
-            !out.length && el('p', {}, 'Todavía no salió nadie caminando.'),
-            stayed.length > 0 &&
-                table(
-                    'Se quedaron',
-                    stayed.map((e) => row(e, '—'))
-                ),
-            el('p', { class: 'nota' }, 'El mejor tiempo de cada nombre, solo en este navegador.'),
-            entries.length > 0 && wipe
-        );
+                el('p', { class: 'nota' }, `Los ${SHOWN} mejores, con el mejor tiempo de cada persona.`)
+            );
+        });
     }
 
     private controls(s: MenuState) {
@@ -614,7 +599,14 @@ export class Screens {
         paint();
     }
 
-    end(g: R.Game, result: Result) {
+    /** `sent` es null si se eligió no publicar. */
+    end(g: R.Game, sent: Promise<Sent | null> | null) {
+        const online = el(
+            'p',
+            { class: 'puesto', role: 'status' },
+            R.nameLearned(g) ? STAYED : sent ? 'Publicando tu tiempo…' : 'Este tiempo no se publicó en el ranking.'
+        );
+        void sent?.then((s) => (online.textContent = R.nameLearned(g) ? STAYED : sentLine(s)));
         this.show(
             'final-menu',
             el(
@@ -622,12 +614,12 @@ export class Screens {
                 { class: 'final-menu', 'aria-label': 'Fin de la noche' },
                 el('p', {}, `Estuviste ${time(g.time)} adentro. Noche ${g.night}, dificultad ${LEVEL[g.difficulty].name.toLowerCase()}.`),
                 el('p', {}, learnedLine(g)),
-                el('p', { class: 'puesto' }, placeLine(g, result)),
+                online,
                 el(
                     'nav',
                     {},
                     el('button', { class: 'principal', 'data-focus': '', onclick: () => this.on.newGame(null) }, 'Volver a subir al auto'),
-                    el('button', { onclick: () => this.ranking(() => this.end(g, result), g.difficulty) }, 'Mejores tiempos'),
+                    el('button', { onclick: () => this.ranking(() => this.end(g, sent), g.difficulty) }, 'Mejores tiempos'),
                     el('button', { onclick: () => this.on.menu() }, 'Volver al menú')
                 )
             )
@@ -655,14 +647,13 @@ const LEVEL: Record<Difficulty, { name: string; about: string }> = {
         about: 'El guardia escribió menos de lo que hace falta. Un error apaga el generador, nadie te orienta y el bosque aprende más rápido, sobre todo si insistís.'
     }
 };
-function placeLine(g: R.Game, { place, before }: Result): string {
-    const level = LEVEL[g.difficulty].name.toLowerCase();
-    if (R.nameLearned(g))
-        return before === null
-            ? 'Te quedaste: figurás en la tabla, sin puesto.'
-            : `Te quedaste. Sigue en pie tu tiempo de ${time(before)}.`;
-    if (place === null) return `Tu mejor tiempo en ${level} sigue siendo ${time(before ?? 0)}.`;
-    return `${before === null ? 'Quedaste' : 'Es tu mejor tiempo. Quedaste'} en el ${place}.º puesto de ${level}.`;
+const STAYED = 'Te quedaste: no entrás en el ranking.';
+function sentLine(s: Sent | null): string {
+    if (!s) return 'Sin nombre no se publica en el ranking.';
+    if (s.kind === 'pendiente') return 'No se pudo publicar tu tiempo. Se reintenta la próxima vez que abras el juego.';
+    if (s.kind === 'rechazado') return 'El ranking no aceptó este tiempo.';
+    if (s.place === null) return 'Esta vez tu tiempo no entró en el ranking.';
+    return `Estás en el ${s.place}.º puesto del ranking, con ${time(s.best ?? 0)}.`;
 }
 function learnedLine(g: R.Game): string {
     const n = R.letters(g);

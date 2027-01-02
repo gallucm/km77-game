@@ -1,5 +1,7 @@
 # Verificación del ranking local
 
+Reemplazado por el [ranking online](ranking-online.md): la tabla local ya no existe.
+
 Fecha: 2/1/2027. Rama: `feature/ranking-local`.
 
 ## Verificado

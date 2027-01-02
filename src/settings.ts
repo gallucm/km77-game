@@ -19,6 +19,8 @@ export interface Settings {
     /** Lo último que se eligió al empezar una noche. */
     name: string;
     difficulty: Difficulty;
+    /** Publicar los tiempos en el ranking online. Hasta que se pregunta al empezar una noche, no se publica nada. */
+    publish: 'sin-preguntar' | 'si' | 'no';
 }
 export const DEFAULTS: Settings = {
     quality: 'baja',
@@ -33,7 +35,8 @@ export const DEFAULTS: Settings = {
     calm: false,
     help: true,
     name: '',
-    difficulty: 'media'
+    difficulty: 'media',
+    publish: 'sin-preguntar'
 };
 const KEY = 'km17.ajustes';
 
@@ -47,6 +50,7 @@ export function loadSettings(store: Store): Settings {
         if (!['baja', 'media', 'alta'].includes(s.quality)) s.quality = 'baja';
         if (!DIFFICULTIES.includes(s.difficulty)) s.difficulty = 'media';
         if (!isName(s.name)) s.name = '';
+        if (!['si', 'no'].includes(s.publish)) s.publish = 'sin-preguntar';
     } catch {
         // Ajustes ilegibles: se usan los de fábrica.
     }

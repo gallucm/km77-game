@@ -7,7 +7,7 @@
         "types": ["node"],
         "skipLibCheck": true,
         "moduleResolution": "bundler",
-        "allowImportingTsExtensions": true,
+        "rewriteRelativeImportExtensions": true,
         "verbatimModuleSyntax": true,
         "moduleDetection": "force",
         "noEmit": true,
@@ -18,5 +18,5 @@
         "noFallthroughCasesInSwitch": true,
         "noUncheckedSideEffectImports": true
     },
-    "include": ["src", "tests-unit", "scripts"]
+    "include": ["src", "api", "server", "tests-unit", "scripts"]
 }

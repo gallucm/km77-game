@@ -4,7 +4,7 @@
 - TypeScript estricto. Mantener reglas y progreso independientes del renderer y la UI.
 - Three.js con `WebGLRenderer` como único motor 3D, sobre WebGL 2. El juego tiene que andar en Baja, Media y Alta (`src/render/quality.ts`): todo efecto nuevo se decide para las tres.
 - La luz fija del escenario se precalcula. Después de cambiar `src/world/layout.ts` o `geometry.ts`, correr `npm run bake`; una prueba falla si falta.
-- El MVP es estático y guarda en el navegador. Mantener secretos y credenciales fuera del cliente.
+- El juego es estático y guarda en el navegador. Lo único que corre en un servidor es el ranking online (`api/` y `server/`, ADR-007), y el juego tiene que andar igual sin él. Mantener secretos y credenciales fuera del cliente.
 - Verificar API y tipos instalados antes de usar Three.js.
 - Usar placeholders explícitos mientras falten assets finales. Registrar origen y licencia de assets externos.
 - Verificar con `npm run check` (typecheck, lint, formato, tests unitarios y build). Es lo mismo que corre CI y alcanza como evidencia.
@@ -16,7 +16,7 @@
 
 ## Equipo
 
-Sin backend ni React: el proyecto es TypeScript y Three.js en el navegador. El reparto es:
+Sin React: el proyecto es TypeScript y Three.js en el navegador, más una función de Vercel para el ranking online. El reparto es:
 
 | Agente       | Alcance en este repo                                                                                           |
 | ------------ | -------------------------------------------------------------------------------------------------------------- |
