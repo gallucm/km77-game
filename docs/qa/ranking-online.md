@@ -12,4 +12,4 @@ Fecha: 2/1/2027. Rama: `feature/ranking-online`.
 ## Pendiente
 
 - Publicar desde el sitio real, con la base de Upstash.
-- Borrar los tiempos locales no borra los publicados.
+- No hay forma de borrar un tiempo propio desde el juego.

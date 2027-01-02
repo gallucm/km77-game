@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { handle, type Env } from '../server/ranking.ts';
-import { forgetPending, PENDING_KEY, PLAYER_KEY, readTop, send, sendPending } from '../src/online.ts';
-import { MIN_TIME, publishable, readPosted } from '../src/rules/online.ts';
-import type { Entry } from '../src/rules/ranking.ts';
+import { ownRow, PENDING_KEY, PLAYER_KEY, readTop, send, sendPending } from '../src/online.ts';
+import { newGame } from '../src/rules/game.ts';
+import { entryOf, MIN_TIME, publishable, readPosted, type Entry } from '../src/rules/online.ts';
 import type { Store } from '../src/rules/save.ts';
 
 const realFetch = globalThis.fetch;
@@ -125,6 +125,21 @@ test('lo que se publicó o se rechazó no se vuelve a mandar', async () => {
     net(() => Response.json({}, { status: 503 }));
     await send(store, entry);
     assert.ok(store.data.has(PENDING_KEY));
-    forgetPending(store);
-    assert.ok(!store.data.has(PENDING_KEY));
+});
+
+test('la partida terminada lleva su final', () => {
+    const g = newGame('ABC234', null, { name: 'ANA', difficulty: 'dificil' });
+    g.time = 77;
+    assert.deepEqual(entryOf(g), { name: 'ANA', difficulty: 'dificil', night: 'ABC234', time: 77, stayed: false });
+    g.known = 1;
+    assert.ok(entryOf(g).stayed);
+});
+
+test('se recuerda la fila propia, y un tiempo peor no la cambia', async () => {
+    const store = memory();
+    net(() => Response.json({ place: 2, best: 900.12 }));
+    await send(store, entry);
+    await send(store, { ...entry, time: 1000, night: 'XYZ789' });
+    assert.deepEqual(ownRow(store, 'media'), { name: 'ANA', night: 'ABC234', time: 900.12 });
+    assert.equal(ownRow(store, 'dificil'), null);
 });

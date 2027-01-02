@@ -59,20 +59,12 @@ Media es el juego de siempre, con el bosque lento. La misma noche esconde lo mis
 
 ## Ranking
 
-Hay dos tablas: la de todos, online, y la de este navegador. Cada una tiene una lista por dificultad.
-
-En la de este navegador, cada nombre ocupa un lugar, con su mejor tiempo y la noche en que lo hizo.
-
-- Tienen puesto quienes salieron caminando.
-- Si el bosque completó el nombre, figura en «Se quedaron», sin puesto. Sale de ahí al salir caminando.
-- Quedarse no borra un tiempo ya logrado.
-- La pausa no cuenta. Leer, sí.
-
-En la online:
+Una sola tabla online, con una lista por dificultad.
 
 - Se elige al empezar una noche, con una casilla marcada de entrada. Se publican nombre, tiempo y noche.
-- Solo entra quien salió caminando y dijo un nombre. Muestra los 50 mejores.
+- Solo entra quien salió caminando y dijo un nombre. Muestra los 50 mejores, con el mejor tiempo de cada persona.
 - Dos personas con el mismo nombre ocupan lugares distintos.
+- La pausa no cuenta. Leer, sí.
 - Sin conexión, el tiempo queda anotado y se manda la próxima vez que se abra el juego.
 
 ## Tensión

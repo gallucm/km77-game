@@ -1,12 +1,13 @@
-// Ranking online visto desde el juego. Si falla, la partida y la tabla local siguen igual.
+// Ranking online visto desde el juego. Si falla, la partida sigue igual.
 import type { Difficulty } from './rules/draw.ts';
-import { isRow, publishable, readPosted, roundTime, type Placed, type Posted, type Row } from './rules/online.ts';
-import type { Entry } from './rules/ranking.ts';
+import { isRow, publishable, readPosted, roundTime, type Placed, type Entry, type Posted, type Row } from './rules/online.ts';
 import type { Store } from './rules/save.ts';
 
 const URL_API = '/api/ranking';
 export const PLAYER_KEY = 'km77.jugador';
 export const PENDING_KEY = 'km77.por-publicar';
+/** Lo último que se publicó en cada dificultad, para resaltarlo en la tabla. */
+export const OWN_KEY = 'km77.publicado';
 const MAX_PENDING = 10;
 const WAIT = 8000;
 
@@ -36,7 +37,7 @@ function keep(store: Store, list: Posted[]) {
         if (list.length) store.setItem(PENDING_KEY, JSON.stringify(list.slice(-MAX_PENDING)));
         else store.removeItem(PENDING_KEY);
     } catch {
-        // Sin guardado no hay reintento: el tiempo queda solo en la tabla local.
+        // Sin guardado no hay reintento: el tiempo se pierde.
     }
 }
 const same = (a: Posted, b: Posted) => a.name === b.name && a.difficulty === b.difficulty && a.night === b.night && a.time === b.time;
@@ -78,13 +79,28 @@ async function settle(store: Store, p: Posted): Promise<Sent> {
             store,
             pending(store).filter((x) => !same(x, p))
         );
+    // Si ya tenía un tiempo mejor, el que figura en la tabla es el otro.
+    if (sent.kind === 'publicado' && sent.best === p.time) {
+        try {
+            store.setItem(`${OWN_KEY}.${p.difficulty}`, JSON.stringify({ name: p.name, night: p.night, time: p.time }));
+        } catch {
+            // Sin guardado, su fila no se resalta.
+        }
+    }
     return sent;
+}
+export function ownRow(store: Store, d: Difficulty): Row | null {
+    try {
+        const raw = JSON.parse(store.getItem(`${OWN_KEY}.${d}`) ?? 'null') as unknown;
+        return isRow(raw) ? raw : null;
+    } catch {
+        return null;
+    }
 }
 /** Manda lo que quedó sin publicar. Para en el primer fallo. */
 export async function sendPending(store: Store): Promise<void> {
     for (const p of pending(store)) if ((await settle(store, p)).kind === 'pendiente') return;
 }
-export const forgetPending = (store: Store) => keep(store, []);
 
 /** Los mejores tiempos de todos, o null si no se pudo leer. */
 export async function readTop(d: Difficulty): Promise<Row[] | null> {

@@ -4,6 +4,7 @@
 
 El juego sigue siendo estático. `/api/ranking` es una sola función de Vercel que lee y guarda tiempos en la base Redis de Upstash conectada al proyecto. Sin dependencias nuevas: usa `fetch` contra la API REST.
 
+- **Única tabla.** Por pedido de Cristian reemplaza a la tabla local. Los tiempos locales viejos no se suben, porque nadie aceptó publicarlos; quedan sin usar en el navegador.
 - **Base compartida.** El plan gratis da una sola base y la usa también otro juego. Todas las claves empiezan con `km77:` y se guardan como mucho 500 tiempos por dificultad.
 - **Pruebas aparte.** Fuera de producción las claves empiezan con `km77:prueba:`, así que probar una rama no ensucia la tabla del sitio.
 - **Variables.** `KV_REST_API_URL` y `KV_REST_API_TOKEN` (o `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`). Las pone Vercel; tienen que estar en Production y Preview. No van en el repositorio ni llegan al navegador.

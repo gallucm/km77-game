@@ -1,7 +1,7 @@
 // Lo que viaja entre el juego y el ranking online. Lo usan los dos lados, así validan lo mismo.
 import { DIFFICULTIES, type Difficulty } from './draw.ts';
 import { isName, NOBODY } from './forest.ts';
-import type { Entry } from './ranking.ts';
+import { nameLearned, type Game } from './game.ts';
 import { parseNight } from './rng.ts';
 
 /** Ni corriendo con la clave sabida se baja de acá: hay que pasar por el sótano, el cobertizo y el portón. */
@@ -33,6 +33,24 @@ const isTime = (x: unknown): x is number => typeof x === 'number' && x >= MIN_TI
 export const isDifficulty = (x: unknown): x is Difficulty => DIFFICULTIES.includes(x as Difficulty);
 
 export const roundTime = (s: number) => Math.round(s * 100) / 100;
+
+/** Una partida terminada. */
+export interface Entry {
+    name: string;
+    difficulty: Difficulty;
+    night: string;
+    /** Segundos adentro. */
+    time: number;
+    /** El bosque completó el nombre. */
+    stayed: boolean;
+}
+export const entryOf = (g: Game): Entry => ({
+    name: g.name,
+    difficulty: g.difficulty,
+    night: g.night,
+    time: g.time,
+    stayed: nameLearned(g)
+});
 
 /** Solo se publica a quien salió caminando y dijo su nombre. */
 export const publishable = (e: Entry) => !e.stayed && e.name !== NOBODY && isTime(e.time);
