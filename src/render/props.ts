@@ -164,7 +164,8 @@ export class Props {
                 this.mat('pila-cobre', 'afuera', { color: 0xd08a3c, roughness: 0.3, metalness: 0.4, ...glow(0.1) })
             )
         );
-        out.scale.setScalar(1.35);
+        // Tamaño real: hay que buscarla.
+        out.scale.setScalar(0.6);
         out.traverse((o) => (o.castShadow = o.receiveShadow = true));
         return out;
     }

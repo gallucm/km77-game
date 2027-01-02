@@ -624,7 +624,7 @@ export class View {
         for (const id of g.draw.cells) {
             const { p, yaw } = L.CELL_PLACE[id];
             const o = this.props.cell();
-            o.position.set(...p);
+            o.position.set(p[0], 0.022, p[2]);
             o.rotation.y = yaw;
             // Un reflejo mínimo: se adivina sin linterna y en Baja.
             o.add(this.lamps.glint());

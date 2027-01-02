@@ -670,7 +670,7 @@ export function spotsFor(draw: Draw): Spot[] {
         const s = SHEETS[id];
         return { id, p: s.p, r: Math.max(s.w, s.h) / 2 + (id === 'hoja' ? 0.12 : 0.02) };
     });
-    const cells = draw.cells.map((id): Spot => ({ id, p: [CELL_PLACE[id].p[0], 0.06, CELL_PLACE[id].p[2]], r: 0.26 }));
+    const cells = draw.cells.map((id): Spot => ({ id, p: [CELL_PLACE[id].p[0], 0.04, CELL_PLACE[id].p[2]], r: 0.2 }));
     return [
         ...keys,
         ...cells,

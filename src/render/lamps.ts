@@ -160,7 +160,7 @@ export class LampRig {
         });
         const s = new Sprite(this.glintLook);
         s.scale.setScalar(0.3);
-        s.position.y = 0.05;
+        s.position.y = 0.04;
         return s;
     }
 
