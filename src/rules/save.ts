@@ -47,6 +47,7 @@ export function parse(text: string): Game | 'danada' | 'mas-nueva' {
     if (game.name !== undefined && !isName(game.name)) return 'danada';
     if (game.lastName !== undefined && game.lastName !== null && !isName(game.lastName)) return 'danada';
     if (game.known !== undefined && !(typeof game.known === 'number' && game.known >= 0 && game.known <= 1)) return 'danada';
+    if (game.mistakes !== undefined && !(Number.isInteger(game.mistakes) && (game.mistakes as number) >= 0)) return 'danada';
     for (const k of LISTS) {
         const list = game[k];
         if (!Array.isArray(list) || list.some((x) => typeof x !== 'string')) return 'danada';

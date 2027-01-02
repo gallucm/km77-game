@@ -147,7 +147,12 @@ test('sin energía no se ingresa la clave; con un error el panel descansa', () =
     assert.equal(R.tryCode(g, wrong).effect, 'codigo-mal');
     assert.equal(R.panelState(g), 'descanso');
     assert.deepEqual(R.tryCode(g, codeOf(g.draw)), {});
-    R.tick(g, R.PANEL_REST + 0.1);
+    R.tick(g, R.panelRest(1) + 0.1);
+    // El segundo error lo apaga más tiempo.
+    R.tryCode(g, wrong);
+    R.tick(g, R.panelRest(1) + 0.1);
+    assert.equal(R.panelState(g), 'descanso');
+    R.tick(g, R.panelRest(2));
     assert.equal(R.tryCode(g, codeOf(g.draw)).effect, 'codigo-bien');
     assert.equal(R.panelState(g), 'aceptado');
 });

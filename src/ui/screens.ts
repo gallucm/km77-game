@@ -648,10 +648,10 @@ export class Screens {
 }
 
 const LEVEL: Record<Difficulty, { name: string; about: string }> = {
-    media: { name: 'Media', about: 'El guardia anotó la ronda con claridad. Un error apaga el panel unos segundos.' },
+    media: { name: 'Media', about: 'El guardia anotó la ronda con claridad. Un error apaga el panel unos segundos, cada vez más.' },
     dificil: {
         name: 'Difícil',
-        about: 'El guardia escribió menos de lo que hace falta. Un error apaga el generador, nadie te orienta y el bosque aprende más rápido.'
+        about: 'El guardia escribió menos de lo que hace falta. Un error apaga el generador, nadie te orienta y el bosque aprende más rápido, sobre todo si insistís.'
     }
 };
 function placeLine(g: R.Game, { place, before }: Result): string {

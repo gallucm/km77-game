@@ -654,8 +654,7 @@ function frame(now: number) {
             saveAt = 0;
             persist();
         }
-        const stuck = settings.help && g.difficulty === 'media' && g.time - g.lastAdvance > 240;
-        const need = stuck ? R.nextNeed(g) : null;
+        const need = settings.help ? R.helpNeed(g) : null;
         view.lamps.hint = need ? L.lampNear(g, need) : null;
         watchSpeed(raw);
     }
