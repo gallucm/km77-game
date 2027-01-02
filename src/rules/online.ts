@@ -18,8 +18,16 @@ export interface Posted {
     night: string;
     /** Segundos, con centésimas. */
     time: number;
+    /** No salió: el bosque lo atrapó a ese tiempo. Solo pasa en locura. */
+    lost?: true;
 }
 export type Row = Pick<Posted, 'name' | 'night' | 'time'>;
+/** La tabla de una dificultad. */
+export interface Board {
+    rows: Row[];
+    /** Quienes perdieron, primero los que más aguantaron. */
+    lost: Row[];
+}
 export interface Placed {
     /** Puesto del mejor tiempo de esa persona, o null si no entró en la tabla. */
     place: number | null;
@@ -43,24 +51,28 @@ export interface Entry {
     time: number;
     /** El bosque completó el nombre. */
     stayed: boolean;
+    /** El bosque lo atrapó. */
+    lost?: true;
 }
 export const entryOf = (g: Game): Entry => ({
     name: g.name,
     difficulty: g.difficulty,
     night: g.night,
     time: g.time,
-    stayed: nameLearned(g)
+    stayed: nameLearned(g) && !g.caught,
+    ...(g.caught ? { lost: true as const } : {})
 });
 
-/** Solo se publica a quien salió caminando y dijo su nombre. */
+/** Se publica a quien dijo su nombre y salió caminando, o perdió en locura. */
 export const publishable = (e: Entry) => !e.stayed && e.name !== NOBODY && isTime(e.time);
 
 /** Valida campo por campo y descarta lo que sobre. */
 export function readPosted(x: unknown): Posted | null {
     if (!x || typeof x !== 'object') return null;
-    const { player, name, difficulty, night, time } = x as Record<string, unknown>;
+    const { player, name, difficulty, night, time, lost } = x as Record<string, unknown>;
     if (!isPlayer(player) || !isName(name) || name === NOBODY || !isDifficulty(difficulty) || !isNight(night) || !isTime(time)) return null;
-    return { player, name, difficulty, night, time: roundTime(time) };
+    if (lost !== undefined && (lost !== true || difficulty !== 'locura')) return null;
+    return { player, name, difficulty, night, time: roundTime(time), ...(lost ? { lost } : {}) };
 }
 export function isRow(x: unknown): x is Row {
     if (!x || typeof x !== 'object') return false;

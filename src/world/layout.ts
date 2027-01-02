@@ -1,6 +1,6 @@
 // El predio como datos: medidas en metros, sin Three.js. Lo leen la imagen, las colisiones y las pruebas.
 // De espaldas al portón se mira hacia -z: el cobertizo queda en +x y el pozo en -x.
-import type { Draw, HiddenId, KeyId, KeySpotId, SpotId } from '../rules/draw.ts';
+import type { CellId, Draw, HiddenId, KeyId, KeySpotId, SpotId } from '../rules/draw.ts';
 import type { CheckpointId, DoorId, Game, TargetId } from '../rules/game.ts';
 
 export type V3 = [number, number, number];
@@ -575,6 +575,21 @@ export const KEY_PLACE: Record<KeySpotId, { p: V3; yaw: number; on: 'pared' | 'm
     'afuera-1': { p: [1.3, 1.5, -5.97], yaw: 0, on: 'pared' },
     'afuera-2': { p: [14.7, 1.45, -5.31], yaw: 0, on: 'pared' }
 };
+/** Pilas tiradas en el pasto, cerca de los caminos. Las cuatro primeras rodean el lugar donde deja el auto. */
+export const CELL_PLACE: Record<CellId, { p: V3; yaw: number }> = {
+    'pila-1': { p: [-3.1, 0.035, 3.6], yaw: 0.6 },
+    'pila-2': { p: [3.3, 0.035, 4.9], yaw: 2.1 },
+    'pila-3': { p: [-3.3, 0.035, 6.5], yaw: 1.2 },
+    'pila-4': { p: [3.4, 0.035, 0.8], yaw: 0.2 },
+    'pila-5': { p: [-4.4, 0.035, -0.9], yaw: 2.6 },
+    'pila-6': { p: [5, 0.035, -1.2], yaw: 1.7 },
+    'pila-7': { p: [-9.9, 0.035, -5.2], yaw: 0.9 },
+    'pila-8': { p: [-6.2, 0.035, -9.6], yaw: 2.9 },
+    'pila-9': { p: [5.6, 0.035, -7.4], yaw: 0.4 },
+    'pila-10': { p: [11.4, 0.035, -2.9], yaw: 1.4 },
+    'pila-11': { p: [5.7, 0.035, -13.2], yaw: 2.3 },
+    'pila-12': { p: [-4.9, 0.035, -16.6], yaw: 1.1 }
+};
 /** Placas y papeles: centro, giro y tamaño. */
 export const SHEETS = {
     'placa-entrada': { p: [5.05, 1.12, 7.3] as V3, yaw: Math.PI, w: 0.36, h: 0.48 },
@@ -655,8 +670,10 @@ export function spotsFor(draw: Draw): Spot[] {
         const s = SHEETS[id];
         return { id, p: s.p, r: Math.max(s.w, s.h) / 2 + (id === 'hoja' ? 0.12 : 0.02) };
     });
+    const cells = draw.cells.map((id): Spot => ({ id, p: [CELL_PLACE[id].p[0], 0.04, CELL_PLACE[id].p[2]], r: 0.2 }));
     return [
         ...keys,
+        ...cells,
         ...hidden,
         ...sheets,
         { id: 'panel', p: PANEL, r: 0.34 },

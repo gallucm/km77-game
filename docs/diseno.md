@@ -57,19 +57,31 @@ Media es el juego de siempre, con el bosque lento. La misma noche esconde lo mis
 - Una clave equivocada ahoga el generador. Hay que volver al cobertizo a arrancarlo.
 - El farol que ayuda no titila.
 
+## Locura
+
+Se elige como una dificultad más, y es la única en la que se puede perder. El porqué está en el [ADR-008](decisions/008-modo-locura.md).
+
+- **Llegada.** El conductor te baja a los golpes y el auto se va más rápido. Los faroles estallan de a uno, del portón hacia la cabaña.
+- **Cuerpo.** Te arrastrás 40 segundos y te quejás. Después caminás encorvado, cada vez mejor: a los 2 minutos y medio podés correr y a los 3 estás entero.
+- **Linterna.** Llena dura 3 minutos encendida y arranca con un cuarto. Un medidor muestra cuánto queda y se vacía mientras está prendida. Hay siete pilas en el pasto, de doce lugares posibles, y dos quedan siempre cerca de la llegada. Son de tamaño real, con un reflejo chico. Cada una suma 40 % y lo que pasa del total se pierde. La luz baja de a poco con la batería, y al final falla.
+- **El bosque.** Completa el nombre en 15 minutos, y el nombre a medio escribir queda en pantalla. Las claves equivocadas lo adelantan 1, 2, 3… minutos y ahogan el generador. Cerca del final se oye el corazón.
+- **Derrota.** Con el nombre completo te atrapa: se ve desde arriba, la pantalla se pone negra, dice GAME OVER en rojo y pasa al ranking con «Perdiste en X». La partida siguiente lo recuerda en el registro.
+- **Pistas.** Son las de media, con resumen en el anotador. Ningún farol ayuda.
+
 ## Ranking
 
 Una sola tabla online, con una lista por dificultad.
 
 - Se elige al empezar una noche, con una casilla marcada de entrada. Se publican nombre, tiempo y noche.
 - Solo entra quien salió caminando y dijo un nombre. Muestra los 50 mejores, con el mejor tiempo de cada persona.
+- En locura también figuran las derrotas, en otra lista: «Perdió en X», primero quien más aguantó.
 - Dos personas con el mismo nombre ocupan lugares distintos.
 - La pausa no cuenta. Leer, sí.
 - Sin conexión, el tiempo queda anotado y se manda la próxima vez que se abra el juego.
 
 ## Tensión
 
-No hay enemigo ni forma de quedar trabado.
+No hay enemigo ni forma de quedar trabado, salvo en locura, donde el bosque atrapa.
 
 - Al encender el generador aparecen huellas ajenas y los faroles que dejás atrás se apagan.
 - Al volver al portón, los insectos se callan y suena un golpe a tu izquierda. Pasa una sola vez.
@@ -113,5 +125,7 @@ Estos textos no estaban en el plan aprobado:
 - «Algo chirría contra un vidrio de la cabaña.», «Un dedo chirría contra un vidrio.», «El bosque aprendió tu nombre.» y «NOMBRE se quedó.»
 - «Código incorrecto. El generador se ahogó y todo se apagó.» y «El generador vuelve a arrancar.»
 - En difícil: «Nunca arranco por…», «Nunca termino en…» y «Entre… y… siempre paso por otra posta.»
+
+- En locura: la intro, «Te duele todo. No podés ponerte de pie.», «Te ponés de pie como podés.», «Ya podés correr.», «Al bosque le falta poco para saber tu nombre.» y los avisos de la pila.
 
 También son nuevos los faroles a querosén, que explican por qué hay luz antes de encender el generador, y la rejilla del sótano por donde entra la luna.

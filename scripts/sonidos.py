@@ -177,6 +177,52 @@ mix('vidrio', [
 ])
 one('voces', O + 'breath-3', SLOW.format(0.72) + ',highpass=f=350,lowpass=f=3200,afade=t=in:d=0.3,afade=t=out:st=3.6:d=0.8')
 
+# --- Locura: los golpes, los faroles que estallan y la captura ---
+GROAN = 'highpass=f=90,lowpass=f=3200,afade=t=in:d=0.04'
+one('quejido-1', F + 'gasp-2', 'atrim=0:0.5,' + SLOW.format(0.78) + f',{GROAN},afade=t=out:st=0.4:d=0.22')
+one('quejido-2', O + 'zombie-5', SLOW.format(0.92) + f',{GROAN},afade=t=out:st=0.35:d=0.35')
+one('quejido-3', O + 'zombie-3', SLOW.format(0.95) + f',{GROAN},afade=t=out:st=0.4:d=0.4')
+for i, (c, g) in enumerate([('cloth1', 0), ('cloth3', 2), ('cloth4', 4)], 1):
+    mix(f'arrastre-{i}', [
+        (K + c, 0, 1, SLOW.format(0.7) + ',lowpass=f=3500'),
+        (I + f'footstep_grass_00{g}', 0.1, 0.8, SLOW.format(0.55)),
+        (I + f'footstep_grass_00{(g + 1) % 5}', 0.34, 0.5, SLOW.format(0.5)),
+    ])
+for i in (1, 2, 3):
+    mix(f'estalla-{i}', [
+        (O + f'ground_slam-{i}', 0, 0.55, SLOW.format(1.25) + ',lowpass=f=2600,afade=t=out:st=0.3:d=0.3,atrim=0:0.6'),
+        (I + f'impactGlass_heavy_00{i}', 0, 1, None),
+        (I + f'impactGlass_medium_00{i}', 0.03, 0.8, SLOW.format(1.1)),
+        (F + f'porcelain-{i}', 0.16, 0.35, 'atrim=0:0.9,highpass=f=1200,afade=t=out:st=0.5:d=0.4'),
+        (I + f'impactGlass_light_00{i}', 0.42, 0.3, SLOW.format(1.2)),
+    ])
+mix('auto-rapido', [
+    (O + 'car_start-1', 0, 0.8, 'atrim=0:1.1,' + SLOW.format(1.1) + ',afade=t=out:st=0.6:d=0.4'),
+    (F + 'traffic-5', 0.35, 1, 'atrim=0:6,' + SLOW.format(1.12) + ',lowpass=f=1900,afade=t=in:d=0.35,afade=t=out:st=1.3:d=3.6:curve=qsin'),
+    # La tierra que patean las ruedas.
+    (O + 'dig-1', 0.45, 0.9, 'atrim=0:1.2,' + SLOW.format(1.3) + ',afade=t=out:st=0.5:d=0.4'),
+], rate='80k')
+mix('corazon', [
+    (I + 'impactSoft_heavy_001', 0, 1, SLOW.format(0.5) + ',lowpass=f=170'),
+    (I + 'impactSoft_heavy_003', 0.24, 0.7, SLOW.format(0.55) + ',lowpass=f=170'),
+])
+mix('raices', [
+    (O + 'leaves-2', 0, 0.9, SLOW.format(0.6)),
+    (O + 'leaves-4', 1.5, 1, SLOW.format(0.55)),
+    (K + 'creak1', 0.5, 0.8, SLOW.format(0.5) + ',lowpass=f=1800'),
+    (K + 'creak3', 1.9, 1, SLOW.format(0.45) + ',lowpass=f=1800'),
+    (O + 'twig_snap-1', 1.1, 0.6, SLOW.format(0.7)),
+    (O + 'twig_snap-2', 2.4, 0.8, SLOW.format(0.65)),
+    (O + 'twig_snap-1', 3.3, 1, SLOW.format(0.55)),
+], rate='80k')
+mix('se-lo-llevan', [
+    (K + 'cloth1', 0, 1, SLOW.format(0.5)),
+    (O + 'leaves-4', 0.05, 1, SLOW.format(0.75)),
+    (O + 'leaves-2', 0.9, 1, SLOW.format(0.85) + ',afade=t=out:st=0.9:d=0.9'),
+    (O + 'twig_snap-2', 0.35, 0.8, SLOW.format(0.6)),
+    (O + 'roar-1', 0.2, 0.55, SLOW.format(0.55) + ',lowpass=f=700,atrim=0:2.6,afade=t=in:d=0.5,afade=t=out:st=1.4:d=1.2'),
+], rate='80k')
+
 # --- Tiza, que también es el lápiz del registro: se usa de a pedacitos ---
 one('tiza', O + 'pencil-1', 'highpass=f=700,silenceremove=stop_periods=-1:stop_duration=0.04:stop_threshold=-38dB,dynaudnorm=f=50:g=5:m=20')
 one('trapo', K + 'cloth1')

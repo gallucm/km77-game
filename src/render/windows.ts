@@ -45,7 +45,14 @@ export function windows(props: Props, post: boolean): Group {
     const map = curtainTexture();
     // De afuera la tela se ve a trasluz; de adentro, iluminada por el farol.
     const glow = new Color(0xffb265).multiplyScalar(post ? 0.42 : 0.5);
-    const back = props.mat('cortina-trasluz', 'cabana', { map, emissive: glow, emissiveMap: map, roughness: 1, side: FrontSide });
+    const back = props.mat('cortina-trasluz', 'cabana', {
+        map,
+        emissive: glow,
+        emissiveMap: map,
+        lit: true,
+        roughness: 1,
+        side: FrontSide
+    });
     const front = props.mat('cortina', 'cabana', { map, roughness: 1, side: BackSide });
     const glass = props.mat('vidrio', 'afuera', {
         map: glassTexture(),
