@@ -32,6 +32,10 @@ Rama `feature/ranking-online`. Tabla de todos los jugadores, en lugar de la loca
 
 Rama `feature/modo-locura`. Tercera dificultad, con guion de Cristian: llegar golpeado, a oscuras y con poca pila, y perder si el bosque completa el nombre. Cristian dio el ok para publicarla el 2/1/2027. Verificación: [docs/qa/modo-locura.md](docs/qa/modo-locura.md).
 
+## Contador en pantalla, cerrado
+
+Rama `feature/contador-en-pantalla`. El tiempo de la partida se ve arriba a la derecha en todas las dificultades. Es el mismo que va al ranking: corre al jugar y al leer, y se frena en pausa. Cristian pidió publicarlo directo el 2/1/2027.
+
 ## Después del MVP
 
 - Papeles de quienes pasaron antes.

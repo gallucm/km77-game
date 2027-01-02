@@ -18,7 +18,7 @@ import * as O from './online.ts';
 import { loadSettings, openStore, saveSettings, type Settings } from './settings.ts';
 import { el } from './ui/dom.ts';
 import { playEnding, playGameOver, playIntro } from './ui/chalkboard.ts';
-import { Screens, goalNode, type MenuState } from './ui/screens.ts';
+import { Screens, goalNode, time, type MenuState } from './ui/screens.ts';
 import * as L from './world/layout.ts';
 import { aim, eyeAt, obstaclesFor, rayBox, sees, walk } from './world/physics.ts';
 
@@ -77,11 +77,13 @@ const torch = el('p', { class: 'linterna' });
 const toasts = el('div', { class: 'avisos', role: 'status', 'aria-live': 'polite' });
 const resume = el('p', { class: 'retomar', hidden: true });
 const nameBox = el('p', { class: 'nombre-bosque', hidden: true });
+const timer = el('p', { class: 'contador', role: 'timer', 'aria-label': 'Tiempo de la partida' });
+const corner = el('div', { class: 'esquina' }, timer, nameBox);
 const pain = el('div', { class: 'dolor', 'aria-hidden': 'true' });
 const marks = new Map<R.TargetId, HTMLElement>();
 const breathFill = el('i', {});
 const breathBar = el('div', { class: 'aire', 'aria-hidden': 'true' }, breathFill);
-hud.append(pain, nameBox, goalBox, cross, action, torch, toasts, resume, breathBar);
+hud.append(pain, corner, goalBox, cross, action, torch, toasts, resume, breathBar);
 
 function say(text: string, caption = false) {
     if (caption && !settings.captions) return;
@@ -98,6 +100,12 @@ function drawGoal() {
     if (key === goalShown) return;
     goalShown = key;
     goalBox.replaceChildren(...goalNode(goal).childNodes);
+}
+/** El mismo tiempo que va al ranking: corre al jugar y al leer, no en pausa. */
+function drawTimer() {
+    if (!game) return;
+    const text = time(game.time);
+    if (timer.textContent !== text) timer.textContent = text;
 }
 let torchShown = '';
 const gaugeFill = el('i', {});
@@ -219,6 +227,7 @@ function toGame() {
     document.body.classList.remove('con-pantalla');
     hud.hidden = false;
     drawGoal();
+    drawTimer();
     drawName();
     drawTorch();
     lock();
@@ -806,6 +815,7 @@ function frame(now: number) {
     if (g && inRun && (mode === 'juego' || mode === 'pantalla')) {
         const rest = g.panelRest > 0;
         R.tick(g, dt);
+        drawTimer();
         if (rest && g.panelRest === 0 && screens.open === 'panel') screens.panel(g, null);
         forestWrites();
         madness(dt);
