@@ -8,13 +8,16 @@ Desarrollado en `feature/porton-nuevo`. Cristian lo probó y dio el ok el 1/1/20
 
 Lo que falta comprobar está en [docs/qa/mvp.md](docs/qa/mvp.md).
 
-## En prueba: ventanas y gráficos
+## Ventanas y gráficos, cerrado
 
-Rama `feature/ventanas-y-graficos`. Ventanas que dejan ver de los dos lados, puertas y detalles en 3D en lugar de imágenes fijas, panel del código sin reordenar, créditos y el nombre Kilómetro 77. Espera el ok de Cristian. Verificación: [docs/qa/ventanas-y-graficos.md](docs/qa/ventanas-y-graficos.md).
+Cristian lo aprobó y se publicó el 1/1/2027. Ventanas que dejan ver de los dos lados, puertas y detalles en 3D, panel del código sin reordenar, créditos y el nombre Kilómetro 77. Verificación: [docs/qa/ventanas-y-graficos.md](docs/qa/ventanas-y-graficos.md).
+
+## En prueba: el bosque aprende tu nombre, y dificultad
+
+Rama `feature/nombre-y-dificultad`. El bosque escribe el nombre de quien juega en los vidrios y, si lo completa, hay otro final. Se elige entre dificultad media y difícil. Espera el ok de Cristian. Verificación: [docs/qa/nombre-y-dificultad.md](docs/qa/nombre-y-dificultad.md).
 
 ## Después del MVP
 
-- El bosque aprende tu nombre.
 - Papeles de quienes pasaron antes.
 - Tabla de tiempos.
 - Celular.
