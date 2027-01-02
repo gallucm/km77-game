@@ -13,7 +13,7 @@ import { newNight } from './rules/rng.ts';
 import * as S from './rules/save.ts';
 import { breathe, fresh } from './rules/stamina.ts';
 import * as T from './rules/texts.ts';
-import { burn, charges, hasLight, torchPower, WEAK_LIGHT } from './rules/torch.ts';
+import { burn, charge, FIRST_LIGHT, hasLight, torchPower, WEAK_LIGHT } from './rules/torch.ts';
 import * as O from './online.ts';
 import { loadSettings, openStore, saveSettings, type Settings } from './settings.ts';
 import { el } from './ui/dom.ts';
@@ -100,25 +100,26 @@ function drawGoal() {
     goalBox.replaceChildren(...goalNode(goal).childNodes);
 }
 let torchShown = '';
+const gaugeFill = el('i', {});
+const gaugeText = el('span', {});
+const gauge = el('span', { class: 'bateria', role: 'img' }, el('span', { class: 'bateria-caja' }, gaugeFill), gaugeText);
 function drawTorch() {
-    const cells = game && R.mad(game) ? charges(game) : -1;
-    const weak = !!game && cells >= 0 && game.battery < WEAK_LIGHT;
-    const key = `${view?.flashOn}/${cells}/${weak}`;
+    const g = game && R.mad(game) ? game : null;
+    const percent = g ? Math.ceil(charge(g) * 100) : -1;
+    const key = `${view?.flashOn}/${percent}`;
     if (key === torchShown) return;
     torchShown = key;
-    torch.classList.toggle('floja', weak);
+    torch.classList.toggle('floja', !!g && g.battery < FIRST_LIGHT);
+    torch.classList.toggle('agotandose', !!g && g.battery < WEAK_LIGHT);
+    if (g) {
+        gaugeFill.style.transform = `scaleX(${charge(g).toFixed(3)})`;
+        gaugeText.textContent = `${percent} %`;
+        gauge.setAttribute('aria-label', `Batería: ${percent} %`);
+    }
     torch.replaceChildren(
+        ...(g ? [gauge] : []),
         el('kbd', {}, 'F'),
-        cells === 0 ? 'Linterna sin pila' : view?.flashOn ? 'Linterna encendida' : 'Linterna',
-        ...(cells > 0
-            ? [
-                  el(
-                      'span',
-                      { class: 'pilas', role: 'img', 'aria-label': `Pilas: ${cells}` },
-                      ...Array.from({ length: cells }, () => el('i', {}))
-                  )
-              ]
-            : [])
+        percent === 0 ? 'Linterna sin pila' : view?.flashOn ? 'Linterna encendida' : 'Linterna'
     );
 }
 /** En locura el nombre a medio escribir es el reloj: queda a la vista. */

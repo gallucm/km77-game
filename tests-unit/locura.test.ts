@@ -7,7 +7,7 @@ import { CAUGHT_AFTER } from '../src/rules/forest.ts';
 import * as R from '../src/rules/game.ts';
 import { entryOf, publishable, readPosted } from '../src/rules/online.ts';
 import { parse, serialize } from '../src/rules/save.ts';
-import { burn, CELL_LIGHT, FIRST_LIGHT, hasLight, torchPower } from '../src/rules/torch.ts';
+import { burn, CELL_LIGHT, FIRST_LIGHT, FULL_LIGHT, hasLight, torchPower } from '../src/rules/torch.ts';
 import { newNight, rngFrom } from '../src/rules/rng.ts';
 
 const mad = (name = 'CRISTIAN') => R.newGame('ABC234', null, { name, difficulty: 'locura' });
@@ -83,6 +83,8 @@ test('la linterna se gasta, se apaga y vuelve con una pila', () => {
     assert.ok(R.interact(g, id).changed);
     assert.equal(g.battery, CELL_LIGHT);
     assert.deepEqual(R.interact(g, id), {});
+    for (const c of g.draw.cells) R.interact(g, c);
+    assert.equal(g.battery, FULL_LIGHT);
     const missing = CELLS.find((c) => !g.draw.cells.includes(c))!;
     assert.deepEqual(R.interact(g, missing), {});
 });

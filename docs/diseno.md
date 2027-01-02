@@ -63,7 +63,7 @@ Se elige como una dificultad más, y es la única en la que se puede perder. El 
 
 - **Llegada.** El conductor te baja a los golpes y el auto se va más rápido. Los faroles estallan de a uno, del portón hacia la cabaña.
 - **Cuerpo.** Te arrastrás 40 segundos y te quejás. Después caminás encorvado, cada vez mejor: a los 2 minutos y medio podés correr y a los 3 estás entero.
-- **Linterna.** Arranca con 35 segundos de luz. Hay siete pilas en el pasto, de doce lugares posibles, y dos quedan siempre cerca de la llegada. Cada una suma 70 segundos. Con poca pila la luz baja y falla.
+- **Linterna.** Llena dura 3 minutos encendida y arranca con un cuarto. Un medidor muestra cuánto queda y se vacía mientras está prendida. Hay siete pilas en el pasto, de doce lugares posibles, y dos quedan siempre cerca de la llegada. Son de tamaño real, con un reflejo chico. Cada una suma 40 % y lo que pasa del total se pierde. La luz baja de a poco con la batería, y al final falla.
 - **El bosque.** Completa el nombre en 15 minutos, y el nombre a medio escribir queda en pantalla. Las claves equivocadas lo adelantan 1, 2, 3… minutos y ahogan el generador. Cerca del final se oye el corazón.
 - **Derrota.** Con el nombre completo te atrapa: se ve desde arriba, la pantalla se pone negra, dice GAME OVER en rojo y pasa al ranking con «Perdiste en X». La partida siguiente lo recuerda en el registro.
 - **Pistas.** Son las de media, con resumen en el anotador. Ningún farol ayuda.

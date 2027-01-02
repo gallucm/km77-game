@@ -3,7 +3,7 @@ import { areaOf, CELLS, codeOf, drawNight, type CellId, type Difficulty, type Dr
 import { lettersKnown, listen, mistakeCost, NOBODY } from './forest.ts';
 import type { PostId } from './round.ts';
 import * as T from './texts.ts';
-import { CELL_LIGHT, FIRST_LIGHT } from './torch.ts';
+import { CELL_LIGHT, FIRST_LIGHT, FULL_LIGHT } from './torch.ts';
 
 export type PlateId = `placa-${PostId}`;
 export type PaperId = 'croquis' | 'hoja' | 'registro';
@@ -239,7 +239,7 @@ export function interact(g: Game, id: TargetId): Outcome {
     if (over(g) || !reachable(g, id)) return {};
     if (isCell(id)) {
         g.cells.push(id);
-        g.battery += CELL_LIGHT;
+        g.battery = Math.min(FULL_LIGHT, g.battery + CELL_LIGHT);
         return { text: T.CELL_TAKEN, effect: 'recoger', changed: true };
     }
     if (id.startsWith('placa-') || id === 'croquis' || id === 'hoja' || id === 'registro') {
