@@ -414,11 +414,28 @@ nav {
     flex: 1;
     padding: 0.2rem;
 }
-.calidades [aria-checked='true'] {
+.calidades [aria-checked='true'],
+.calidades [aria-checked='true']:hover:not(:disabled) {
     background: var(--crema);
     color: #15110a;
 }
-input#noche {
+details[open] {
+    display: grid;
+    gap: 0.6rem;
+}
+details > :not(summary) {
+    display: block;
+    margin-top: 0.6rem;
+}
+summary {
+    cursor: pointer;
+    min-height: 2rem;
+}
+details input {
+    width: 100%;
+}
+input#noche,
+input#nombre {
     min-height: 44px;
     padding: 0 0.8rem;
     background: #060809;
@@ -762,6 +779,68 @@ button.posta:hover:not(:disabled) {
     to {
         clip-path: inset(0);
     }
+}
+
+/* Lo que escribe el bosque, también en el final */
+.vidrio p {
+    font:
+        1.5rem/1.7 'Rock Salt',
+        cursive;
+    color: #c9d6da;
+}
+.libro .sangre {
+    font:
+        1.5rem/1.7 'Rock Salt',
+        cursive;
+    color: #8a120c;
+}
+.libro .tachada {
+    position: relative;
+    justify-self: start;
+}
+.libro .tachada::after {
+    content: '';
+    position: absolute;
+    left: -0.2rem;
+    right: -0.2rem;
+    top: 54%;
+    height: 3px;
+    background: #8a120c;
+    transform-origin: left;
+    animation: tacha 0.7s ease-in;
+}
+@keyframes tacha {
+    from {
+        transform: scaleX(0);
+    }
+}
+
+.tiempos {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+.tiempos caption {
+    text-align: left;
+    font:
+        600 1.25rem 'Barlow Condensed',
+        sans-serif;
+    padding-bottom: 0.3rem;
+}
+.tiempos :is(th, td) {
+    padding: 0.35rem 0.6rem 0.35rem 0;
+    text-align: left;
+    font-weight: 400;
+    border-bottom: 1px solid var(--borde);
+}
+.tiempos thead th {
+    color: var(--tenue);
+    font-size: 0.88rem;
+}
+.tiempos .propio :is(th, td) {
+    color: var(--ambar);
+    font-weight: 500;
 }
 
 /* Final */

@@ -368,3 +368,65 @@ export const blanketTexture = () =>
             x.fillRect(rnd() * w, rnd() * h, 1, 2 + rnd() * 3);
         }
     });
+
+/** El nombre escrito con el dedo en un vidrio empañado. Los nombres largos van en dos renglones. */
+export const nameTexture = (name: string, letters: number) =>
+    canvasTexture(512, 528, (x, w, h) => {
+        // Vaho: más espeso en el medio, con bordes irregulares.
+        grime(x, w, h, 'rgba(150,172,184,.14)', 90, 17);
+        const fog = x.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, w * 0.62);
+        fog.addColorStop(0, 'rgba(140,162,174,.15)');
+        fog.addColorStop(1, 'rgba(120,142,156,.08)');
+        x.fillStyle = fog;
+        x.fillRect(0, 0, w, h);
+        const perRow = name.length > 6 ? Math.ceil(name.length / 2) : name.length;
+        const rows = name.length > 6 ? [name.slice(0, perRow), name.slice(perRow)] : [name];
+        const cell = (w - 50) / Math.max(4, perRow);
+        const size = Math.min(150, cell * 1.02);
+        x.font = `${size}px "Rock Salt", cursive`;
+        x.textAlign = 'center';
+        x.textBaseline = 'middle';
+        x.lineCap = 'round';
+        rows.forEach((row, r) => {
+            const y = h / 2 + (r - (rows.length - 1) / 2) * 190;
+            [...row].forEach((c, i) => {
+                if (r * perRow + i >= letters) return;
+                const px = w / 2 + (i - (row.length - 1) / 2) * cell;
+                const tilt = Math.sin((r * perRow + i) * 2.7 + 1);
+                x.save();
+                x.translate(px, y + tilt * 9);
+                x.rotate(tilt * 0.09);
+                // El dedo saca el vaho y queda el trazo oscuro, con un borde de agua.
+                x.strokeStyle = 'rgba(214,230,238,.85)';
+                x.lineWidth = size * 0.13;
+                x.strokeText(c, 0, 0);
+                x.fillStyle = x.strokeStyle = '#0a1014';
+                x.lineWidth = size * 0.05;
+                x.strokeText(c, 0, 0);
+                x.fillText(c, 0, 0);
+                x.restore();
+                // Gotas que corren desde la letra.
+                x.fillStyle = 'rgba(10,16,20,.75)';
+                x.fillRect(px + tilt * cell * 0.22, y + size * 0.35, 4, 26 + Math.abs(tilt) * 70);
+            });
+        });
+    });
+
+/** Alguien de pie, sin rasgos. */
+export const figureTexture = () =>
+    canvasTexture(256, 640, (x, w) => {
+        x.filter = 'blur(5px)';
+        x.fillStyle = '#fff';
+        x.beginPath();
+        x.ellipse(w / 2, 92, 42, 56, 0, 0, Math.PI * 2);
+        x.fill();
+        x.fillRect(w / 2 - 19, 130, 38, 50);
+        x.beginPath();
+        x.moveTo(w / 2 - 20, 160);
+        x.bezierCurveTo(w / 2 - 70, 180, 30, 184, 26, 260);
+        x.lineTo(34, 640);
+        x.lineTo(w - 34, 640);
+        x.lineTo(w - 26, 260);
+        x.bezierCurveTo(w - 30, 184, w / 2 + 70, 180, w / 2 + 20, 160);
+        x.fill();
+    });
