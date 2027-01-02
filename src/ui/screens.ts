@@ -1,7 +1,8 @@
 // Pantallas sobre el juego: menú, lectura, mochila, panel, ajustes y final.
 import { ITEMS, type Difficulty, type ItemId } from '../rules/draw.ts';
-import { cleanName, NAME_MAX } from '../rules/forest.ts';
+import { cleanName, NAME_MAX, NOBODY } from '../rules/forest.ts';
 import * as R from '../rules/game.ts';
+import { tableOf, type Entry, type Result } from '../rules/ranking.ts';
 import { NIGHT_LENGTH, parseNight } from '../rules/rng.ts';
 import { noteLine, postName, type PostId } from '../rules/round.ts';
 import * as T from '../rules/texts.ts';
@@ -35,6 +36,8 @@ export interface Handlers {
     reread(doc: R.DocId): void;
     menu(): void;
     suggestDone(): void;
+    ranking(): { entries: readonly Entry[]; damaged: boolean };
+    clearRanking(): void;
 }
 
 export class Screens {
@@ -99,6 +102,7 @@ export class Screens {
                     {},
                     el('button', { class: 'principal', 'data-focus': '', onclick: () => (g ? this.on.play() : this.confirmNew(s)) }, main),
                     g && el('button', { onclick: () => this.confirmNew(s) }, 'Nueva noche'),
+                    el('button', { onclick: () => this.ranking(() => this.menu(s), this.settingsNow().difficulty) }, 'Mejores tiempos'),
                     el('button', { onclick: () => this.controls(s) }, 'Controles'),
                     el('button', { onclick: () => this.settingsPage(s) }, 'Ajustes'),
                     el('button', { onclick: () => this.credits(s) }, 'Créditos')
@@ -232,6 +236,84 @@ export class Screens {
             error
         );
         for (const i of [name, code]) i.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+    }
+
+    /** La tabla de este navegador. Resalta el nombre de quien juega. */
+    private ranking(back: () => void, difficulty: Difficulty) {
+        const { entries, damaged } = this.on.ranking();
+        const { out, stayed } = tableOf(entries, difficulty);
+        const mine = cleanName(this.settingsNow().name) ?? NOBODY;
+        const row = (e: Entry, place: string) =>
+            el(
+                'tr',
+                e.name === mine ? { class: 'propio' } : {},
+                el('td', {}, place),
+                el('th', { scope: 'row' }, e.name),
+                el('td', {}, time(e.time)),
+                el('td', {}, e.night)
+            );
+        const table = (title: string, rows: HTMLElement[]) =>
+            el(
+                'table',
+                { class: 'tiempos' },
+                el('caption', {}, title),
+                el('thead', {}, el('tr', {}, ...['Puesto', 'Nombre', 'Tiempo', 'Noche'].map((h) => el('th', { scope: 'col' }, h)))),
+                el('tbody', {}, ...rows)
+            );
+        const levels = el(
+            'div',
+            { class: 'calidades', role: 'radiogroup', 'aria-label': 'Dificultad' },
+            ...(['media', 'dificil'] as const).map((d) =>
+                el(
+                    'button',
+                    {
+                        role: 'radio',
+                        'aria-checked': String(d === difficulty),
+                        ...(d === difficulty ? { 'data-focus': '' } : {}),
+                        onclick: () => this.ranking(back, d)
+                    },
+                    LEVEL[d].name
+                )
+            )
+        );
+        let sure = false;
+        const wipe = el(
+            'button',
+            {
+                class: 'suave',
+                onclick: () => {
+                    if (!sure) {
+                        sure = true;
+                        wipe.textContent = 'Borrar los tiempos de las dos dificultades. ¿Seguro?';
+                        return;
+                    }
+                    this.on.clearRanking();
+                    this.ranking(back, difficulty);
+                }
+            },
+            'Borrar tiempos'
+        );
+        this.page(
+            'tiempos',
+            'Mejores tiempos',
+            back,
+            damaged &&
+                el('p', { class: 'aviso-fijo', role: 'alert' }, 'La tabla anterior estaba dañada. Guardamos una copia y empezamos otra.'),
+            levels,
+            out.length > 0 &&
+                table(
+                    'Salieron caminando',
+                    out.map((e, i) => row(e, `${i + 1}.º`))
+                ),
+            !out.length && el('p', {}, 'Todavía no salió nadie caminando.'),
+            stayed.length > 0 &&
+                table(
+                    'Se quedaron',
+                    stayed.map((e) => row(e, '—'))
+                ),
+            el('p', { class: 'nota' }, 'El mejor tiempo de cada nombre, solo en este navegador.'),
+            entries.length > 0 && wipe
+        );
     }
 
     private controls(s: MenuState) {
@@ -531,7 +613,7 @@ export class Screens {
         paint();
     }
 
-    end(g: R.Game) {
+    end(g: R.Game, result: Result) {
         this.show(
             'final-menu',
             el(
@@ -539,10 +621,12 @@ export class Screens {
                 { class: 'final-menu', 'aria-label': 'Fin de la noche' },
                 el('p', {}, `Estuviste ${time(g.time)} adentro. Noche ${g.night}, dificultad ${LEVEL[g.difficulty].name.toLowerCase()}.`),
                 el('p', {}, learnedLine(g)),
+                el('p', { class: 'puesto' }, placeLine(g, result)),
                 el(
                     'nav',
                     {},
                     el('button', { class: 'principal', 'data-focus': '', onclick: () => this.on.newGame(null) }, 'Volver a subir al auto'),
+                    el('button', { onclick: () => this.ranking(() => this.end(g, result), g.difficulty) }, 'Mejores tiempos'),
                     el('button', { onclick: () => this.on.menu() }, 'Volver al menú')
                 )
             )
@@ -570,6 +654,15 @@ const LEVEL: Record<Difficulty, { name: string; about: string }> = {
         about: 'El guardia escribió menos de lo que hace falta. Un error apaga el generador, nadie te orienta y el bosque aprende más rápido.'
     }
 };
+function placeLine(g: R.Game, { place, before }: Result): string {
+    const level = LEVEL[g.difficulty].name.toLowerCase();
+    if (R.nameLearned(g))
+        return before === null
+            ? 'Te quedaste: figurás en la tabla, sin puesto.'
+            : `Te quedaste. Sigue en pie tu tiempo de ${time(before)}.`;
+    if (place === null) return `Tu mejor tiempo en ${level} sigue siendo ${time(before ?? 0)}.`;
+    return `${before === null ? 'Quedaste' : 'Es tu mejor tiempo. Quedaste'} en el ${place}.º puesto de ${level}.`;
+}
 function learnedLine(g: R.Game): string {
     const n = R.letters(g);
     if (R.nameLearned(g)) return 'El bosque aprendió tu nombre.';

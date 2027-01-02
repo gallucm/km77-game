@@ -4,6 +4,7 @@ import { Assets } from './render/assets.ts';
 import type { Quality } from './render/quality.ts';
 import { View, createRenderer, type Pose } from './render/view.ts';
 import * as R from './rules/game.ts';
+import * as K from './rules/ranking.ts';
 import { newNight } from './rules/rng.ts';
 import * as S from './rules/save.ts';
 import { breathe, fresh } from './rules/stamina.ts';
@@ -23,6 +24,7 @@ const { store, lasting } = openStore();
 const settings = loadSettings(store);
 const sound = new Sound();
 const assets = new Assets();
+let ranking = K.loadRanking(store);
 
 type Mode = 'menu' | 'intro' | 'juego' | 'pantalla' | 'final';
 let mode: Mode = 'menu';
@@ -136,6 +138,11 @@ const screens = new Screens($('pantalla'), {
         }
     },
     menu: () => showMenu(),
+    ranking: () => ranking,
+    clearRanking() {
+        K.clearRanking(store);
+        ranking = { entries: [], damaged: false };
+    },
     suggestDone() {
         suggest = null;
         showMenu();
@@ -440,6 +447,11 @@ async function finish() {
     S.clear(store);
     const stays = R.nameLearned(g);
     S.rememberExit(store, hour, stays ? g.name : null);
+    // Se anota al cruzar, por si alguien cierra durante el final. Se relee antes: puede haber otra pestaña abierta.
+    const saved = K.loadRanking(store);
+    const { entries, result } = K.record(saved.entries, K.entryOf(g));
+    ranking = { entries, damaged: ranking.damaged || saved.damaged };
+    K.saveRanking(store, entries);
     veil.classList.add('puesto');
     sound.drone(7);
     await new Promise((r) => setTimeout(r, 1900));
@@ -447,7 +459,7 @@ async function finish() {
     const root = $('pantalla');
     await playEnding(root, sound, T.logLines(g), T.exitLine(hour), stays ? T.stayed(g.name) : null);
     const book = root.firstElementChild;
-    screens.end(g);
+    screens.end(g, result);
     if (book) root.prepend(book);
     game = null;
 }

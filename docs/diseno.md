@@ -52,6 +52,15 @@ Media es el juego de siempre, con el bosque lento. La misma noche esconde lo mis
 - Una clave equivocada ahoga el generador. Hay que volver al cobertizo a arrancarlo.
 - El farol que ayuda no titila.
 
+## Ranking
+
+Tabla local, en el navegador, con una lista por dificultad. Cada nombre ocupa un lugar, con su mejor tiempo y la noche en que lo hizo.
+
+- Tienen puesto quienes salieron caminando.
+- Si el bosque completó el nombre, figura en «Se quedaron», sin puesto. Sale de ahí al salir caminando.
+- Quedarse no borra un tiempo ya logrado.
+- La pausa no cuenta. Leer, sí.
+
 ## Tensión
 
 No hay enemigo ni forma de quedar trabado.

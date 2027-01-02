@@ -815,6 +815,34 @@ button.posta:hover:not(:disabled) {
     }
 }
 
+.tiempos {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+.tiempos caption {
+    text-align: left;
+    font:
+        600 1.25rem 'Barlow Condensed',
+        sans-serif;
+    padding-bottom: 0.3rem;
+}
+.tiempos :is(th, td) {
+    padding: 0.35rem 0.6rem 0.35rem 0;
+    text-align: left;
+    font-weight: 400;
+    border-bottom: 1px solid var(--borde);
+}
+.tiempos thead th {
+    color: var(--tenue);
+    font-size: 0.88rem;
+}
+.tiempos .propio :is(th, td) {
+    color: var(--ambar);
+    font-weight: 500;
+}
+
 /* Final */
 .cierre {
     display: grid;
