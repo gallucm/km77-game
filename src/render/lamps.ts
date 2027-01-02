@@ -48,6 +48,9 @@ export class LampRig {
     hint: string | null = null;
     calm = false;
     private pulseTime = -1;
+    /** Faroles que todavía no estallaron, mientras dura el estallido de la llegada. */
+    private readonly waiting = new Set<string>();
+    private dark = false;
 
     constructor(
         private readonly scene: Scene,
@@ -144,6 +147,23 @@ export class LampRig {
         });
     }
 
+    private glintLook: SpriteMaterial | null = null;
+    /** Un destello chico para lo que hay que encontrar en el pasto. */
+    glint(): Sprite {
+        this.glintLook ??= new SpriteMaterial({
+            map: this.glow,
+            color: 0xffb765,
+            blending: AdditiveBlending,
+            depthWrite: false,
+            transparent: true,
+            opacity: 0.4
+        });
+        const s = new Sprite(this.glintLook);
+        s.scale.setScalar(0.3);
+        s.position.y = 0.05;
+        return s;
+    }
+
     /** Una luz que se mueve, como las del auto. */
     addMoving(id: string, color: number, power: number, range: number): Live {
         const l: Live = {
@@ -162,10 +182,33 @@ export class LampRig {
         return l;
     }
 
-    set(power: boolean, out: readonly string[], instant: boolean) {
+    /** Los faroles que pueden estallar, del portón hacia el fondo. El de la cabaña, al final. */
+    static readonly fuses: readonly Lamp[] = LAMPS.filter((l) => !l.electric && l.kind !== 'luna').sort(
+        (a, b) => Number(a.zone === 'cabana') - Number(b.zone === 'cabana') || b.p[2] - a.p[2]
+    );
+    /** Deja todos listos para estallar de a uno. */
+    arm() {
+        for (const l of LampRig.fuses) this.waiting.add(l.id);
+    }
+    /** Un golpe de luz y nunca más. Con destellos reducidos, solo se apaga. */
+    burst(id: string) {
+        this.waiting.delete(id);
+        const l = this.live.find((x) => x.lamp.id === id);
+        if (!l) return;
+        l.level = this.calm ? Math.min(l.level, 0.6) : 4.5;
+        l.goal = 0;
+    }
+    /** Parte de los faroles que ya no está, de 0 a 1. */
+    get gone(): number {
+        return this.dark ? 1 - this.waiting.size / LampRig.fuses.length : 0;
+    }
+
+    set(power: boolean, out: readonly string[], instant: boolean, dark = false) {
+        this.dark = dark;
         for (const l of this.live) {
             if (l.lamp.electric) l.goal = power ? 1 : 0;
-            else if (l.lamp.dies) l.goal = out.includes(l.lamp.id) ? 0 : 1;
+            else if (dark && l.lamp.kind !== 'luna') l.goal = this.waiting.has(l.lamp.id) ? 1 : 0;
+            else if (l.lamp.kind !== 'luna') l.goal = out.includes(l.lamp.id) ? 0 : 1;
             if (instant) l.level = l.goal;
         }
     }
@@ -198,7 +241,8 @@ export class LampRig {
         if (this.pulseTime >= 0 && (this.pulseTime += dt) > 2.4) this.pulseTime = -1;
         const score = new Map<Live, number>();
         for (const l of this.live) {
-            const speed = l.lamp.electric ? 5 : 2.2;
+            // Un estallido dura un parpadeo.
+            const speed = l.level > 1 ? 16 : l.lamp.electric ? 5 : 2.2;
             // Un farol apagado que sirve de ayuda vuelve a prender bajito.
             const goal = this.hint === l.lamp.id ? Math.max(0.6, l.goal) : l.goal;
             l.level += Math.max(-dt * speed, Math.min(dt * speed, goal - l.level));
@@ -277,6 +321,7 @@ export class LampRig {
     }
     dispose() {
         this.glow.dispose();
+        this.glintLook?.dispose();
         for (const l of this.live) {
             l.glass?.dispose();
             l.sprite?.material.dispose();

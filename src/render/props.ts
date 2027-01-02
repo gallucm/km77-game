@@ -152,6 +152,23 @@ export class Props {
         return out;
     }
 
+    /** Una pila grande, acostada. */
+    cell(): Group {
+        const out = new Group();
+        const tube = (r: number, len: number, x: number) => at(new CylinderGeometry(r, r, len, 14).rotateZ(Math.PI / 2), x, 0, 0);
+        const glow = (k: number) => ({ emissive: new Color(k, k * 0.62, k * 0.25) });
+        out.add(new Mesh(tube(0.034, 0.075, -0.022), this.mat('pila', 'afuera', { color: 0x1b1d20, roughness: 0.4, ...glow(0.02) })));
+        out.add(
+            new Mesh(
+                merge([tube(0.0345, 0.038, 0.034), tube(0.012, 0.012, 0.058)]),
+                this.mat('pila-cobre', 'afuera', { color: 0xd08a3c, roughness: 0.3, metalness: 0.4, ...glow(0.1) })
+            )
+        );
+        out.scale.setScalar(1.35);
+        out.traverse((o) => (o.castShadow = o.receiveShadow = true));
+        return out;
+    }
+
     /** Farol a querosén. Devuelve el cuerpo y el vidrio, que cambia de brillo. */
     lantern(): { frame: BufferGeometry; glass: BufferGeometry } {
         const p = (...xy: [number, number][]) => xy.map(([x, y]) => new Vector2(x, y));
