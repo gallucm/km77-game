@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { codeOf, drawNight, ITEMS, KEY_SPOTS, SPOTS, areaOf } from '../src/rules/draw.ts';
+import { codeOf, drawNight, ITEMS, KEY_SPOTS, SPOTS, areaOf, type Difficulty } from '../src/rules/draw.ts';
 import * as R from '../src/rules/game.ts';
 import { newNight, parseNight, rngFrom, type Rng } from '../src/rules/rng.ts';
-import { describeRound, guardLine, noteLine, permutations, POSTS, solutions } from '../src/rules/round.ts';
+import { describeHard, describeRound, guardLine, noteLine, permutations, POSTS, solutions } from '../src/rules/round.ts';
 import { parse, serialize } from '../src/rules/save.ts';
 import { logLines } from '../src/rules/texts.ts';
 
@@ -103,8 +103,8 @@ test('se puede cerrar y continuar después de cada acción', () => {
     }
 });
 
-function ready(night = 'ABC234') {
-    const g = R.newGame(night);
+function ready(night = 'ABC234', difficulty: Difficulty = 'media') {
+    const g = R.newGame(night, null, { difficulty });
     for (const d of ['cabana', 'cobertizo', 'sotano'] as const) g.doors.push(d);
     g.taken.push(...ITEMS);
     g.used.push('llave-cobertizo', 'llave-sotano');
@@ -186,4 +186,53 @@ test('el registro se acuerda de la partida anterior', () => {
     assert.equal(logLines(R.newGame('ABC234')).length, 1);
     assert.match(logLines(R.newGame('ABC234', '00:09'))[0]!, /00:09\. Salió caminando/);
     assert.equal(R.clock(22 * 60), '00:09');
+});
+
+test('en difícil la ronda se deduce con cuatro pistas indirectas, y ninguna sobra', () => {
+    const rng = rngFrom('dificil');
+    for (const order of permutations(POSTS)) {
+        for (let i = 0; i < 60; i++) {
+            const rules = describeHard(order, rng);
+            assert.equal(rules.length, 4);
+            assert.deepEqual(solutions(rules), [order]);
+            for (const r of rules) {
+                assert.ok(!['first', 'last', 'next'].includes(r.kind));
+                assert.ok(solutions(rules.filter((x) => x !== r)).length > 1);
+                assert.ok(guardLine(r).length > 10 && noteLine(r).length > 10);
+            }
+        }
+    }
+});
+
+test('la misma noche esconde lo mismo en las dos dificultades', () => {
+    for (const night of nights(200)) {
+        const { rules: a, ...media } = drawNight(night);
+        const { rules: b, ...hard } = drawNight(night, 'dificil');
+        assert.deepEqual(media, hard);
+        assert.notDeepEqual(a, b);
+    }
+});
+
+test('en difícil se llega siempre al final, con claves equivocadas y cerrando en el medio', () => {
+    nights(300).forEach((night, i) => {
+        const rng = rngFrom(`dificil-${i}`);
+        const g = playRandom(R.newGame(night, null, { name: 'ANA', difficulty: 'dificil' }), rng, (now) => {
+            if (rng() < 0.05) R.tryCode(now, '0000');
+            const again = parse(serialize(now));
+            assert.deepEqual(again, now);
+            return now;
+        });
+        assert.ok(g.escaped);
+    });
+});
+
+test('en difícil un error apaga el generador y se vuelve a arrancar', () => {
+    const g = ready('ABC234', 'dificil');
+    R.useItem(g, 'bidon', 'generador');
+    R.useItem(g, 'fusible', 'generador');
+    R.interact(g, 'generador');
+    assert.equal(R.tryCode(g, '0000').effect, 'apagon');
+    assert.equal(R.panelState(g), 'sin-energia');
+    assert.equal(R.interact(g, 'generador').text, 'El generador vuelve a arrancar.');
+    assert.equal(R.tryCode(g, codeOf(g.draw)).effect, 'codigo-bien');
 });

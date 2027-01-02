@@ -8,7 +8,11 @@ export type RoundRule =
     | { kind: 'before'; a: PostId; b: PostId }
     | { kind: 'next'; a: PostId; b: PostId }
     | { kind: 'first'; a: PostId }
-    | { kind: 'last'; a: PostId };
+    | { kind: 'last'; a: PostId }
+    // Estas tres salen solo en difícil: dicen lo que no pasa.
+    | { kind: 'notFirst'; a: PostId }
+    | { kind: 'notLast'; a: PostId }
+    | { kind: 'apart'; a: PostId; b: PostId };
 
 const NAME: Record<PostId, { the: string; of: string; by: string; name: string }> = {
     entrada: { name: 'Entrada', the: 'la Entrada', of: 'de la Entrada', by: 'por la Entrada' },
@@ -30,6 +34,12 @@ export function holds(rule: RoundRule, order: readonly PostId[]): boolean {
             return at === 0;
         case 'last':
             return at === order.length - 1;
+        case 'notFirst':
+            return at > 0;
+        case 'notLast':
+            return at < order.length - 1;
+        case 'apart':
+            return Math.abs(order.indexOf(rule.b) - at) > 1;
     }
 }
 
@@ -67,8 +77,52 @@ export function describeRound(order: readonly PostId[], rng: Rng): RoundRule[] {
             }
         }
     }
-    const rank = { first: 0, before: 1, next: 2, last: 3 };
-    return good[Math.floor(rng() * good.length)]!.sort((x, y) => rank[x.kind] - rank[y.kind]);
+    const rank: Partial<Record<RoundRule['kind'], number>> = { first: 0, before: 1, next: 2, last: 3 };
+    return good[Math.floor(rng() * good.length)]!.sort((x, y) => rank[x.kind]! - rank[y.kind]!);
+}
+
+/** Conjuntos de cuatro reglas indirectas para el orden de POSTS. Se calculan una vez y después se traducen a cada orden. */
+let hardSets: RoundRule[][] | null = null;
+function findHardSets(): RoundRule[][] {
+    const order = POSTS;
+    const all: RoundRule[] = [];
+    for (let i = 0; i < 4; i++) {
+        if (i > 0) all.push({ kind: 'notFirst', a: order[i]! });
+        if (i < 3) all.push({ kind: 'notLast', a: order[i]! });
+        for (let j = i + 1; j < 4; j++) {
+            all.push({ kind: 'before', a: order[i]!, b: order[j]! });
+            if (j > i + 1) all.push({ kind: 'apart', a: order[i]!, b: order[j]! });
+        }
+    }
+    const sets: RoundRule[][] = [];
+    const grow = (from: number, set: RoundRule[]) => {
+        if (set.length < 4) {
+            for (let i = from; i < all.length; i++) grow(i + 1, [...set, all[i]!]);
+            return;
+        }
+        if (new Set(set.map((r) => r.kind)).size < 3 || solutions(set).length !== 1) return;
+        if (set.some((r) => solutions(set.filter((x) => x !== r)).length === 1)) return;
+        sets.push(set);
+    };
+    grow(0, []);
+    return sets;
+}
+
+/**
+ * La ronda en difícil: cuatro reglas que nunca dicen un lugar exacto ni qué posta sigue a cuál.
+ * Las cuatro hacen falta y dan un solo orden.
+ */
+export function describeHard(order: readonly PostId[], rng: Rng): RoundRule[] {
+    hardSets ??= findHardSets();
+    const set = hardSets[Math.floor(rng() * hardSets.length)]!;
+    const to = (p: PostId) => order[POSTS.indexOf(p)]!;
+    const mapped = set.map((r): RoundRule => {
+        if (!('b' in r)) return { ...r, a: to(r.a) };
+        // «Lejos de» vale en los dos sentidos: se mezcla para no delatar el orden.
+        const [a, b] = r.kind === 'apart' && rng() < 0.5 ? [r.b, r.a] : [r.a, r.b];
+        return { ...r, a: to(a), b: to(b) };
+    });
+    return shuffle(rng, mapped);
 }
 
 export function newRound(rng: Rng): { order: PostId[]; rules: RoundRule[] } {
@@ -90,6 +144,12 @@ export function guardLine(rule: RoundRule): string {
         }
         case 'last':
             return `${upper(a.the)} queda para el final.`;
+        case 'notFirst':
+            return `Nunca arranco ${a.by}.`;
+        case 'notLast':
+            return `Nunca termino ${rule.a === 'agua' ? 'en el Agua' : `en ${a.the}`}.`;
+        case 'apart':
+            return `Entre ${a.the} y ${NAME[rule.b].the} siempre paso por otra posta.`;
     }
 }
 
@@ -105,5 +165,11 @@ export function noteLine(rule: RoundRule): string {
             return `Enseguida después ${a.of} viene ${NAME[rule.b].the}.`;
         case 'last':
             return `${upper(a.the)} es la última.`;
+        case 'notFirst':
+            return `${upper(a.the)} no es la primera.`;
+        case 'notLast':
+            return `${upper(a.the)} no es la última.`;
+        case 'apart':
+            return `${upper(a.the)} y ${NAME[rule.b].the} no van seguidas.`;
     }
 }

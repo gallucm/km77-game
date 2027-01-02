@@ -1,5 +1,6 @@
 // Guardado local. Nunca pisa en silencio una partida que no entiende.
-import { ITEMS, drawNight } from './draw.ts';
+import { DIFFICULTIES, ITEMS, drawNight, type Difficulty } from './draw.ts';
+import { isName } from './forest.ts';
 import { newGame, type Game } from './game.ts';
 import { parseNight } from './rng.ts';
 import { POSTS } from './round.ts';
@@ -7,6 +8,8 @@ import { POSTS } from './round.ts';
 export const SAVE_KEY = 'km17.partida';
 export const BACKUP_KEY = 'km17.partida.copia';
 export const LAST_KEY = 'km17.ultima-salida';
+/** Nombre que el bosque aprendió, si la última partida terminó así. */
+export const LAST_NAME_KEY = 'km17.ultimo-nombre';
 export const SAVE_VERSION = 1;
 
 export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -38,6 +41,12 @@ export function parse(text: string): Game | 'danada' | 'mas-nueva' {
     const night = typeof game.night === 'string' ? parseNight(game.night) : null;
     if (!night) return 'danada';
     if (BOOLS.some((k) => typeof game[k] !== 'boolean')) return 'danada';
+    // Las partidas de antes de estas reglas no traen nombre ni dificultad: siguen en media.
+    if (game.difficulty !== undefined && !DIFFICULTIES.includes(game.difficulty as Difficulty)) return 'danada';
+    const difficulty = (game.difficulty as Difficulty | undefined) ?? 'media';
+    if (game.name !== undefined && !isName(game.name)) return 'danada';
+    if (game.lastName !== undefined && game.lastName !== null && !isName(game.lastName)) return 'danada';
+    if (game.known !== undefined && !(typeof game.known === 'number' && game.known >= 0 && game.known <= 1)) return 'danada';
     for (const k of LISTS) {
         const list = game[k];
         if (!Array.isArray(list) || list.some((x) => typeof x !== 'string')) return 'danada';
@@ -49,7 +58,7 @@ export function parse(text: string): Game | 'danada' | 'mas-nueva' {
     }
     if (game.lastExit !== null && !/^\d\d:\d\d$/.test(String(game.lastExit))) return 'danada';
     if (!CHECKPOINTS.includes(game.checkpoint as string)) return 'danada';
-    const g = { ...newGame(night), ...game, night, draw: drawNight(night) } as Game;
+    const g = { ...newGame(night), ...game, night, difficulty, draw: drawNight(night, difficulty) } as Game;
     const inList = (list: readonly string[], allowed: readonly string[]) => list.every((x) => allowed.includes(x));
     const has = (item: string) => (g.used as string[]).includes(item);
     const possible =
@@ -115,9 +124,20 @@ export function lastExit(store: Store): string | null {
         return null;
     }
 }
-export function rememberExit(store: Store, time: string): void {
+/** El nombre que quedó en el registro la última vez, o null si se salió caminando. */
+export function lastName(store: Store): string | null {
+    try {
+        const text = store.getItem(LAST_NAME_KEY);
+        return isName(text) ? text : null;
+    } catch {
+        return null;
+    }
+}
+export function rememberExit(store: Store, time: string, learned: string | null = null): void {
     try {
         store.setItem(LAST_KEY, time);
+        if (learned) store.setItem(LAST_NAME_KEY, learned);
+        else store.removeItem(LAST_NAME_KEY);
     } catch {
         // El registro no se va a acordar; la partida termina igual.
     }

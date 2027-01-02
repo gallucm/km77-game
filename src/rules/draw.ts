@@ -1,6 +1,6 @@
 // El sorteo de cada partida: cifras, ronda y escondites.
 import { pick, rngFrom, shuffle } from './rng.ts';
-import { newRound, POSTS, type PostId, type RoundRule } from './round.ts';
+import { describeHard, newRound, POSTS, type PostId, type RoundRule } from './round.ts';
 
 export const KEY_SPOTS = ['casa-1', 'casa-2', 'casa-3', 'casa-4', 'casa-5', 'casa-6', 'afuera-1', 'afuera-2'] as const;
 export type KeySpotId = (typeof KEY_SPOTS)[number];
@@ -16,6 +16,9 @@ export type KeyId = 'llave-cobertizo' | 'llave-sotano';
 export type ItemId = HiddenId | KeyId;
 export const ITEMS: readonly ItemId[] = ['llave-cobertizo', 'llave-sotano', 'fusible', 'bidon', 'manivela'];
 
+export const DIFFICULTIES = ['media', 'dificil'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
 export interface Draw {
     digits: Record<PostId, number>;
     order: PostId[];
@@ -26,7 +29,8 @@ export interface Draw {
     mixed: PostId[];
 }
 
-export function drawNight(night: string): Draw {
+/** La misma noche esconde lo mismo en las dos dificultades: en difícil cambia cómo se describe la ronda. */
+export function drawNight(night: string, difficulty: Difficulty = 'media'): Draw {
     const rng = rngFrom(night);
     const n = shuffle(rng, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     const { order, rules } = newRound(rng);
@@ -39,7 +43,7 @@ export function drawNight(night: string): Draw {
     return {
         digits: { entrada: n[0]!, luz: n[1]!, maquina: n[2]!, agua: n[3]! },
         order,
-        rules,
+        rules: difficulty === 'dificil' ? describeHard(order, rngFrom(`${night}-dificil`)) : rules,
         keys: { 'llave-cobertizo': keys[0]!, 'llave-sotano': keys[1]! },
         hidden: { fusible: spot(0), bidon: spot(1), manivela: spot(2) },
         mixed

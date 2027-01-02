@@ -1,5 +1,6 @@
 // Las reglas de la partida. No conoce la imagen, el sonido ni la interfaz.
-import { areaOf, codeOf, drawNight, type Draw, type HiddenId, type ItemId } from './draw.ts';
+import { areaOf, codeOf, drawNight, type Difficulty, type Draw, type HiddenId, type ItemId } from './draw.ts';
+import { lettersKnown, NOBODY, PACE } from './forest.ts';
 import type { PostId } from './round.ts';
 import * as T from './texts.ts';
 
@@ -9,7 +10,7 @@ export type DocId = PlateId | PaperId | 'lamina' | 'cartel';
 export type DoorId = 'cabana' | 'cobertizo' | 'sotano';
 export type TargetId = DocId | ItemId | 'panel' | 'seguro' | 'generador' | 'puerta-cabana' | 'puerta-cobertizo' | 'puerta-sotano';
 export type CheckpointId = 'porton' | 'cabana' | 'cobertizo' | 'sotano' | 'patio';
-export type EventId = 'auto' | 'regreso';
+export type EventId = 'auto' | 'regreso' | 'apagon';
 export type LampId = string;
 
 export const PLATES: readonly PlateId[] = ['placa-entrada', 'placa-luz', 'placa-maquina', 'placa-agua'];
@@ -20,6 +21,11 @@ export const PANEL_REST = 6;
 
 export interface Game {
     night: string;
+    difficulty: Difficulty;
+    /** Cómo se llama quien juega. Lo escribe el bosque. */
+    name: string;
+    /** Cuánto sabe el bosque de ese nombre, de 0 a 1. */
+    known: number;
     draw: Draw;
     taken: ItemId[];
     used: ItemId[];
@@ -39,6 +45,8 @@ export interface Game {
     notepad: PostId[];
     /** Hora de salida de la partida anterior, si hubo. */
     lastExit: string | null;
+    /** Nombre que el bosque aprendió en la partida anterior, si lo completó. */
+    lastName: string | null;
     time: number;
     lastAdvance: number;
     panelRest: number;
@@ -59,6 +67,7 @@ export type Effect =
     | 'traba'
     | 'codigo-bien'
     | 'codigo-mal'
+    | 'apagon'
     | 'papel';
 
 export interface Outcome {
@@ -76,10 +85,19 @@ export interface Outcome {
     changed?: true;
 }
 
-export function newGame(night: string, lastExit: string | null = null): Game {
-    const draw = drawNight(night);
+export interface Who {
+    name?: string;
+    difficulty?: Difficulty;
+    lastName?: string | null;
+}
+export function newGame(night: string, lastExit: string | null = null, who: Who = {}): Game {
+    const { name = NOBODY, difficulty = 'media', lastName = null } = who;
+    const draw = drawNight(night, difficulty);
     return {
         night,
+        difficulty,
+        name,
+        known: 0,
         draw,
         taken: [],
         used: [],
@@ -96,6 +114,7 @@ export function newGame(night: string, lastExit: string | null = null): Game {
         lampsOut: [],
         notepad: [...draw.mixed],
         lastExit,
+        lastName,
         time: 0,
         lastAdvance: 0,
         panelRest: 0,
@@ -104,6 +123,14 @@ export function newGame(night: string, lastExit: string | null = null): Game {
 }
 
 export const gateOpen = (g: Game) => g.power && g.lockFree && g.codeOk;
+/** Letras del nombre que ya están en los vidrios. */
+export const letters = (g: Game) => lettersKnown(g.name, g.known);
+/** El bosque lo sabe entero: cruzar el portón lleva al otro final. */
+export const nameLearned = (g: Game) => letters(g) === g.name.length;
+function learn(g: Game, amount: number): void {
+    // Con el portón abierto ya no aprende más.
+    if (!gateOpen(g)) g.known = Math.min(1, g.known + amount);
+}
 export const bag = (g: Game) => g.taken.filter((i) => !g.used.includes(i));
 export const hasSeen = (g: Game, id: TargetId) => g.seen.includes(id);
 
@@ -240,7 +267,7 @@ function startGenerator(g: Game): Outcome {
         g.power = true;
         g.seen.includes('generador') || g.seen.push('generador');
         advance(g, 'cobertizo');
-        return openedNow(g, { text: T.POWER_ON, effect: 'arranque', changed: true });
+        return openedNow(g, { text: g.events.includes('apagon') ? T.POWER_BACK : T.POWER_ON, effect: 'arranque', changed: true });
     }
     const text = !g.fuse && !g.fuel ? T.NO_START_BOTH : g.fuse ? T.NO_START_FUEL : T.NO_START_FUSE;
     return { ...locked(g, 'generador', text), effect: 'no-arranca' };
@@ -294,6 +321,13 @@ export function panelState(g: Game): PanelState {
 export function tryCode(g: Game, code: string): Outcome {
     if (panelState(g) !== 'pide' || !/^\d{4}$/.test(code)) return {};
     if (code !== codeOf(g.draw)) {
+        learn(g, PACE[g.difficulty].mistake);
+        if (g.difficulty === 'dificil') {
+            // El error ahoga el generador: hay que volver a arrancarlo.
+            g.power = false;
+            once(g, 'apagon');
+            return { text: T.CODE_BAD_STALL, effect: 'apagon', changed: true };
+        }
         g.panelRest = PANEL_REST;
         return { text: T.CODE_BAD, effect: 'codigo-mal', changed: true };
     }
@@ -315,6 +349,7 @@ export const notepadReady = (g: Game) =>
 export function tick(g: Game, dt: number): void {
     if (g.escaped) return;
     g.time += dt;
+    learn(g, dt / PACE[g.difficulty].seconds);
     g.panelRest = Math.max(0, g.panelRest - dt);
 }
 
