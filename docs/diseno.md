@@ -78,13 +78,14 @@ La hora del final es 23:47 más lo que duró la partida. El registro de la parti
 
 ## Sonido
 
-Todo se genera por código. Orden de volumen, de menor a mayor: interiores, viento, pasos, acciones, avisos y golpes.
+Son grabaciones reales, mezcladas con `scripts/sonidos.py`. Nada se sintetiza: los tonos y golpes metálicos de la primera versión se sacaron porque sonaban artificiales. Orden de volumen, de menor a mayor: interiores, viento, pasos, acciones, avisos y golpes.
 
-- **Ambiente por lugar.** Afuera, viento y roce de pinos en las ráfagas; cabaña y cobertizo, viento apagado y madera o chapa que se acomoda; sótano, gotas. Cada tanto, un búho o una rama. No son pistas.
+- **Ambiente por lugar.** Afuera, viento y grillos; cabaña y cobertizo, viento apagado y madera que se acomoda; sótano, gotas. Cada tanto, un búho, hojas o una rama. No son pistas.
 - **Eco por lugar.** Bosque, madera y piedra. En Baja es corto y de un canal; en Media y Alta, largo y estéreo.
-- **El bosque que aprende.** Cuanto más sabe del nombre, menos insectos, ramas más cerca y una nota grave que crece. El búho se calla en la mitad.
+- **El bosque que aprende.** Cuanto más sabe del nombre, menos grillos y más cerca las hojas y las ramas. El búho se calla en la mitad.
 - **Paredes.** Lo que suena en otro ambiente llega apagado. El dedo en el vidrio y el generador que se ahoga se oyen desde cualquier lado, porque avisan algo.
-- **Corriente.** El panel del portón zumba y el motor tiembla apenas en la cabaña.
+- **Portón.** Al bajar, el roce crece hasta el golpe contra el piso, rebota y queda trabado. Al subir, se destraba, corre y frena arriba.
+- **Corriente.** El motor se oye desde afuera y tiembla apenas en la cabaña.
 - **Pasos.** Pasto, tierra, madera y piedra.
 
 ## Calidades
