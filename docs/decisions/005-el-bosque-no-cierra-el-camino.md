@@ -1,6 +1,6 @@
 # ADR-005: el bosque cambia el final, no corta la partida
 
-Estado: propuesta, en prueba. Fecha: 2/1/2027.
+Estado: aceptada. Fecha: 2/1/2027.
 
 La intro promete que el bosque puede aprender tu nombre y no pasaba nada. Faltaba además un costo para probar claves al azar.
 
