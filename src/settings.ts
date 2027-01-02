@@ -1,4 +1,6 @@
 import type { Quality } from './render/quality.ts';
+import { DIFFICULTIES, type Difficulty } from './rules/draw.ts';
+import { isName } from './rules/forest.ts';
 import type { Store } from './rules/save.ts';
 
 export interface Settings {
@@ -14,6 +16,9 @@ export interface Settings {
     captions: boolean;
     calm: boolean;
     help: boolean;
+    /** Lo último que se eligió al empezar una noche. */
+    name: string;
+    difficulty: Difficulty;
 }
 export const DEFAULTS: Settings = {
     quality: 'baja',
@@ -26,7 +31,9 @@ export const DEFAULTS: Settings = {
     text: 1,
     captions: true,
     calm: false,
-    help: true
+    help: true,
+    name: '',
+    difficulty: 'media'
 };
 const KEY = 'km17.ajustes';
 
@@ -38,6 +45,8 @@ export function loadSettings(store: Store): Settings {
             if (typeof raw[k] === typeof DEFAULTS[k]) (s as Record<string, unknown>)[k] = raw[k];
         }
         if (!['baja', 'media', 'alta'].includes(s.quality)) s.quality = 'baja';
+        if (!DIFFICULTIES.includes(s.difficulty)) s.difficulty = 'media';
+        if (!isName(s.name)) s.name = '';
     } catch {
         // Ajustes ilegibles: se usan los de fábrica.
     }

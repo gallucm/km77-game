@@ -1,5 +1,6 @@
 // Pantallas sobre el juego: menú, lectura, mochila, panel, ajustes y final.
-import { ITEMS, type ItemId } from '../rules/draw.ts';
+import { ITEMS, type Difficulty, type ItemId } from '../rules/draw.ts';
+import { cleanName, NAME_MAX } from '../rules/forest.ts';
 import * as R from '../rules/game.ts';
 import { NIGHT_LENGTH, parseNight } from '../rules/rng.ts';
 import { noteLine, postName, type PostId } from '../rules/round.ts';
@@ -23,6 +24,7 @@ export interface MenuState {
 }
 export interface Handlers {
     play(): void;
+    /** `night` en null sortea una. Nombre y dificultad salen de los ajustes. */
     newGame(night: string | null): void;
     settings(change: Partial<Settings>): void;
     close(): void;
@@ -95,9 +97,8 @@ export class Screens {
                 el(
                     'nav',
                     {},
-                    el('button', { class: 'principal', 'data-focus': '', onclick: () => this.on.play() }, main),
+                    el('button', { class: 'principal', 'data-focus': '', onclick: () => (g ? this.on.play() : this.confirmNew(s)) }, main),
                     g && el('button', { onclick: () => this.confirmNew(s) }, 'Nueva noche'),
-                    !g && el('button', { onclick: () => this.confirmNew(s) }, 'Jugar una noche compartida'),
                     el('button', { onclick: () => this.controls(s) }, 'Controles'),
                     el('button', { onclick: () => this.settingsPage(s) }, 'Ajustes'),
                     el('button', { onclick: () => this.credits(s) }, 'Créditos')
@@ -131,7 +132,7 @@ export class Screens {
                             'Seguir en Baja'
                         )
                     ),
-                g && el('p', { class: 'menu-pie' }, `Noche ${g.night} · ${time(g.time)}`)
+                g && el('p', { class: 'menu-pie' }, `Noche ${g.night} · ${LEVEL[g.difficulty].name} · ${time(g.time)}`)
             )
         );
     }
@@ -165,12 +166,44 @@ export class Screens {
             'aria-describedby': 'noche-ayuda'
         });
         const error = el('p', { class: 'error', role: 'alert' });
+        const now = this.settingsNow();
+        const name = el('input', {
+            id: 'nombre',
+            value: now.name,
+            maxLength: 40,
+            autocomplete: 'off',
+            spellcheck: false,
+            'data-focus': '',
+            'aria-describedby': 'nombre-ayuda'
+        });
+        let difficulty = now.difficulty;
+        const about = el('p', { class: 'nota', id: 'nivel-ayuda' }, LEVEL[difficulty].about);
+        const levels = el(
+            'div',
+            { class: 'calidades', role: 'radiogroup', 'aria-label': 'Dificultad', 'aria-describedby': 'nivel-ayuda' },
+            ...(['media', 'dificil'] as const).map((d) =>
+                el(
+                    'button',
+                    {
+                        role: 'radio',
+                        'aria-checked': String(difficulty === d),
+                        onclick: (e: Event) => {
+                            difficulty = d;
+                            about.textContent = LEVEL[d].about;
+                            levels.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b === e.currentTarget)));
+                        }
+                    },
+                    LEVEL[d].name
+                )
+            )
+        );
         const go = () => {
             const night = code.value.trim() ? parseNight(code.value) : null;
             if (code.value.trim() && !night) {
                 error.textContent = `Ese código no es de una noche. Son ${NIGHT_LENGTH} letras y números.`;
                 return;
             }
+            this.on.settings({ name: cleanName(name.value) ?? '', difficulty });
             this.on.newGame(night);
         };
         this.page(
@@ -178,17 +211,22 @@ export class Screens {
             'Nueva noche',
             () => this.menu(s),
             s.game && !s.game.escaped && el('p', {}, 'Se va a perder la partida que tenés empezada.'),
+            el('label', { htmlFor: 'nombre' }, 'Tu nombre'),
+            name,
+            el('p', { class: 'nota', id: 'nombre-ayuda' }, `Opcional, hasta ${NAME_MAX} letras. Queda guardado solo en este navegador.`),
+            el('div', { class: 'ajuste' }, el('span', {}, 'Dificultad'), levels),
+            about,
             el('label', { htmlFor: 'noche' }, 'Código de la noche'),
             code,
             el(
                 'p',
                 { class: 'nota', id: 'noche-ayuda' },
-                'Con el mismo código, dos personas juegan la misma noche y pueden comparar tiempos.'
+                'Con el mismo código y la misma dificultad, dos personas juegan la misma noche y pueden comparar tiempos.'
             ),
             error,
-            el('button', { onclick: go }, 'Empezar')
+            el('button', { onclick: go }, 'Empezar la noche')
         );
-        code.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+        for (const i of [name, code]) i.addEventListener('keydown', (e) => e.key === 'Enter' && go());
     }
 
     private controls(s: MenuState) {
@@ -256,7 +294,7 @@ export class Screens {
             range('text', 'Tamaño del texto', 0.85, 1.5, 0.05),
             check('captions', 'Subtítulos de sonidos'),
             check('calm', 'Reducir destellos'),
-            check('help', 'Un farol titila si te perdés')
+            check('help', 'Un farol titila si te perdés (en media)')
         );
     }
     settingsNow: () => Settings = () => {
@@ -350,9 +388,11 @@ export class Screens {
             el('h3', {}, 'Anotador'),
             el('div', { class: 'postas' }, ...cells),
             redraw && el('p', { class: 'nota' }, 'Elegí dos para cambiarlas de lugar.'),
-            rules
-                ? el('ul', {}, ...g.draw.rules.map((r) => el('li', {}, noteLine(r))))
-                : el('p', {}, 'Falta saber en qué orden se hacía la ronda. El guardia tiene que haberlo anotado.')
+            rules && g.difficulty === 'dificil'
+                ? el('p', {}, 'El orden sale de lo que anotó el guardia en el registro.')
+                : rules
+                  ? el('ul', {}, ...g.draw.rules.map((r) => el('li', {}, noteLine(r))))
+                  : el('p', {}, 'Falta saber en qué orden se hacía la ronda. El guardia tiene que haberlo anotado.')
         );
     }
 
@@ -391,6 +431,18 @@ export class Screens {
                     !items.length && el('p', { class: 'nota' }, 'No llevás nada.')
                 ),
                 !target && this.notepad(g, redraw),
+                !target &&
+                    R.letters(g) > 0 &&
+                    el(
+                        'div',
+                        { class: 'vidrio' },
+                        el('h3', {}, 'En los vidrios de la cabaña'),
+                        el(
+                            'p',
+                            { role: 'img', 'aria-label': `${R.letters(g)} de ${g.name.length} letras: ${g.name.slice(0, R.letters(g))}` },
+                            T.onGlass(g.name, R.letters(g))
+                        )
+                    ),
                 !target &&
                     papers.length > 0 &&
                     el(
@@ -480,7 +532,8 @@ export class Screens {
             el(
                 'section',
                 { class: 'final-menu', 'aria-label': 'Fin de la noche' },
-                el('p', {}, `Estuviste ${time(g.time)} adentro. Noche ${g.night}.`),
+                el('p', {}, `Estuviste ${time(g.time)} adentro. Noche ${g.night}, dificultad ${LEVEL[g.difficulty].name.toLowerCase()}.`),
+                el('p', {}, learnedLine(g)),
                 el(
                     'nav',
                     {},
@@ -505,6 +558,19 @@ export class Screens {
     }
 }
 
+const LEVEL: Record<Difficulty, { name: string; about: string }> = {
+    media: { name: 'Media', about: 'El guardia anotó la ronda con claridad. Un error apaga el panel unos segundos.' },
+    dificil: {
+        name: 'Difícil',
+        about: 'El guardia escribió menos de lo que hace falta. Un error apaga el generador, nadie te orienta y el bosque aprende más rápido.'
+    }
+};
+function learnedLine(g: R.Game): string {
+    const n = R.letters(g);
+    if (R.nameLearned(g)) return 'El bosque aprendió tu nombre.';
+    if (!n) return 'El bosque no llegó a aprender nada de vos.';
+    return `El bosque aprendió ${n === 1 ? 'una letra' : `${n} letras`} de ${g.name.length}.`;
+}
 const label = (q: Quality) => ({ baja: 'Baja', media: 'Media', alta: 'Alta' })[q];
 export function goalNode(goal: ReturnType<typeof R.objective>): HTMLElement {
     return el(

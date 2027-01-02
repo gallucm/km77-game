@@ -418,7 +418,8 @@ nav {
     background: var(--crema);
     color: #15110a;
 }
-input#noche {
+input#noche,
+input#nombre {
     min-height: 44px;
     padding: 0 0.8rem;
     background: #060809;
@@ -761,6 +762,40 @@ button.posta:hover:not(:disabled) {
 @keyframes chorrea {
     to {
         clip-path: inset(0);
+    }
+}
+
+/* Lo que escribe el bosque, también en el final */
+.vidrio p {
+    font:
+        1.5rem/1.7 'Rock Salt',
+        cursive;
+    color: #c9d6da;
+}
+.libro .sangre {
+    font:
+        1.5rem/1.7 'Rock Salt',
+        cursive;
+    color: #8a120c;
+}
+.libro .tachada {
+    position: relative;
+    justify-self: start;
+}
+.libro .tachada::after {
+    content: '';
+    position: absolute;
+    left: -0.2rem;
+    right: -0.2rem;
+    top: 54%;
+    height: 3px;
+    background: #8a120c;
+    transform-origin: left;
+    animation: tacha 0.7s ease-in;
+}
+@keyframes tacha {
+    from {
+        transform: scaleX(0);
     }
 }
 

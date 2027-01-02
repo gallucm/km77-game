@@ -47,6 +47,8 @@ let carTime = -1;
 /** Cuenta atrás del golpe al volver al portón, o -1. */
 let knockIn = -1;
 const passed = new Set<string>();
+/** Letras del nombre que ya se escucharon escribir. */
+let written = 0;
 
 // --- Interfaz en juego ------------------------------------------------------
 const cross = el('div', { class: 'mira' });
@@ -292,7 +294,12 @@ async function startNew(night: string | null) {
     sound.pause(false);
     notice = null;
     S.clear(store);
-    game = R.newGame(night ?? newNight(), S.lastExit(store));
+    game = R.newGame(night ?? newNight(), S.lastExit(store), {
+        ...(settings.name ? { name: settings.name } : {}),
+        difficulty: settings.difficulty,
+        lastName: S.lastName(store)
+    });
+    written = 0;
     inRun = true;
     passed.clear();
     knockIn = -1;
@@ -324,7 +331,7 @@ async function play() {
     sound.start();
     sound.pause(false);
     notice = null;
-    if (!game || game.escaped) return startNew(null);
+    if (!game || game.escaped) return showMenu();
     if (!ready) {
         const b = document.querySelector<HTMLButtonElement>('#pantalla .principal');
         if (b) b.disabled = true;
@@ -335,6 +342,7 @@ async function play() {
     }
     if (!inRun) {
         inRun = true;
+        written = R.letters(game);
         place(L.CHECKPOINT[game.checkpoint]);
         enter();
     } else {
@@ -388,6 +396,11 @@ function react(out: R.Outcome, at: R.TargetId) {
         case 'codigo-mal':
             sound.bad();
             break;
+        case 'apagon':
+            sound.bad();
+            sound.stall(GEN);
+            sound.silence(6);
+            break;
     }
     if (out.changed) {
         refresh(false);
@@ -425,13 +438,14 @@ async function finish() {
     const g = game;
     const hour = R.clock(g.time);
     S.clear(store);
-    S.rememberExit(store, hour);
+    const stays = R.nameLearned(g);
+    S.rememberExit(store, hour, stays ? g.name : null);
     veil.classList.add('puesto');
     sound.drone(7);
     await new Promise((r) => setTimeout(r, 1900));
     inRun = false;
     const root = $('pantalla');
-    await playEnding(root, sound, T.logLines(g), T.exitLine(hour));
+    await playEnding(root, sound, T.logLines(g), T.exitLine(hour), stays ? T.stayed(g.name) : null);
     const book = root.firstElementChild;
     screens.end(g);
     if (book) root.prepend(book);
@@ -479,6 +493,27 @@ function drawAir(dt: number) {
         sound.pant(1 - air.level);
         pantAt = 0.75 + air.level;
     }
+}
+
+/** Cada letra nueva se escucha desde la ventana más cercana y queda escrita en todas. */
+function forestWrites() {
+    const g = game!;
+    const now = R.letters(g);
+    if (now <= written) return;
+    const first = written === 0;
+    written = now;
+    const far = (w: L.Window) => Math.hypot(w.p[0] - body.x, w.p[2] - body.z);
+    const near = [...L.WINDOWS].sort((a, b) => far(a) - far(b))[0]!;
+    sound.squeak(near.p);
+    if (R.nameLearned(g)) {
+        sound.silence(12);
+        sound.whisper();
+        sound.drone(8);
+        say(T.NAME_DONE);
+    } else if (first) say(T.LETTER_FIRST);
+    else say(T.LETTER_MORE, true);
+    view!.apply(g, false);
+    persist();
 }
 
 function tension(dt: number) {
@@ -585,6 +620,7 @@ function frame(now: number) {
         const rest = g.panelRest > 0;
         R.tick(g, dt);
         if (rest && g.panelRest === 0 && screens.open === 'panel') screens.panel(g, null);
+        forestWrites();
         tension(dt);
         if (mode === 'juego') {
             move(dt);
@@ -598,7 +634,7 @@ function frame(now: number) {
             saveAt = 0;
             persist();
         }
-        const stuck = settings.help && g.time - g.lastAdvance > 240;
+        const stuck = settings.help && g.difficulty === 'media' && g.time - g.lastAdvance > 240;
         const need = stuck ? R.nextNeed(g) : null;
         view.lamps.hint = need ? L.lampNear(g, need) : null;
         watchSpeed(raw);
