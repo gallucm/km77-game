@@ -218,6 +218,7 @@ kbd {
 #hud > .objetivo {
     position: absolute;
     left: 1.6rem;
+    right: 8rem;
     top: 1.4rem;
     text-shadow:
         0 1px 6px #000,
@@ -943,10 +944,23 @@ button.posta:hover:not(:disabled) {
 }
 
 /* Locura: el nombre que se completa, la pila, el dolor y la derrota. */
-.nombre-bosque {
+/* Arriba a la derecha: el tiempo y, en locura, el nombre a medio escribir. */
+.esquina {
     position: absolute;
     right: 1.6rem;
-    top: 1.2rem;
+    top: 1.4rem;
+    text-align: right;
+}
+.contador {
+    font-size: 1.5rem;
+    font-weight: 500;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    text-shadow:
+        0 1px 6px #000,
+        0 0 2px #000;
+}
+.nombre-bosque {
     font:
         1.15rem/1.7 'Rock Salt',
         cursive;
