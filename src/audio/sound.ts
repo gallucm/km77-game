@@ -23,6 +23,8 @@ export const SOUNDS: readonly string[] = [
     ...['porton-abre', 'porton-cierra', 'puerta', 'candado', 'compuerta', 'fusible', 'nafta', 'arranca', 'no-arranca'],
     ...['manivela', 'trinquete', 'auto', 'recoger', 'papel-1', 'papel-2', 'papel-3', 'linterna', 'tecla', 'clave-bien'],
     ...['clave-mal', 'aire-1', 'aire-2', 'golpe', 'soplo', 'vidrio', 'voces', 'tiza', 'trapo'],
+    ...['quejido-1', 'quejido-2', 'quejido-3', 'arrastre-1', 'arrastre-2', 'arrastre-3', 'estalla-1', 'estalla-2', 'estalla-3'],
+    ...['auto-rapido', 'corazon', 'raices', 'se-lo-llevan'],
     ...Object.values(STEPS).flat()
 ];
 /** Los tramos que se repiten traen 0,2 s de más en cada punta, para que el corte no se oiga. */
@@ -356,6 +358,25 @@ export class Sound {
     pant(k: number) {
         this.play(this.place(null, { gain: 0.08 * k }), ['aire-1', 'aire-2'], { rate: 0.95 + Math.random() * 0.1 });
     }
+    /** Quien juega se queja. `k` de 0 a 1, cuánto duele. */
+    groan(k: number) {
+        this.play(this.place(null, { gain: 0.42 * k }), ['quejido-1', 'quejido-2', 'quejido-3'], { rate: 0.94 + Math.random() * 0.1 });
+    }
+    /** Un brazo que tira del cuerpo por el suelo. */
+    crawl(left: boolean) {
+        this.play(this.place(null, { gain: 0.42, pan: left ? -0.2 : 0.2 }), ['arrastre-1', 'arrastre-2', 'arrastre-3'], {
+            rate: 0.92 + Math.random() * 0.14
+        });
+    }
+    /** Un farol que estalla. Se oye desde cualquier lado. */
+    shatter = (p: V3) =>
+        this.play(this.place(p, { gain: 0.85, ref: 5, roll: 0.9, through: true }), ['estalla-1', 'estalla-2', 'estalla-3'], {
+            rate: 0.9 + Math.random() * 0.2
+        });
+    heart = (k: number) => this.play(this.place(null, { gain: 0.6 * k }), ['corazon']);
+    roots = () => this.play(this.place(null, { gain: 0.6 }), ['raices']);
+    dragAway = () => this.play(this.place(null, { gain: 0.8 }), ['se-lo-llevan']);
+    slam = () => this.play(this.place(null, { gain: 1 }), ['golpe'], { rate: 0.8 });
     /** El suelo cambia la grabación, y cada pie suena de su lado. */
     step(surface: Surface, run: boolean, left = true) {
         const gain = STEP_GAIN[surface] * (run ? 1.4 : 1) * (0.85 + Math.random() * 0.3);
@@ -381,6 +402,7 @@ export class Sound {
     gateOpen = (p: V3) => this.play(this.place(p, { gain: 0.7, ref: 4 }), ['porton-abre']);
     gateClose = (p: V3) => this.play(this.place(p, { gain: 0.9, ref: 4 }), ['porton-cierra']);
     car = (p: V3) => this.play(this.place(p, { gain: 0.9, ref: 4 }), ['auto']);
+    carFast = (p: V3) => this.play(this.place(p, { gain: 1, ref: 5 }), ['auto-rapido']);
     /** El golpe al volver al portón. */
     knock = (p: V3) => {
         this.duck(1.2);
