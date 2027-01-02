@@ -941,3 +941,65 @@ button.posta:hover:not(:disabled) {
 .aire.agotado i {
     background: var(--ambar);
 }
+
+/* Locura: el nombre que se completa, la pila, el dolor y la derrota. */
+.nombre-bosque {
+    position: absolute;
+    right: 1.6rem;
+    top: 1.2rem;
+    font:
+        1.15rem/1.7 'Rock Salt',
+        cursive;
+    color: #d6554b;
+    text-shadow:
+        0 1px 6px #000,
+        0 0 2px #000;
+}
+.con-pantalla .nombre-bosque {
+    visibility: hidden;
+}
+.linterna.floja {
+    color: var(--ambar);
+}
+.pilas {
+    display: inline-flex;
+    gap: 3px;
+    margin-left: 0.55em;
+}
+.pilas i {
+    width: 0.42em;
+    height: 0.95em;
+    border-radius: 1px;
+    background: currentColor;
+}
+.dolor {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: radial-gradient(ellipse at center, transparent 34%, rgb(70 4 2 / 0.5) 78%, rgb(30 0 0 / 0.85));
+}
+#velo.rapido {
+    transition-duration: 0.5s;
+}
+.perdiste {
+    display: grid;
+    place-items: center;
+    min-height: 100%;
+    background: #000;
+}
+.perdiste h1 {
+    font-size: clamp(4rem, 15vw, 11rem);
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: center;
+    color: #c8150d;
+    animation: aparece 1.6s ease-out;
+}
+.derrota {
+    color: #e4574c;
+}
+.tablas {
+    display: grid;
+    gap: 1.2rem;
+}

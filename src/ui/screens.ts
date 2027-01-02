@@ -1,8 +1,8 @@
 // Pantallas sobre el juego: menú, lectura, mochila, panel, ajustes y final.
-import { ITEMS, type Difficulty, type ItemId } from '../rules/draw.ts';
-import { cleanName, NAME_MAX } from '../rules/forest.ts';
+import { DIFFICULTIES, ITEMS, type Difficulty, type ItemId } from '../rules/draw.ts';
+import { CAUGHT_AFTER, cleanName, NAME_MAX } from '../rules/forest.ts';
 import * as R from '../rules/game.ts';
-import { SHOWN, type Row } from '../rules/online.ts';
+import { SHOWN, type Board, type Row } from '../rules/online.ts';
 import { NIGHT_LENGTH, parseNight } from '../rules/rng.ts';
 import { noteLine, postName, type PostId } from '../rules/round.ts';
 import * as T from '../rules/texts.ts';
@@ -38,9 +38,9 @@ export interface Handlers {
     menu(): void;
     suggestDone(): void;
     /** La tabla online, o null si no se pudo leer. */
-    top(difficulty: Difficulty): Promise<Row[] | null>;
-    /** Lo que publicó este navegador en esa dificultad. */
-    own(difficulty: Difficulty): Row | null;
+    top(difficulty: Difficulty, fresh?: boolean): Promise<Board | null>;
+    /** Lo que publicó este navegador en esa dificultad. `lost` pide la derrota. */
+    own(difficulty: Difficulty, lost?: boolean): Row | null;
 }
 
 export class Screens {
@@ -189,7 +189,7 @@ export class Screens {
         const levels = el(
             'div',
             { class: 'calidades', role: 'radiogroup', 'aria-label': 'Dificultad', 'aria-describedby': 'nivel-ayuda' },
-            ...(['media', 'dificil'] as const).map((d) =>
+            ...DIFFICULTIES.map((d) =>
                 el(
                     'button',
                     {
@@ -223,7 +223,11 @@ export class Screens {
             name,
             el('p', { class: 'nota', id: 'nombre-ayuda' }, `Opcional, hasta ${NAME_MAX} letras. Puede ser un apodo.`),
             el('div', { class: 'ajuste' }, el('label', { htmlFor: 'publicar' }, 'Publicar mi tiempo en el ranking online'), publish),
-            el('p', { class: 'nota' }, 'Si salís, cualquiera puede ver tu nombre, tu tiempo y la noche. Sin nombre no se publica.'),
+            el(
+                'p',
+                { class: 'nota' },
+                'Cualquiera puede ver tu nombre, tu tiempo y la noche si salís, o si perdés en locura. Sin nombre no se publica.'
+            ),
             el('div', { class: 'ajuste' }, el('span', {}, 'Dificultad'), levels),
             about,
             el('button', { class: 'principal', onclick: go }, 'Empezar la noche'),
@@ -245,23 +249,22 @@ export class Screens {
     }
 
     /** La tabla de todos. Resalta lo que publicó este navegador. */
-    private ranking(back: () => void, difficulty: Difficulty) {
-        const mine = this.on.own(difficulty);
+    private ranking(back: () => void, difficulty: Difficulty, after?: { game: R.Game; sent: Promise<Sent | null> | null }) {
         // Dos personas pueden llamarse igual: no alcanza con mirar el nombre.
-        const own = (r: Row) => r.name === mine?.name && r.night === mine.night && r.time === mine.time;
-        const row = (r: Row, i: number) =>
+        const own = (r: Row, mine: Row | null) => r.name === mine?.name && r.night === mine.night && r.time === mine.time;
+        const row = (r: Row, i: number, mine: Row | null, lost: boolean) =>
             el(
                 'tr',
-                own(r) ? { class: 'propio' } : {},
+                own(r, mine) ? { class: 'propio' } : {},
                 el('td', {}, `${i + 1}.º`),
                 el('th', { scope: 'row' }, r.name),
-                el('td', {}, time(r.time)),
+                el('td', {}, lost ? `Perdió en ${time(r.time)}` : time(r.time)),
                 el('td', {}, r.night)
             );
         const levels = el(
             'div',
             { class: 'calidades', role: 'radiogroup', 'aria-label': 'Dificultad' },
-            ...(['media', 'dificil'] as const).map((d) =>
+            ...DIFFICULTIES.map((d) =>
                 el(
                     'button',
                     {
@@ -274,31 +277,73 @@ export class Screens {
                 )
             )
         );
-        const box = el('div', { role: 'status' }, el('p', {}, 'Buscando los tiempos…'));
-        this.page('tiempos', 'Mejores tiempos', back, levels, box);
-        void this.on.top(difficulty).then((rows) => {
-            if (!rows) {
-                box.replaceChildren(
-                    el('p', {}, 'No se pudo leer el ranking.'),
-                    el('button', { class: 'suave', onclick: () => this.ranking(back, difficulty) }, 'Reintentar')
-                );
-                return;
-            }
-            if (!rows.length) {
-                box.replaceChildren(el('p', {}, 'Todavía no publicó nadie en esta dificultad.'));
-                return;
-            }
-            box.replaceChildren(
-                el(
-                    'table',
-                    { class: 'tiempos' },
-                    el('caption', {}, 'Salieron caminando'),
-                    el('thead', {}, el('tr', {}, ...['Puesto', 'Nombre', 'Tiempo', 'Noche'].map((h) => el('th', { scope: 'col' }, h)))),
-                    el('tbody', {}, ...rows.map(row))
-                ),
-                el('p', { class: 'nota' }, `Los ${SHOWN} mejores, con el mejor tiempo de cada persona.`)
+        const table = (title: string, rows: Row[], lost: boolean) => {
+            const mine = this.on.own(difficulty, lost);
+            return el(
+                'table',
+                { class: `tiempos ${lost ? 'derrotas' : ''}` },
+                el('caption', {}, title),
+                el('thead', {}, el('tr', {}, ...['Puesto', 'Nombre', 'Tiempo', 'Noche'].map((h) => el('th', { scope: 'col' }, h)))),
+                el('tbody', {}, ...rows.map((r, i) => row(r, i, mine, lost)))
             );
-        });
+        };
+        const box = el('div', { role: 'status', class: 'tablas' }, el('p', {}, 'Buscando los tiempos…'));
+        if (after) {
+            const line = el(
+                'p',
+                { class: 'puesto', role: 'status' },
+                after.sent ? 'Publicando tu partida…' : 'Esta partida no se publicó en el ranking.'
+            );
+            void after.sent?.then((s) => (line.textContent = lostLine(s)));
+            this.show(
+                'tiempos',
+                el(
+                    'section',
+                    { class: 'hoja-menu', 'aria-label': 'Ranking' },
+                    el('h2', { class: 'derrota' }, `Perdiste en ${time(after.game.time)}`),
+                    el(
+                        'p',
+                        {},
+                        `El bosque aprendió tu nombre y te atrapó. Noche ${after.game.night}, dificultad ${LEVEL[difficulty].name.toLowerCase()}.`
+                    ),
+                    line,
+                    box,
+                    el(
+                        'nav',
+                        {},
+                        el(
+                            'button',
+                            { class: 'principal', 'data-focus': '', onclick: () => this.on.newGame(null) },
+                            'Volver a subir al auto'
+                        ),
+                        el('button', { onclick: back, 'data-back': '' }, 'Volver al menú')
+                    )
+                )
+            );
+        } else this.page('tiempos', 'Mejores tiempos', back, levels, box);
+        // Recién perdida, la tabla se pide cuando la partida ya está adentro.
+        const ready = after?.sent ? after.sent.then(() => true) : Promise.resolve(false);
+        void ready
+            .then((fresh) => this.on.top(difficulty, fresh))
+            .then((board) => {
+                if (!board) {
+                    box.replaceChildren(
+                        el('p', {}, 'No se pudo leer el ranking.'),
+                        el('button', { class: 'suave', onclick: () => this.ranking(back, difficulty, after) }, 'Reintentar')
+                    );
+                    return;
+                }
+                const { rows, lost } = board;
+                if (!rows.length && !lost.length) {
+                    box.replaceChildren(el('p', {}, 'Todavía no publicó nadie en esta dificultad.'));
+                    return;
+                }
+                box.replaceChildren(
+                    ...(rows.length ? [table('Salieron caminando', rows, false)] : [el('p', {}, 'Todavía no salió nadie.')]),
+                    ...(lost.length ? [table('El bosque los atrapó', lost, true)] : []),
+                    el('p', { class: 'nota' }, `Los ${SHOWN} mejores, con el mejor tiempo de cada persona.`)
+                );
+            });
     }
 
     private controls(s: MenuState) {
@@ -626,6 +671,11 @@ export class Screens {
         );
     }
 
+    /** Después del GAME OVER se pasa directo al ranking, con la derrota a la vista. */
+    lost(game: R.Game, sent: Promise<Sent | null> | null) {
+        this.ranking(() => this.on.menu(), game.difficulty, { game, sent });
+    }
+
     failure(title: string, text: string) {
         this.show(
             'falla',
@@ -645,8 +695,18 @@ const LEVEL: Record<Difficulty, { name: string; about: string }> = {
     dificil: {
         name: 'Difícil',
         about: 'El guardia escribió menos de lo que hace falta. Un error apaga el generador, nadie te orienta y el bosque aprende más rápido, sobre todo si insistís.'
+    },
+    locura: {
+        name: 'Locura',
+        about: `Te bajan a los golpes y te arrastrás. Las luces estallan, la linterna casi no tiene pila y hay pilas tiradas en el pasto. El bosque escribe tu nombre en ${CAUGHT_AFTER / 60} minutos, o antes si te equivocás de clave, y cuando lo completa te atrapa. Acá se puede perder.`
     }
 };
+function lostLine(s: Sent | null): string {
+    if (!s) return 'Sin nombre no se publica en el ranking.';
+    if (s.kind === 'pendiente') return 'No se pudo publicar tu partida. Se reintenta la próxima vez que abras el juego.';
+    if (s.kind === 'rechazado') return 'El ranking no aceptó esta partida.';
+    return 'Tu partida quedó guardada en el ranking.';
+}
 const STAYED = 'Te quedaste: no entrás en el ranking.';
 function sentLine(s: Sent | null): string {
     if (!s) return 'Sin nombre no se publica en el ranking.';

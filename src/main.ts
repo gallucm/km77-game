@@ -2,17 +2,22 @@ import './style.css';
 import { Sound } from './audio/sound.ts';
 import { Assets, bytes } from './render/assets.ts';
 import type { Quality } from './render/quality.ts';
+import { CAPTURE } from './render/capture.ts';
+import { LampRig } from './render/lamps.ts';
 import { View, createRenderer, type Pose } from './render/view.ts';
+import { condition, CRAWL, RUN_AGAIN, type Condition } from './rules/body.ts';
+import type { CellId } from './rules/draw.ts';
 import * as R from './rules/game.ts';
 import { entryOf } from './rules/online.ts';
 import { newNight } from './rules/rng.ts';
 import * as S from './rules/save.ts';
 import { breathe, fresh } from './rules/stamina.ts';
 import * as T from './rules/texts.ts';
+import { burn, charges, hasLight, torchPower, WEAK_LIGHT } from './rules/torch.ts';
 import * as O from './online.ts';
 import { loadSettings, openStore, saveSettings, type Settings } from './settings.ts';
 import { el } from './ui/dom.ts';
-import { playEnding, playIntro } from './ui/chalkboard.ts';
+import { playEnding, playGameOver, playIntro } from './ui/chalkboard.ts';
 import { Screens, goalNode, type MenuState } from './ui/screens.ts';
 import * as L from './world/layout.ts';
 import { aim, eyeAt, obstaclesFor, rayBox, sees, walk } from './world/physics.ts';
@@ -52,6 +57,17 @@ let knockIn = -1;
 const passed = new Set<string>();
 /** Letras del nombre que ya se escucharon escribir. */
 let written = 0;
+/** Cómo está el cuerpo en este cuadro. Cambia solo en locura. */
+let fit: Condition = condition('media', 0);
+/** Cuántos faroles ya estallaron y segundos desde que empezó. -1: no está pasando. */
+let blast = { time: -1, done: 0 };
+let groanAt = 0;
+let beatAt = 0;
+let warned = false;
+/** Segundos de la captura, o -1. */
+let captureTime = -1;
+/** Altura de los ojos: 0,38 m en el suelo. */
+const tall = () => 0.38 + (L.EYE - 0.38) * fit.stand;
 
 // --- Interfaz en juego ------------------------------------------------------
 const cross = el('div', { class: 'mira' });
@@ -60,10 +76,12 @@ const goalBox = el('div', { class: 'objetivo' });
 const torch = el('p', { class: 'linterna' });
 const toasts = el('div', { class: 'avisos', role: 'status', 'aria-live': 'polite' });
 const resume = el('p', { class: 'retomar', hidden: true });
+const nameBox = el('p', { class: 'nombre-bosque', hidden: true });
+const pain = el('div', { class: 'dolor', 'aria-hidden': 'true' });
 const marks = new Map<R.TargetId, HTMLElement>();
 const breathFill = el('i', {});
 const breathBar = el('div', { class: 'aire', 'aria-hidden': 'true' }, breathFill);
-hud.append(goalBox, cross, action, torch, toasts, resume, breathBar);
+hud.append(pain, nameBox, goalBox, cross, action, torch, toasts, resume, breathBar);
 
 function say(text: string, caption = false) {
     if (caption && !settings.captions) return;
@@ -81,10 +99,34 @@ function drawGoal() {
     goalShown = key;
     goalBox.replaceChildren(...goalNode(goal).childNodes);
 }
+let torchShown = '';
 function drawTorch() {
-    torch.replaceChildren(el('kbd', {}, 'F'), view?.flashOn ? 'Linterna encendida' : 'Linterna');
+    const cells = game && R.mad(game) ? charges(game) : -1;
+    const weak = !!game && cells >= 0 && game.battery < WEAK_LIGHT;
+    const key = `${view?.flashOn}/${cells}/${weak}`;
+    if (key === torchShown) return;
+    torchShown = key;
+    torch.classList.toggle('floja', weak);
+    torch.replaceChildren(
+        el('kbd', {}, 'F'),
+        cells === 0 ? 'Linterna sin pila' : view?.flashOn ? 'Linterna encendida' : 'Linterna',
+        ...(cells > 0
+            ? [
+                  el(
+                      'span',
+                      { class: 'pilas', role: 'img', 'aria-label': `Pilas: ${cells}` },
+                      ...Array.from({ length: cells }, () => el('i', {}))
+                  )
+              ]
+            : [])
+    );
 }
-const LABEL: Record<R.TargetId, string | ((g: R.Game) => string)> = {
+/** En locura el nombre a medio escribir es el reloj: queda a la vista. */
+function drawName() {
+    nameBox.hidden = !game || !R.mad(game);
+    if (game) nameBox.textContent = T.onGlass(game.name, R.letters(game));
+}
+const LABEL: Record<Exclude<R.TargetId, CellId>, string | ((g: R.Game) => string)> = {
     'placa-entrada': 'Leer placa',
     'placa-luz': 'Leer placa',
     'placa-maquina': 'Leer placa',
@@ -139,8 +181,8 @@ const screens = new Screens($('pantalla'), {
         }
     },
     menu: () => showMenu(),
-    own: (d) => O.ownRow(store, d),
-    top: (d) => O.readTop(d),
+    own: (d, lost) => O.ownRow(store, d, lost),
+    top: (d, fresh) => O.readTop(d, fresh),
     suggestDone() {
         suggest = null;
         showMenu();
@@ -176,6 +218,7 @@ function toGame() {
     document.body.classList.remove('con-pantalla');
     hud.hidden = false;
     drawGoal();
+    drawName();
     drawTorch();
     lock();
 }
@@ -261,7 +304,8 @@ document.addEventListener('keydown', (e) => {
     } else if (e.repeat) return;
     else if (e.code === 'KeyE') use();
     else if (e.code === 'KeyF' && view) {
-        view.flashOn = !view.flashOn;
+        view.flashOn = !view.flashOn && (!game || hasLight(game));
+        if (game && !hasLight(game)) say(T.TORCH_DEAD);
         sound.click();
         drawTorch();
     }
@@ -277,7 +321,7 @@ window.addEventListener('pagehide', () => persist());
 
 // --- Partida ----------------------------------------------------------------
 function persist() {
-    if (!game || game.escaped || !inRun) return;
+    if (!game || R.over(game) || !inRun) return;
     if (!S.save(store, game) && !saveWarned) {
         saveWarned = true;
         say('No se pudo guardar. Podés seguir jugando.');
@@ -310,6 +354,11 @@ async function startNew(night: string | null) {
     passed.clear();
     knockIn = -1;
     carTime = -1;
+    blast = { time: -1, done: 0 };
+    warned = false;
+    groanAt = 3.5;
+    view?.captureAt(null);
+    captureTime = -1;
     mode = 'intro';
     hud.hidden = true;
     veil.classList.remove('puesto');
@@ -317,14 +366,25 @@ async function startNew(night: string | null) {
     place(L.START);
     if (view) view.flashOn = false;
     // El bosque se termina de cargar mientras se escribe la pizarra.
-    await playIntro($('pantalla'), sound, () => (ready ? 1 : Math.min(0.99, loaded)));
+    await playIntro($('pantalla'), sound, () => (ready ? 1 : Math.min(0.99, loaded)), R.mad(game) ? T.INTRO_MAD : T.INTRO);
     enter();
     R.once(game, 'auto');
-    persist();
     carTime = 0;
-    sound.car([0.2, 0.8, 16]);
+    if (R.mad(game)) {
+        view?.armLamps();
+        R.once(game, 'estallido');
+        view?.apply(game, false);
+        blast = { time: 0, done: 0 };
+        sound.groan(1);
+        sound.carFast([0.2, 0.8, 16]);
+        say(T.HURT);
+        say('El auto arranca a fondo. El portón baja.', true);
+    } else {
+        sound.car([0.2, 0.8, 16]);
+        say('El auto se aleja. El portón baja.', true);
+    }
+    persist();
     sound.gateClose(GATE);
-    say('El auto se aleja. El portón baja.', true);
 }
 function enter() {
     screens.hide();
@@ -337,7 +397,7 @@ async function play() {
     sound.start();
     sound.pause(false);
     notice = null;
-    if (!game || game.escaped) return showMenu();
+    if (!game || R.over(game)) return showMenu();
     if (!ready) {
         const b = document.querySelector<HTMLButtonElement>('#pantalla .principal');
         if (b) b.disabled = true;
@@ -349,6 +409,10 @@ async function play() {
     if (!inRun) {
         inRun = true;
         written = R.letters(game);
+        fit = condition(game.difficulty, game.time);
+        warned = game.known > ALMOST;
+        // Cerró antes de que estallaran: las luces ya no están.
+        if (R.mad(game)) R.once(game, 'estallido');
         place(L.CHECKPOINT[game.checkpoint]);
         enter();
     } else {
@@ -435,6 +499,49 @@ function use() {
     react(R.interact(game, target), target);
 }
 
+/** El bosque completó el nombre: se corta todo, se ve desde arriba y se pierde. */
+async function lose() {
+    if (!game?.caught || mode === 'final') return;
+    mode = 'final';
+    const g = game;
+    screens.hide();
+    document.body.classList.remove('con-pantalla');
+    hud.hidden = true;
+    unlock();
+    keys.clear();
+    S.clear(store);
+    S.rememberExit(store, R.clock(g.time), g.name);
+    const sent = settings.publish === 'si' ? O.send(store, entryOf(g)) : null;
+    const pause = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
+    veil.classList.add('puesto', 'rapido');
+    sound.silence(30);
+    sound.whisper();
+    await pause(1.5);
+    if (view) view.flashOn = false;
+    captureTime = 0;
+    veil.classList.remove('puesto');
+    sound.roots();
+    await pause(CAPTURE.reach);
+    sound.groan(1);
+    await pause(CAPTURE.drag - CAPTURE.reach);
+    sound.dragAway();
+    sound.groan(1);
+    await pause(CAPTURE.torchOut - CAPTURE.drag);
+    sound.click();
+    await pause(0.5);
+    veil.classList.add('puesto');
+    await pause(0.9);
+    inRun = false;
+    captureTime = -1;
+    view?.captureAt(null);
+    sound.slam();
+    const root = $('pantalla');
+    await playGameOver(root);
+    veil.classList.remove('rapido');
+    screens.lost(g, sent);
+    game = null;
+}
+
 async function finish() {
     if (!game || !R.cross(game)) return;
     mode = 'final';
@@ -467,19 +574,20 @@ function move(dt: number) {
     let fx = Number(key('KeyD', 'ArrowRight')) - Number(key('KeyA', 'ArrowLeft'));
     let fz = Number(key('KeyS', 'ArrowDown')) - Number(key('KeyW', 'ArrowUp'));
     const len = Math.hypot(fx, fz);
-    const run = breathe(air, len > 0 && key('ShiftLeft', 'ShiftRight'), dt);
+    const run = breathe(air, len > 0 && fit.canRun && key('ShiftLeft', 'ShiftRight'), dt);
+    const crawling = fit.stand < 0.3;
     drawAir(dt);
     if (len) {
         fx /= len;
         fz /= len;
-        const v = (run ? 4.5 : 2.75) * dt;
+        const v = (run ? 4.5 : 2.75) * fit.speed * dt;
         const [s, c] = [Math.sin(body.yaw), Math.cos(body.yaw)];
         const [x, z] = [body.x, body.z];
         walk(body, (fx * c + fz * s) * v, (fz * c - fx * s) * v, walls, g.doors.includes('sotano'));
         const gone = Math.hypot(body.x - x, body.z - z);
         body.stride += gone;
         body.bob += gone * 4.2;
-        if (body.stride > (run ? 0.92 : 0.74)) {
+        if (body.stride > (run ? 0.92 : crawling ? 0.55 : 0.74 - 0.2 * fit.hurt)) {
             body.stride = 0;
             body.left = !body.left;
             const zone = L.zoneAt(body.x, body.y, body.z);
@@ -491,8 +599,9 @@ function move(dt: number) {
                   : zone === 'afuera' && !L.onPath(body.x, body.z)
                     ? 'pasto'
                     : 'tierra';
-            sound.step(ground, run, body.left);
-            if (zone === 'afuera' && !wood) view!.stamp(body.x, body.z, body.yaw, body.left);
+            if (crawling) sound.crawl(body.left);
+            else sound.step(ground, run, body.left);
+            if (!crawling && zone === 'afuera' && !wood) view!.stamp(body.x, body.z, body.yaw, body.left);
         }
     }
     // El ojo sigue al piso con suavidad en escalones.
@@ -517,9 +626,11 @@ function forestWrites() {
     if (now <= written) return;
     const first = written === 0;
     written = now;
+    drawName();
     const far = (w: L.Window) => Math.hypot(w.p[0] - body.x, w.p[2] - body.z);
     const near = [...L.WINDOWS].sort((a, b) => far(a) - far(b))[0]!;
     sound.squeak(near.p);
+    if (g.caught) return;
     if (R.nameLearned(g)) {
         sound.silence(12);
         sound.whisper();
@@ -531,10 +642,70 @@ function forestWrites() {
     persist();
 }
 
+/** A partir de acá se oye el corazón y los bordes laten. */
+const ALMOST = 0.8;
+/** Los faroles estallan del portón al fondo. El de la cabaña tarda un poco más. */
+const blastAt = (i: number) => 2.4 + i * 0.34 + (i === LampRig.fuses.length - 1 ? 1.1 : 0);
+function blowLamps(dt: number) {
+    if (blast.time < 0) return;
+    blast.time += dt;
+    while (blast.done < LampRig.fuses.length && blast.time >= blastAt(blast.done)) {
+        const lamp = LampRig.fuses[blast.done++]!;
+        view!.burstLamp(lamp);
+        sound.shatter(lamp.p);
+        if (blast.done === 1) say('Los faroles estallan.', true);
+    }
+    if (blast.done === LampRig.fuses.length) {
+        blast.time = -1;
+        sound.silence(8);
+    }
+}
+/** Lo que pasa solo en locura: el cuerpo, la pila y el corazón. */
+function madness(dt: number) {
+    const g = game!;
+    const before = fit;
+    fit = condition(g.difficulty, g.time);
+    view!.flashPower = 1;
+    if (!R.mad(g)) {
+        pain.style.opacity = '0';
+        return;
+    }
+    blowLamps(dt);
+    if (g.time >= CRAWL && g.time - dt < CRAWL) say(T.STANDING);
+    if (g.time >= RUN_AGAIN && !before.canRun) say(T.RECOVERED);
+    groanAt -= dt;
+    if (fit.hurt > 0 && groanAt <= 0) {
+        sound.groan(0.35 + 0.65 * fit.hurt);
+        groanAt = 4 + Math.random() * 4 + (1 - fit.hurt) * 16;
+    }
+    if (view!.flashOn) {
+        if (burn(g, dt)) {
+            view!.flashOn = false;
+            sound.click();
+            say(T.TORCH_DEAD);
+        }
+        let power = torchPower(g);
+        // Falla de a ratos. Con destellos reducidos, solo baja.
+        if (g.battery < WEAK_LIGHT && !settings.calm && Math.sin(clock * 9) * Math.sin(clock * 3.7) > 0.45) power *= 0.25;
+        view!.flashPower = power;
+    }
+    drawTorch();
+    const near = R.gateOpen(g) ? 0 : Math.max(0, (g.known - ALMOST) / (1 - ALMOST));
+    beatAt -= dt;
+    if (near > 0 && beatAt <= 0) {
+        sound.heart(0.4 + 0.6 * near);
+        beatAt = 1.15 - 0.55 * near;
+        if (!warned) say(T.ALMOST_LEARNED);
+        warned = true;
+    }
+    const throb = settings.calm ? 0.5 : Math.max(0, beatAt) / 1.15;
+    pain.style.opacity = Math.min(1, fit.hurt * 0.85 + near * (0.35 + 0.5 * throb)).toFixed(3);
+}
+
 function tension(dt: number) {
     const g = game!;
     if (carTime >= 0) {
-        carTime += dt;
+        carTime += dt * (R.mad(g) ? 1.75 : 1);
         view!.carAt(carTime < 11 ? carTime : null);
         if (carTime >= 11) carTime = -1;
     }
@@ -572,19 +743,19 @@ function tension(dt: number) {
 
 function aimAndMark() {
     const g = game!;
-    const eye = eyeAt(body);
+    const eye = eyeAt(body, tall());
     const cp = Math.cos(body.pitch);
     const dir: L.V3 = [-Math.sin(body.yaw) * cp, Math.sin(body.pitch), -Math.cos(body.yaw) * cp];
-    target = aim(g, spots, eye, dir, walls);
+    target = aim(g, spots, eye, dir, walls, tall());
     cross.classList.toggle('activa', !!target);
-    const name = target ? LABEL[target] : '';
+    const name = target ? (R.isCell(target) ? 'Agarrar pila' : LABEL[target]) : '';
     const text = typeof name === 'function' ? name(g) : name;
     if (action.dataset.t !== text) {
         action.dataset.t = text;
         action.replaceChildren(...(text ? [el('kbd', {}, 'E'), text] : []));
     }
     for (const s of spots) {
-        if (!(s.id in L.SHEETS) || s.id === 'lamina' || s.id === 'cartel') continue;
+        if (!R.isCell(s.id) && (!(s.id in L.SHEETS) || s.id === 'lamina' || s.id === 'cartel')) continue;
         let m = marks.get(s.id);
         const near =
             s.id !== target &&
@@ -611,7 +782,7 @@ function ahead(): number {
     if (!view?.flashOn) return 9;
     const c = Math.cos(body.pitch);
     const dir: L.V3 = [-Math.sin(body.yaw) * c, Math.sin(body.pitch), -Math.cos(body.yaw) * c];
-    const eye = eyeAt(body);
+    const eye = eyeAt(body, tall());
     // Lo que se apunta puede no chocar: una llave, una placa, el generador.
     const p = target && spots.find((s) => s.id === target)?.p;
     const near = p ? Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]) : 9;
@@ -636,7 +807,9 @@ function frame(now: number) {
         R.tick(g, dt);
         if (rest && g.panelRest === 0 && screens.open === 'panel') screens.panel(g, null);
         forestWrites();
+        madness(dt);
         tension(dt);
+        if (g.caught) void lose();
         if (mode === 'juego') {
             move(dt);
             aimAndMark();
@@ -654,15 +827,37 @@ function frame(now: number) {
         watchSpeed(raw);
     }
     if (mode === 'intro' || document.hidden) return;
+    if (captureTime >= 0) view.captureAt((captureTime += Math.min(1, raw)));
     const pose: Pose =
         g && inRun
-            ? { x: body.x, y: body.view + L.EYE, z: body.z, yaw: body.yaw, pitch: body.pitch, bob: body.bob, clear: ahead() }
+            ? {
+                  x: body.x,
+                  y: body.view + tall(),
+                  z: body.z,
+                  yaw: body.yaw,
+                  pitch: body.pitch,
+                  bob: body.bob,
+                  // En el suelo la cabeza queda ladeada, y al arrastrarse va de un lado al otro.
+                  roll: R.mad(g) ? lean(g.time) : 0,
+                  tall: tall(),
+                  clear: ahead()
+              }
             : { x: -2.9 + Math.sin(clock * 0.07) * 0.35, y: 1.75, z: 3.6, yaw: 0.16 + Math.sin(clock * 0.05) * 0.03, pitch: 0.05, bob: 0 };
     if (mode === 'menu' && inRun && clock - drawnAt < 0.25) return;
     drawnAt = clock;
     view.frame(dt, pose, !!g?.doors.includes('cabana'));
-    sound.update(dt, clock, [pose.x, pose.y, pose.z], pose.yaw, L.zoneAt(pose.x, pose.y - L.EYE, pose.z), !!g?.power, g?.known ?? 0);
+    sound.update(
+        dt,
+        clock,
+        [pose.x, pose.y, pose.z],
+        pose.yaw,
+        L.zoneAt(pose.x, pose.y - (pose.tall ?? L.EYE), pose.z),
+        !!g?.power,
+        g?.known ?? 0
+    );
 }
+/** Cuánto se ladea la cabeza, en radianes. */
+const lean = (time: number) => 0.5 * Math.max(0, 1 - time / 5) ** 2 + Math.sin(body.bob * 0.55) * 0.05 * fit.hurt;
 let drawnAt = -1;
 /** Avisa una vez si la calidad elegida va lenta. */
 function watchSpeed(raw: number) {
@@ -729,7 +924,7 @@ async function boot() {
         return;
     }
     const found = S.load(store);
-    if (found.kind === 'ok') game = found.game.escaped ? null : found.game;
+    if (found.kind === 'ok') game = R.over(found.game) ? null : found.game;
     if (found.kind === 'ilegible') {
         const why = found.reason === 'mas-nueva' ? 'Tu partida es de una versión más nueva del juego.' : 'Tu partida guardada está dañada.';
         notice = `${why} ${found.backedUp ? 'Guardamos una copia y podés empezar otra.' : 'No se pudo copiar, y se pisa recién si empezás otra.'}`;
@@ -791,7 +986,7 @@ if (import.meta.env.DEV) {
             R,
             L,
             set lookAt(p: L.V3) {
-                const e = eyeAt(body);
+                const e = eyeAt(body, tall());
                 body.yaw = Math.atan2(-(p[0] - e[0]), -(p[2] - e[2]));
                 body.pitch = Math.atan2(p[1] - e[1], Math.hypot(p[0] - e[0], p[2] - e[2]));
             }
