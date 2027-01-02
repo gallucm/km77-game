@@ -174,10 +174,10 @@ export class Assets {
 
 let pack: Promise<Record<string, string>> | null = null;
 /**
- * Modelos y luz. La vista privada no sirve archivos .glb ni .bin a cualquier visita,
+ * Modelos, luz y sonidos. La vista privada no sirve archivos .glb, .bin ni .mp3 a cualquier visita,
  * así que `npm run build:vista` los junta en un solo JSON.
  */
-async function bytes(path: string): Promise<ArrayBuffer> {
+export async function bytes(path: string): Promise<ArrayBuffer> {
     if (import.meta.env.MODE !== 'vista') {
         return (await new FileLoader().setResponseType('arraybuffer').loadAsync(BASE + path)) as ArrayBuffer;
     }

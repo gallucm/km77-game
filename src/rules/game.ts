@@ -1,6 +1,6 @@
 // Las reglas de la partida. No conoce la imagen, el sonido ni la interfaz.
 import { areaOf, codeOf, drawNight, type Difficulty, type Draw, type HiddenId, type ItemId } from './draw.ts';
-import { lettersKnown, NOBODY, PACE } from './forest.ts';
+import { lettersKnown, listen, mistakeCost, NOBODY } from './forest.ts';
 import type { PostId } from './round.ts';
 import * as T from './texts.ts';
 
@@ -16,8 +16,10 @@ export type LampId = string;
 export const PLATES: readonly PlateId[] = ['placa-entrada', 'placa-luz', 'placa-maquina', 'placa-agua'];
 export const PAPERS: readonly PaperId[] = ['croquis', 'hoja', 'registro'];
 export const plateOf = (post: PostId): PlateId => `placa-${post}`;
-/** Segundos que el panel queda apagado después de un error. */
-export const PANEL_REST = 6;
+/** Segundos que el panel queda apagado después del error número `nth`: 4, 8, 12… hasta 20. */
+export const panelRest = (nth: number) => Math.min(20, 4 * nth);
+/** Segundos sin avances hasta que titila un farol: mientras falta encontrar algo, y cuando solo queda pensar la clave. */
+export const HELP_AFTER = { buscar: 180, pensar: 300 };
 
 export interface Game {
     night: string;
@@ -26,6 +28,8 @@ export interface Game {
     name: string;
     /** Cuánto sabe el bosque de ese nombre, de 0 a 1. */
     known: number;
+    /** Claves equivocadas en esta partida. */
+    mistakes: number;
     draw: Draw;
     taken: ItemId[];
     used: ItemId[];
@@ -98,6 +102,7 @@ export function newGame(night: string, lastExit: string | null = null, who: Who 
         difficulty,
         name,
         known: 0,
+        mistakes: 0,
         draw,
         taken: [],
         used: [],
@@ -127,10 +132,6 @@ export const gateOpen = (g: Game) => g.power && g.lockFree && g.codeOk;
 export const letters = (g: Game) => lettersKnown(g.name, g.known);
 /** El bosque lo sabe entero: cruzar el portón lleva al otro final. */
 export const nameLearned = (g: Game) => letters(g) === g.name.length;
-function learn(g: Game, amount: number): void {
-    // Con el portón abierto ya no aprende más.
-    if (!gateOpen(g)) g.known = Math.min(1, g.known + amount);
-}
 export const bag = (g: Game) => g.taken.filter((i) => !g.used.includes(i));
 export const hasSeen = (g: Game, id: TargetId) => g.seen.includes(id);
 
@@ -321,14 +322,15 @@ export function panelState(g: Game): PanelState {
 export function tryCode(g: Game, code: string): Outcome {
     if (panelState(g) !== 'pide' || !/^\d{4}$/.test(code)) return {};
     if (code !== codeOf(g.draw)) {
-        learn(g, PACE[g.difficulty].mistake);
+        g.mistakes++;
+        g.known = Math.min(1, g.known + mistakeCost(g.difficulty, g.mistakes));
         if (g.difficulty === 'dificil') {
             // El error ahoga el generador: hay que volver a arrancarlo.
             g.power = false;
             once(g, 'apagon');
             return { text: T.CODE_BAD_STALL, effect: 'apagon', changed: true };
         }
-        g.panelRest = PANEL_REST;
+        g.panelRest = panelRest(g.mistakes);
         return { text: T.CODE_BAD, effect: 'codigo-mal', changed: true };
     }
     g.codeOk = true;
@@ -349,7 +351,8 @@ export const notepadReady = (g: Game) =>
 export function tick(g: Game, dt: number): void {
     if (g.escaped) return;
     g.time += dt;
-    learn(g, dt / PACE[g.difficulty].seconds);
+    // Con el portón abierto ya no aprende más.
+    if (!gateOpen(g)) g.known = listen(g.known, dt, g.difficulty);
     g.panelRest = Math.max(0, g.panelRest - dt);
 }
 
@@ -402,4 +405,15 @@ export function nextNeed(g: Game): TargetId | null {
         need.push('panel');
     }
     return need.find((id) => reachable(g, id)) ?? null;
+}
+
+/** Lo que tiene que señalar el farol, o null si todavía no hace falta ayuda. En difícil no ayuda nunca. */
+export function helpNeed(g: Game): TargetId | null {
+    if (g.difficulty !== 'media') return null;
+    const idle = g.time - g.lastAdvance;
+    if (idle <= HELP_AFTER.buscar) return null;
+    const need = nextNeed(g);
+    // Con todo leído, `panel` quiere decir que solo falta deducir: se da más tiempo.
+    const thinking = need === 'panel' && hasSeen(g, 'panel');
+    return thinking && idle <= HELP_AFTER.pensar ? null : need;
 }

@@ -1,26 +1,93 @@
-// Todo el sonido se genera acá, sin archivos. Si el navegador no lo permite, el juego sigue en silencio.
-import type { Zone, V3 } from '../world/layout.ts';
+// Grabaciones reales, colocadas en el lugar. Ninguna nota ni ruido se fabrica acá. Si algo no carga, el juego sigue en silencio.
+import type { Quality } from '../render/quality.ts';
+import { zoneAt, type Zone, type V3 } from '../world/layout.ts';
 
 export interface Volumes {
     general: number;
     ambiente: number;
     efectos: number;
 }
+export type Surface = 'tierra' | 'pasto' | 'madera' | 'piedra';
 type Bus = 'ambiente' | 'efectos';
+
+const five = (name: string) => [0, 1, 2, 3, 4].map((i) => `${name}-${i}`);
+const STEPS: Record<Surface, string[]> = {
+    tierra: five('tierra'),
+    pasto: five('pasto'),
+    madera: five('madera'),
+    piedra: five('piedra')
+};
+/** Archivos de assets/sonidos/. Los arma `scripts/sonidos.py`. */
+export const SOUNDS: readonly string[] = [
+    ...['viento', 'grillos', 'motor', 'rafaga', 'buho', 'rama-1', 'rama-2', 'hojas-1', 'hojas-2', 'gota-1', 'gota-2'],
+    ...['porton-abre', 'porton-cierra', 'puerta', 'candado', 'compuerta', 'fusible', 'nafta', 'arranca', 'no-arranca'],
+    ...['manivela', 'trinquete', 'auto', 'recoger', 'papel-1', 'papel-2', 'papel-3', 'linterna', 'tecla', 'clave-bien'],
+    ...['clave-mal', 'aire-1', 'aire-2', 'golpe', 'soplo', 'vidrio', 'voces', 'tiza', 'trapo'],
+    ...Object.values(STEPS).flat()
+];
+/** Los tramos que se repiten traen 0,2 s de más en cada punta, para que el corte no se oiga. */
+const LOOP_PAD = 0.2;
+type Room = 'bosque' | 'madera' | 'sotano';
+const ROOM: Record<Zone, Room> = { afuera: 'bosque', cabana: 'madera', cobertizo: 'madera', sotano: 'sotano' };
+/** Eco de cada lugar: segundos, cuánto se oye y qué tan apagado suena. */
+const ECHO: Record<Room, { len: number; wet: number; dull: number }> = {
+    bosque: { len: 1.5, wet: 0.07, dull: 0.8 },
+    madera: { len: 0.3, wet: 0.14, dull: 0.55 },
+    sotano: { len: 1.2, wet: 0.28, dull: 0.7 }
+};
+
+interface Loop {
+    gain: AudioParam;
+    filter: AudioParam;
+}
+interface Play {
+    at?: number;
+    rate?: number;
+    /** Segundos de un pedacito elegido al azar. */
+    slice?: number;
+}
+/** De dónde sale un sonido. */
+interface Place {
+    gain?: number;
+    /** Metros a los que empieza a perder volumen. Más alto, llega más lejos. */
+    ref?: number;
+    roll?: number;
+    /** Atraviesa las paredes: avisos que tienen que oírse desde cualquier lado. */
+    through?: true;
+    bus?: Bus;
+    /** Paneo de -1 a 1 para lo que no tiene un punto en el lugar. */
+    pan?: number;
+}
 
 export class Sound {
     private ctx: AudioContext | null = null;
     private master!: GainNode;
     private buses!: Record<Bus, GainNode>;
-    private noise!: AudioBuffer;
-    private wind!: { gain: GainNode; filter: BiquadFilterNode };
-    private crickets!: GainNode;
-    private engine: { gain: GainNode; filter: BiquadFilterNode } | null = null;
+    /** Baja el ambiente un momento para que se oiga lo importante. */
+    private bed!: GainNode;
+    private rooms!: Record<Room, ConvolverNode>;
+    private raw = new Map<string, Promise<ArrayBuffer | null>>();
+    private clips = new Map<string, AudioBuffer>();
+    private wind: Loop | null = null;
+    private crickets: Loop | null = null;
+    private engine: Loop | null = null;
     private volumes: Volumes = { general: 0.8, ambiente: 0.8, efectos: 0.9 };
-    private chirpAt = 0;
+    private quality: Quality = 'baja';
+    private last = '';
+    private detailAt = 0;
     private hush = 0;
     private zone: Zone = 'afuera';
     private eye: V3 = [0, 1.6, 0];
+
+    /** Pide los archivos antes de que haga falta. Se decodifican al arrancar el audio. */
+    preload(read: (path: string) => Promise<ArrayBuffer>) {
+        for (const name of SOUNDS) {
+            this.raw.set(
+                name,
+                read(`sonidos/${name}.mp3`).catch(() => null)
+            );
+        }
+    }
 
     /** Hay que llamarlo desde un clic o una tecla. */
     start() {
@@ -32,34 +99,83 @@ export class Sound {
             const c = new AudioContext();
             this.ctx = c;
             const limit = c.createDynamicsCompressor();
-            limit.threshold.value = -10;
+            limit.threshold.value = -12;
+            limit.knee.value = 8;
+            limit.ratio.value = 8;
             limit.connect(c.destination);
             this.master = c.createGain();
             this.master.connect(limit);
             this.buses = { ambiente: c.createGain(), efectos: c.createGain() };
-            this.buses.ambiente.connect(this.master);
+            this.bed = c.createGain();
+            this.buses.ambiente.connect(this.bed).connect(this.master);
             this.buses.efectos.connect(this.master);
-            this.noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate);
-            const d = this.noise.getChannelData(0);
-            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-            const gain = c.createGain();
-            gain.gain.value = 0;
-            const filter = c.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.frequency.value = 420;
-            const src = c.createBufferSource();
-            src.buffer = this.noise;
-            src.loop = true;
-            src.playbackRate.value = 0.6;
-            src.connect(filter).connect(gain).connect(this.buses.ambiente);
-            src.start();
-            this.wind = { gain, filter };
-            this.crickets = c.createGain();
-            this.crickets.gain.value = 0;
-            this.crickets.connect(this.buses.ambiente);
+            this.rooms = { bosque: c.createConvolver(), madera: c.createConvolver(), sotano: c.createConvolver() };
+            for (const room of Object.values(this.rooms)) room.connect(this.buses.efectos);
+            this.buildEchoes();
             this.setVolumes(this.volumes);
+            void this.decode(c);
         } catch {
             this.ctx = null;
+        }
+    }
+
+    private async decode(c: AudioContext) {
+        await Promise.all(
+            [...this.raw].map(async ([name, job]) => {
+                try {
+                    const data = await job;
+                    if (data) this.clips.set(name, await c.decodeAudioData(data));
+                } catch {
+                    // Un sonido que no se entiende no suena, y el resto sigue.
+                }
+            })
+        );
+        this.raw.clear();
+    }
+
+    /** Un tramo que se repite, en silencio hasta que le suban el volumen. */
+    private loop(name: string, pos?: V3): Loop | null {
+        const c = this.ctx!;
+        const clip = this.clips.get(name);
+        if (!clip) return null;
+        const src = c.createBufferSource();
+        src.buffer = clip;
+        src.loop = true;
+        src.loopStart = LOOP_PAD;
+        src.loopEnd = clip.duration - LOOP_PAD;
+        const filter = c.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 400;
+        const gain = c.createGain();
+        gain.gain.value = 0;
+        const end = src.connect(filter).connect(gain);
+        (pos ? end.connect(this.panner(pos, 2.2, 1.5)) : end).connect(this.buses.ambiente);
+        src.start(0, LOOP_PAD + Math.random() * 4);
+        return { gain: gain.gain, filter: filter.frequency };
+    }
+
+    /** En Baja el eco es corto y de un solo canal. */
+    setQuality(q: Quality) {
+        if (q === this.quality) return;
+        this.quality = q;
+        if (this.ctx) this.buildEchoes();
+    }
+    private buildEchoes() {
+        const c = this.ctx!;
+        const low = this.quality === 'baja';
+        for (const room of Object.keys(ECHO) as Room[]) {
+            const { len, dull } = ECHO[room];
+            const seconds = low ? Math.min(0.5, len) : len;
+            const b = c.createBuffer(low ? 1 : 2, Math.ceil(seconds * c.sampleRate), c.sampleRate);
+            for (let k = 0; k < b.numberOfChannels; k++) {
+                const d = b.getChannelData(k);
+                let soft = 0;
+                for (let i = 0; i < d.length; i++) {
+                    soft += (Math.random() * 2 - 1 - soft) * (1 - dull);
+                    d[i] = soft * (1 - i / d.length) ** 3;
+                }
+            }
+            this.rooms[room].buffer = b;
         }
     }
 
@@ -77,10 +193,18 @@ export class Sound {
 
     /** Los insectos callan durante unos segundos. */
     silence(seconds: number) {
-        this.hush = seconds;
+        this.hush = Math.max(this.hush, seconds);
+    }
+    private duck(seconds: number) {
+        const c = this.ctx;
+        if (!c) return;
+        this.bed.gain.cancelScheduledValues(c.currentTime);
+        this.bed.gain.setTargetAtTime(0.4, c.currentTime, 0.05);
+        this.bed.gain.setTargetAtTime(1, c.currentTime + seconds, 0.7);
     }
 
-    update(dt: number, time: number, eye: V3, yaw: number, zone: Zone, power: boolean) {
+    /** `known` de 0 a 1: cuánto sabe el bosque. Cuanto más sabe, menos insectos y más cerca se oye. */
+    update(dt: number, time: number, eye: V3, yaw: number, zone: Zone, power: boolean, known = 0) {
         const c = this.ctx;
         if (!c || c.state !== 'running') return;
         this.zone = zone;
@@ -100,83 +224,56 @@ export class Sound {
             l.setOrientation(fx, 0, fz, 0, 1, 0);
         }
         this.hush = Math.max(0, this.hush - dt);
-        const out = zone === 'afuera' ? 1 : zone === 'sotano' ? 0.12 : 0.32;
+        const calm = this.hush > 0;
+        const outside = zone === 'afuera';
+        const out = outside ? 1 : zone === 'sotano' ? 0.35 : 0.9;
         const gust = 0.6 + 0.4 * Math.sin(time * 0.23) * Math.sin(time * 0.071 + 1);
-        this.wind.gain.gain.setTargetAtTime(0.2 * out * gust * (this.hush > 0 ? 0.4 : 1), now, 0.6);
-        this.wind.filter.frequency.setTargetAtTime((zone === 'afuera' ? 330 : 170) + gust * 260, now, 0.8);
-        const quiet = this.hush > 0 ? 0 : zone === 'afuera' ? 1 : zone === 'sotano' ? 0 : 0.18;
-        this.crickets.gain.setTargetAtTime(quiet, now, this.hush > 0 ? 0.12 : 2);
-        if (quiet > 0 && time > this.chirpAt) {
-            this.chirpAt = time + 0.35 + Math.random() * 1.3;
-            this.chirp();
+        this.wind ??= this.loop('viento');
+        this.wind?.gain.setTargetAtTime(0.065 * out * gust * (calm ? 0.4 : 1), now, 0.6);
+        this.wind?.filter.setTargetAtTime(outside ? 900 + gust * 1800 : 480, now, 0.8);
+        this.crickets ??= this.loop('grillos');
+        const quiet = calm ? 0 : outside ? 1 - 0.85 * known : zone === 'sotano' ? 0 : 0.12;
+        this.crickets?.gain.setTargetAtTime(0.035 * quiet, now, calm ? 0.12 : 2);
+        this.crickets?.filter.setTargetAtTime(outside ? 9000 : 2500, now, 0.8);
+        if (!calm && time > this.detailAt) {
+            // El primero se hace esperar: la llegada ya trae el auto y el portón.
+            if (this.detailAt > 0) this.detail(known);
+            this.detailAt = time + (zone === 'sotano' ? 2.5 + Math.random() * 5 : 16 + Math.random() * 26);
         }
         this.motor(power, now);
     }
 
-    private chirp() {
-        const c = this.ctx!;
-        const t = c.currentTime;
-        const o = c.createOscillator();
-        o.frequency.value = 3900 + Math.random() * 700;
-        const g = c.createGain();
-        g.gain.value = 0;
-        const n = 3 + Math.floor(Math.random() * 3);
-        const loud = 0.008 + Math.random() * 0.014;
-        for (let i = 0; i < n; i++) {
-            g.gain.setValueAtTime(0, t + i * 0.062);
-            g.gain.linearRampToValueAtTime(loud, t + i * 0.062 + 0.012);
-            g.gain.linearRampToValueAtTime(0, t + i * 0.062 + 0.045);
+    /** Sonidos sueltos del lugar. No son pistas ni avisos: por eso no llevan subtítulo. */
+    private detail(known: number) {
+        const a = Math.random() * Math.PI * 2;
+        if (this.zone === 'sotano') {
+            this.play(this.place(this.around(a), { gain: 0.16, bus: 'ambiente' }), ['gota-1', 'gota-2'], {
+                rate: 0.9 + Math.random() * 0.25
+            });
+            return;
         }
-        const p = c.createStereoPanner();
-        p.pan.value = Math.random() * 1.8 - 0.9;
-        o.connect(g).connect(p).connect(this.crickets);
-        o.start(t);
-        o.stop(t + n * 0.07 + 0.05);
-        o.onended = () => p.disconnect();
+        if (this.zone !== 'afuera') {
+            // La madera que se acomoda.
+            this.play(this.place(this.around(a), { gain: 0.05, bus: 'ambiente' }), STEPS.madera, { rate: 0.6 + Math.random() * 0.15 });
+            return;
+        }
+        // Del otro lado de la valla. Cuanto más sabe, más cerca.
+        const far = 17 - 9 * known;
+        const at: V3 = [this.eye[0] + Math.cos(a) * far, 2, this.eye[2] + Math.sin(a) * far];
+        const luck = Math.random();
+        // El búho se calla a mitad del nombre.
+        if (known < 0.5 && luck < 0.35) this.play(this.place(at, { gain: 0.16, ref: 5, bus: 'ambiente' }), ['buho']);
+        else if (luck < 0.65) this.play(this.place(at, { gain: 0.3, ref: 5, bus: 'ambiente' }), ['rama-1', 'rama-2']);
+        else this.play(this.place(at, { gain: 0.3, ref: 5, bus: 'ambiente' }), ['hojas-1', 'hojas-2']);
     }
 
     private motor(on: boolean, now: number) {
-        const c = this.ctx!;
-        if (on && !this.engine) {
-            const gain = c.createGain();
-            gain.gain.value = 0;
-            const filter = c.createBiquadFilter();
-            filter.type = 'lowpass';
-            filter.frequency.value = 300;
-            const p = this.panner([11.35, 0.9, -6.75], 2.2, 1.7);
-            filter.connect(gain).connect(p).connect(this.buses.ambiente);
-            for (const [f, a] of [
-                [27, 0.5],
-                [54, 0.34],
-                [81.5, 0.16]
-            ] as const) {
-                const o = c.createOscillator();
-                o.type = 'sawtooth';
-                o.frequency.value = f;
-                const g = c.createGain();
-                g.gain.value = a;
-                o.connect(g).connect(filter);
-                o.start();
-            }
-            const n = c.createBufferSource();
-            n.buffer = this.noise;
-            n.loop = true;
-            const chop = c.createGain();
-            chop.gain.value = 0.1;
-            const lfo = c.createOscillator();
-            lfo.frequency.value = 27;
-            const depth = c.createGain();
-            depth.gain.value = 0.1;
-            lfo.connect(depth).connect(chop.gain);
-            n.connect(chop).connect(filter);
-            n.start();
-            lfo.start();
-            this.engine = { gain, filter };
-        }
+        if (on) this.engine ??= this.loop('motor', [11.35, 0.9, -6.75]);
         if (!this.engine) return;
-        const near = this.zone === 'cobertizo' ? 1 : this.zone === 'afuera' ? 0.55 : 0;
-        this.engine.gain.gain.setTargetAtTime(on ? near * 0.85 : 0, now, 0.5);
-        this.engine.filter.frequency.setTargetAtTime(this.zone === 'cobertizo' ? 900 : 260, now, 0.4);
+        // Adentro de la cabaña queda apenas el temblor.
+        const near = this.zone === 'cobertizo' ? 0.2 : this.zone === 'afuera' ? 0.17 : this.zone === 'cabana' ? 0.24 : 0;
+        this.engine.gain.setTargetAtTime(on ? near : 0, now, on ? 0.9 : 0.25);
+        this.engine.filter.setTargetAtTime(this.zone === 'cobertizo' ? 6000 : this.zone === 'afuera' ? 900 : 220, now, 0.4);
     }
 
     private around(angle: number): V3 {
@@ -193,239 +290,146 @@ export class Sound {
         return n;
     }
 
-    /** Ráfaga de ruido filtrado: base de casi todos los golpes y roces. */
-    private burst(o: {
-        at?: number;
-        len: number;
-        freq: number;
-        to?: number;
-        q?: number;
-        vol: number;
-        type?: BiquadFilterType;
-        attack?: number;
-        pos?: V3 | undefined;
-        rate?: number;
-    }) {
+    /**
+     * Arma la salida de un sonido: volumen, pared en el medio, posición y eco del lugar donde está quien escucha.
+     * Todos los golpes de un mismo sonido comparten una, así no se crea un nodo de posición por golpe.
+     */
+    private place(pos: V3 | null, { gain = 1, ref = 1.5, roll = 1.2, through, bus = 'efectos', pan = 0 }: Place = {}): AudioNode | null {
         const c = this.ctx;
-        if (!c) return;
-        const t = c.currentTime + (o.at ?? 0);
+        if (!c) return null;
+        const head = c.createGain();
+        head.gain.value = gain;
+        let end: AudioNode = head;
+        if (pos) {
+            const near = Math.hypot(pos[0] - this.eye[0], pos[2] - this.eye[2]) < 3;
+            if (!near && zoneAt(...pos) !== this.zone) {
+                const wall = c.createBiquadFilter();
+                wall.type = 'lowpass';
+                wall.frequency.value = through ? 2200 : 650;
+                if (!through) head.gain.value = gain * 0.7;
+                end = end.connect(wall);
+            }
+            end = end.connect(this.panner(pos, ref, roll));
+        } else if (pan) {
+            const p = c.createStereoPanner();
+            p.pan.value = pan;
+            end = end.connect(p);
+        }
+        end.connect(this.buses[bus]);
+        const room = ROOM[this.zone];
+        const send = c.createGain();
+        send.gain.value = ECHO[room].wet * (bus === 'ambiente' ? this.volumes.ambiente : 1);
+        end.connect(send).connect(this.rooms[room]);
+        return head;
+    }
+
+    /** Toca una grabación. Con varias elige otra que la última vez, para que no se note la repetición. */
+    private play(out: AudioNode | null, names: readonly string[], o: Play = {}) {
+        const c = this.ctx;
+        if (!c || !out) return;
+        const fresh = names.length > 1 ? names.filter((n) => n !== this.last) : names;
+        const name = fresh[Math.floor(Math.random() * fresh.length)]!;
+        this.last = name;
+        const clip = this.clips.get(name);
+        if (!clip) return;
         const s = c.createBufferSource();
-        s.buffer = this.noise;
-        s.playbackRate.value = o.rate ?? 1;
-        const f = c.createBiquadFilter();
-        f.type = o.type ?? 'bandpass';
-        f.frequency.setValueAtTime(o.freq, t);
-        if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + o.len);
-        f.Q.value = o.q ?? 1;
-        const g = c.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(o.vol, t + (o.attack ?? 0.004));
-        g.gain.exponentialRampToValueAtTime(0.0001, t + o.len);
-        const end = s.connect(f).connect(g);
-        if (o.pos) end.connect(this.panner(o.pos)).connect(this.buses.efectos);
-        else end.connect(this.buses.efectos);
-        s.start(t, Math.random() * 2);
-        s.stop(t + o.len + 0.02);
-    }
-    private tone(o: {
-        at?: number;
-        len: number;
-        freq: number;
-        to?: number;
-        vol: number;
-        type?: OscillatorType;
-        pos?: V3 | undefined;
-        attack?: number;
-    }) {
-        const c = this.ctx;
-        if (!c) return;
+        s.buffer = clip;
+        const rate = o.rate ?? 1;
+        s.playbackRate.value = rate;
         const t = c.currentTime + (o.at ?? 0);
-        const s = c.createOscillator();
-        s.type = o.type ?? 'sine';
-        s.frequency.setValueAtTime(o.freq, t);
-        if (o.to) s.frequency.exponentialRampToValueAtTime(o.to, t + o.len);
-        const g = c.createGain();
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(o.vol, t + (o.attack ?? 0.004));
-        g.gain.exponentialRampToValueAtTime(0.0001, t + o.len);
-        const end = s.connect(g);
-        if (o.pos) end.connect(this.panner(o.pos)).connect(this.buses.efectos);
-        else end.connect(this.buses.efectos);
+        if (o.slice) {
+            // Un pedacito de una grabación larga, con los bordes suavizados.
+            const g = c.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(1, t + o.slice * 0.2);
+            g.gain.setValueAtTime(1, t + o.slice * 0.6);
+            g.gain.linearRampToValueAtTime(0, t + o.slice);
+            s.connect(g).connect(out);
+            s.start(t, Math.random() * Math.max(0, clip.duration - o.slice * rate), o.slice * rate);
+            return;
+        }
+        s.connect(out);
         s.start(t);
-        s.stop(t + o.len + 0.02);
-    }
-    private clank(pos: V3 | undefined, vol = 0.3, base = 420, at = 0) {
-        for (const [k, v] of [
-            [1, 1],
-            [2.76, 0.6],
-            [5.4, 0.35]
-        ] as const)
-            this.tone({ at, len: 0.5 / k + 0.1, freq: base * k, vol: vol * v * 0.4, pos });
-        this.burst({ at, len: 0.07, freq: 2200, vol: vol * 0.8, pos });
-    }
-    private creak(pos: V3, len: number, vol: number) {
-        for (let i = 0; i < len * 16; i++) {
-            const k = i / (len * 16);
-            this.tone({
-                at: i / 16 + Math.random() * 0.03,
-                len: 0.07,
-                freq: 190 + 150 * Math.sin(k * 5) + Math.random() * 40,
-                vol: vol * (0.4 + Math.random() * 0.6),
-                type: 'sawtooth',
-                pos
-            });
-        }
     }
 
-    /** Jadeo: entra y sale el aire. `k` de 0 a 1, cuánto falta. */
+    /** Jadeo. `k` de 0 a 1, cuánto falta. */
     pant(k: number) {
-        this.burst({ len: 0.26, freq: 1250, to: 1700, vol: 0.035 * k, q: 1.1 });
-        this.burst({ at: 0.36, len: 0.34, freq: 950, to: 560, vol: 0.05 * k, q: 1 });
+        this.play(this.place(null, { gain: 0.08 * k }), ['aire-1', 'aire-2'], { rate: 0.95 + Math.random() * 0.1 });
     }
-    step(surface: 'tierra' | 'madera' | 'piedra', run: boolean) {
-        const v = run ? 1.25 : 1;
-        const r = 0.9 + Math.random() * 0.25;
-        if (surface === 'madera') {
-            this.tone({ len: 0.11, freq: 96 * r, to: 60, vol: 0.2 * v });
-            this.burst({ len: 0.06, freq: 900 * r, vol: 0.09 * v });
-            if (Math.random() < 0.08) this.tone({ at: 0.05, len: 0.16, freq: 260 * r, to: 210, vol: 0.02, type: 'sawtooth' });
-        } else if (surface === 'piedra') {
-            this.burst({ len: 0.07, freq: 1500 * r, vol: 0.1 * v });
-            this.tone({ len: 0.07, freq: 130 * r, to: 90, vol: 0.09 * v });
-        } else {
-            this.burst({ len: 0.13, freq: 520 * r, to: 260, vol: 0.2 * v, q: 0.7 });
-            this.burst({ at: 0.03, len: 0.09, freq: 2600 * r, vol: 0.035 * v, q: 0.6 });
-        }
+    /** El suelo cambia la grabación, y cada pie suena de su lado. */
+    step(surface: Surface, run: boolean, left = true) {
+        const gain = STEP_GAIN[surface] * (run ? 1.4 : 1) * (0.85 + Math.random() * 0.3);
+        this.play(this.place(null, { gain, pan: left ? -0.14 : 0.14 }), STEPS[surface], {
+            rate: (run ? 1.04 : 0.94) + Math.random() * 0.1
+        });
     }
 
-    door = (p: V3) => {
-        this.clank(p, 0.14, 700);
-        this.creak(p, 1.1, 0.045);
-    };
-    padlock = (p: V3) => {
-        this.clank(p, 0.3, 900);
-        this.clank(p, 0.22, 640, 0.35);
-        this.creak(p, 1.4, 0.05);
-    };
-    hatch = (p: V3) => {
-        this.clank(p, 0.25, 520);
-        this.creak(p, 1.6, 0.06);
-        this.tone({ at: 1.65, len: 0.3, freq: 70, to: 40, vol: 0.5, pos: p });
-    };
-    pickup = () => {
-        this.burst({ len: 0.12, freq: 1700, to: 900, vol: 0.12 });
-        this.tone({ at: 0.03, len: 0.12, freq: 620, vol: 0.03 });
-    };
-    paper = () => {
-        this.burst({ len: 0.2, freq: 3200, to: 1800, vol: 0.1, attack: 0.05 });
-        this.burst({ at: 0.14, len: 0.16, freq: 4200, vol: 0.06, attack: 0.03 });
-    };
-    click = () => {
-        this.burst({ len: 0.025, freq: 3600, vol: 0.2 });
-        this.burst({ at: 0.05, len: 0.02, freq: 2400, vol: 0.1 });
-    };
-    key = () => this.tone({ len: 0.07, freq: 880, vol: 0.05, type: 'square' });
-    fuse = (p: V3) => this.clank(p, 0.5, 330);
-    pour = (p: V3) => {
-        for (let i = 0; i < 26; i++) {
-            this.tone({
-                at: i * 0.1 + Math.random() * 0.05,
-                len: 0.13,
-                freq: 190 + i * 9 + Math.random() * 130,
-                to: 330 + i * 10,
-                vol: 0.09,
-                pos: p
-            });
-        }
-        this.burst({ len: 2.8, freq: 700, to: 1100, vol: 0.06, attack: 0.3, pos: p });
-    };
-    crankStart = (p: V3, works: boolean) => {
-        const pulls = works ? 3 : 2;
-        for (let i = 0; i < pulls; i++) {
-            const at = i * 0.5;
-            for (let k = 0; k < 5; k++)
-                this.tone({ at: at + k * 0.06, len: 0.07, freq: 62 - k * (works ? 1 : 6), vol: 0.34, type: 'sawtooth', pos: p });
-            this.burst({ at, len: 0.3, freq: 500, to: 200, vol: 0.14, pos: p });
-        }
-        if (works) this.tone({ at: 1.5, len: 1.4, freq: 34, to: 54, vol: 0.4, type: 'sawtooth', pos: p });
-    };
-    crankOn = (p: V3) => this.clank(p, 0.4, 480);
-    ratchet = (p: V3) => {
-        for (let i = 0; i < 11; i++) this.burst({ at: i * 0.1, len: 0.035, freq: 2100 + (i % 2) * 500, vol: 0.34, q: 3, pos: p });
-        this.tone({ at: 1.2, len: 0.35, freq: 90, to: 44, vol: 0.8, pos: p });
-        this.clank(p, 0.5, 260, 1.2);
-    };
-    good = () => {
-        this.tone({ len: 0.13, freq: 660, vol: 0.06, type: 'square' });
-        this.tone({ at: 0.15, len: 0.28, freq: 990, vol: 0.06, type: 'square' });
-    };
-    bad = () => {
-        this.tone({ len: 0.4, freq: 140, vol: 0.09, type: 'square' });
-        this.tone({ at: 0.5, len: 0.7, freq: 300, to: 40, vol: 0.05, type: 'sawtooth' });
-    };
-    gate = (p: V3, len: number, slam: boolean) => {
-        for (let i = 0; i < len * 9; i++) this.clank(p, 0.1 + Math.random() * 0.06, 170 + Math.random() * 60, i / 9);
-        this.burst({ len, freq: 240, vol: 0.34, attack: 0.3, pos: p, rate: 0.5 });
-        if (slam) {
-            this.tone({ at: len, len: 0.9, freq: 62, to: 34, vol: 0.9, pos: p });
-            this.clank(p, 0.7, 150, len);
-        }
-    };
-    car = (p: V3) => {
-        this.burst({ len: 8, freq: 300, to: 90, vol: 0.9, attack: 0.8, pos: p, rate: 0.5, type: 'lowpass' });
-        this.tone({ len: 7.5, freq: 74, to: 46, vol: 0.3, type: 'sawtooth', pos: p, attack: 0.5 });
-    };
+    door = (p: V3) => this.play(this.place(p, { gain: 0.4 }), ['puerta']);
+    padlock = (p: V3) => this.play(this.place(p, { gain: 0.5 }), ['candado']);
+    hatch = (p: V3) => this.play(this.place(p, { gain: 0.6 }), ['compuerta']);
+    pickup = () => this.play(this.place(null, { gain: 0.45 }), ['recoger']);
+    paper = () => this.play(this.place(null, { gain: 0.6 }), ['papel-1', 'papel-2', 'papel-3']);
+    click = () => this.play(this.place(null, { gain: 0.75 }), ['linterna']);
+    key = () => this.play(this.place(null, { gain: 0.7 }), ['tecla'], { rate: 0.95 + Math.random() * 0.1 });
+    fuse = (p: V3) => this.play(this.place(p, { gain: 0.5 }), ['fusible']);
+    pour = (p: V3) => this.play(this.place(p, { gain: 0.5 }), ['nafta']);
+    crankStart = (p: V3, works: boolean) => this.play(this.place(p, { gain: 0.28, ref: 3 }), [works ? 'arranca' : 'no-arranca']);
+    crankOn = (p: V3) => this.play(this.place(p, { gain: 0.5 }), ['manivela']);
+    ratchet = (p: V3) => this.play(this.place(p, { gain: 0.32 }), ['trinquete']);
+    good = () => this.play(this.place(null, { gain: 0.3 }), ['clave-bien']);
+    bad = () => this.play(this.place(null, { gain: 0.5 }), ['clave-mal']);
+    gateOpen = (p: V3) => this.play(this.place(p, { gain: 0.7, ref: 4 }), ['porton-abre']);
+    gateClose = (p: V3) => this.play(this.place(p, { gain: 0.9, ref: 4 }), ['porton-cierra']);
+    car = (p: V3) => this.play(this.place(p, { gain: 0.9, ref: 4 }), ['auto']);
     /** El golpe al volver al portón. */
     knock = (p: V3) => {
-        this.tone({ len: 0.5, freq: 78, to: 38, vol: 1.6, pos: p });
-        this.burst({ len: 0.16, freq: 340, to: 120, vol: 1.1, pos: p });
+        this.duck(1.2);
+        this.play(this.place(p, { gain: 1, ref: 2.5 }), ['golpe']);
     };
-    snuff = (p: V3) => {
-        this.burst({ len: 0.5, freq: 1500, to: 300, vol: 0.22, pos: p, attack: 0.02 });
-        this.tone({ at: 0.05, len: 0.9, freq: 52, vol: 0.16, pos: p, attack: 0.2 });
-    };
-    chalk = (blood: boolean) => {
-        if (blood) this.burst({ len: 0.07, freq: 520 + Math.random() * 200, to: 260, vol: 0.13, q: 2 });
-        else this.burst({ len: 0.045, freq: 3400 + Math.random() * 1500, vol: 0.1, q: 1.6 });
-    };
-    wipe = () => this.burst({ len: 0.5, freq: 900, to: 1700, vol: 0.14, attack: 0.15 });
-    scratch = () => this.burst({ len: 0.05, freq: 5200 + Math.random() * 900, vol: 0.045, q: 1.2 });
+    /** Alguien sopla el farol. */
+    snuff = (p: V3) => this.play(this.place(p, { gain: 0.75, ref: 2.5 }), ['soplo']);
+    chalk = (blood: boolean) =>
+        blood
+            ? this.play(this.place(null, { gain: 0.5 }), ['trapo'], { slice: 0.1, rate: 0.6 + Math.random() * 0.15 })
+            : this.play(this.place(null, { gain: 0.55 }), ['tiza'], { slice: 0.07, rate: 0.95 + Math.random() * 0.25 });
+    wipe = () => this.play(this.place(null, { gain: 0.3 }), ['trapo']);
+    scratch = () => this.play(this.place(null, { gain: 0.6 }), ['tiza'], { slice: 0.1, rate: 0.75 });
     /** Un trazo largo que tacha un renglón. */
-    strike = () => this.burst({ len: 0.7, freq: 2600, to: 900, vol: 0.16, q: 1.4, attack: 0.05 });
-    /** Un dedo que escribe sobre un vidrio. */
+    strike = () => this.play(this.place(null, { gain: 0.3 }), ['tiza'], { slice: 0.8, rate: 0.8 });
+    /** Un dedo que raspa un vidrio. */
     squeak = (p: V3) => {
-        for (const [at, len, freq, to] of [
-            [0, 0.34, 1150, 1720],
-            [0.46, 0.2, 1680, 1240],
-            [0.74, 0.42, 1080, 1560]
-        ] as const) {
-            this.tone({ at, len, freq, to, vol: 0.05, type: 'triangle', attack: 0.05, pos: p });
-            this.burst({ at, len, freq: freq * 2, to: to * 2, vol: 0.12, q: 9, attack: 0.05, pos: p });
-        }
+        this.duck(1.3);
+        this.play(this.place(p, { gain: 0.34, ref: 7, roll: 0.9, through: true }), ['vidrio'], { rate: 0.94 + Math.random() * 0.12 });
     };
-    /** Voces sin palabras, alrededor. */
+    /** Alguien respira cerca: a un lado y al otro. */
     whisper = () => {
-        for (let i = 0; i < 7; i++) {
-            const a = (i / 7) * Math.PI * 2;
-            this.burst({
-                at: i * 0.32,
-                len: 0.55,
-                freq: 1900 + (i % 3) * 700,
-                to: 1300,
-                vol: 0.06,
-                q: 2.5,
-                attack: 0.18,
-                pos: this.around(a)
-            });
-        }
+        this.play(this.place(this.around(0), { gain: 0.25 }), ['voces']);
+        this.play(this.place(this.around(Math.PI), { gain: 0.25 }), ['voces'], { at: 1.1, rate: 0.9 });
     };
-    /** El generador que se ahoga. */
+    /** El generador que se ahoga: la misma grabación del motor, que se frena. */
     stall = (p: V3) => {
-        this.tone({ len: 2.2, freq: 54, to: 16, vol: 0.5, type: 'sawtooth', pos: p });
-        for (let i = 0; i < 4; i++) this.burst({ at: 0.3 + i * i * 0.16, len: 0.12, freq: 320, to: 120, vol: 0.4, pos: p });
+        const c = this.ctx;
+        const clip = this.clips.get('motor');
+        const out = this.place(p, { gain: 0.5, ref: 8, roll: 0.8, through: true });
+        if (!c || !clip || !out) return;
+        this.duck(2.4);
+        const t = c.currentTime;
+        const s = c.createBufferSource();
+        s.buffer = clip;
+        s.playbackRate.setValueAtTime(1, t);
+        s.playbackRate.linearRampToValueAtTime(0.75, t + 0.5);
+        s.playbackRate.linearRampToValueAtTime(0.95, t + 0.8);
+        s.playbackRate.linearRampToValueAtTime(0.25, t + 2.3);
+        const g = c.createGain();
+        g.gain.setValueAtTime(1, t);
+        g.gain.setValueAtTime(1, t + 1.2);
+        g.gain.linearRampToValueAtTime(0, t + 2.3);
+        s.connect(g).connect(out);
+        s.start(t, 1);
+        s.stop(t + 2.4);
     };
-    drone = (len: number) => {
-        this.tone({ len, freq: 41, vol: 0.28, attack: len * 0.4 });
-        this.tone({ len, freq: 61.7, vol: 0.14, attack: len * 0.5 });
-    };
+    /** Una ráfaga que llega y pasa. */
+    gust = () => this.play(this.place(null, { gain: 0.1 }), ['rafaga']);
 }
+/** Volumen de cada suelo, medido para que pesen parecido. */
+const STEP_GAIN: Record<Surface, number> = { tierra: 0.38, pasto: 1.8, madera: 1.3, piedra: 2 };

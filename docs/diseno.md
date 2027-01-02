@@ -12,7 +12,7 @@ El portón tiene tres trabas que se resuelven en cualquier orden:
 2. **Seguro manual.** Poner la manivela en la caja del pilar y girarla.
 3. **Clave.** Los números de las cuatro postas, en el orden de la ronda.
 
-La cabaña está abierta. El cobertizo y el sótano se abren con llaves. Equivocarse de objeto no cuesta nada. Un error en la clave apaga el panel 6 segundos; en difícil, apaga el generador.
+La cabaña está abierta. El cobertizo y el sótano se abren con llaves. Equivocarse de objeto no cuesta nada. Un error en la clave apaga el panel 4 segundos, y cada error suma 4 más, hasta 20; en difícil, apaga el generador.
 
 Se corre manteniendo Shift, unos 7 segundos de corrido. El aire vuelve de a poco al dejar de correr. Sin aire, hay que recuperar un tercio para volver a correr.
 
@@ -33,10 +33,15 @@ Al empezar se pide un nombre, opcional. Sin nombre, el bosque escribe NADIE. Se 
 
 El bosque lo aprende con el tiempo jugado y con cada clave equivocada. Cada letra nueva se escucha en un vidrio de la cabaña y queda escrita en las tres ventanas. Desde la mitad del nombre hay una figura en una ventana, que cambia de lugar con cada letra y se va si te acercás. Con el nombre completo hay una en cada ventana.
 
-|                             | Media      | Difícil    |
-| --------------------------- | ---------- | ---------- |
-| Nombre completo sin errores | 40 minutos | 25 minutos |
-| Cada clave equivocada       | un octavo  | un cuarto  |
+|                                | Media                | Difícil              |
+| ------------------------------ | -------------------- | -------------------- |
+| Mitad del nombre               | 15 minutos           | 12 minutos y medio   |
+| Nombre completo sin errores    | 45 minutos           | 25 minutos           |
+| Primera clave equivocada       | 1/20 del nombre      | 1/8 del nombre       |
+| Las siguientes                 | el doble, el triple… | el doble, el triple… |
+| Errores que lo completan solos | 6                    | 4                    |
+
+En media la primera mitad va más rápido que la segunda: la amenaza se nota en una noche normal y quien se pierde tiene aire. El porqué está en el [ADR-006](decisions/006-curva-de-dificultad.md).
 
 Nunca cierra el camino: el portón se abre y se cruza igual. Con el portón abierto deja de aprender.
 
@@ -67,9 +72,21 @@ No hay enemigo ni forma de quedar trabado.
 
 - Al encender el generador aparecen huellas ajenas y los faroles que dejás atrás se apagan.
 - Al volver al portón, los insectos se callan y suena un golpe a tu izquierda. Pasa una sola vez.
-- Si pasan 4 minutos sin avances, titila un farol cerca de lo que falta. Solo en media. Se apaga desde Ajustes.
+- Si pasan 3 minutos sin avances y falta encontrar algo, titila un farol cerca. Si solo falta deducir la clave, espera 5. Solo en media. Se apaga desde Ajustes.
 
 La hora del final es 23:47 más lo que duró la partida. El registro de la partida siguiente recuerda esa hora.
+
+## Sonido
+
+Son grabaciones reales, mezcladas con `scripts/sonidos.py`. Nada se sintetiza: los tonos y golpes metálicos de la primera versión se sacaron porque sonaban artificiales. Orden de volumen, de menor a mayor: interiores, viento, pasos, acciones, avisos y golpes.
+
+- **Ambiente por lugar.** Afuera, viento y grillos; cabaña y cobertizo, viento apagado y madera que se acomoda; sótano, gotas. Cada tanto, un búho, hojas o una rama. No son pistas.
+- **Eco por lugar.** Bosque, madera y piedra. En Baja es corto y de un canal; en Media y Alta, largo y estéreo.
+- **El bosque que aprende.** Cuanto más sabe del nombre, menos grillos y más cerca las hojas y las ramas. El búho se calla en la mitad.
+- **Paredes.** Lo que suena en otro ambiente llega apagado. El dedo en el vidrio y el generador que se ahoga se oyen desde cualquier lado, porque avisan algo.
+- **Portón.** Al bajar, el roce crece hasta el golpe contra el piso, rebota y queda trabado. Al subir, se destraba, corre y frena arriba.
+- **Corriente.** El motor se oye desde afuera y tiembla apenas en la cabaña.
+- **Pasos.** Pasto, tierra, madera y piedra.
 
 ## Calidades
 
@@ -80,6 +97,7 @@ La hora del final es 23:47 más lo que duró la partida. El registro de la parti
 | Sombras de faroles              | no      | 1                    | 3                       |
 | Niebla iluminada y resplandor   | no      | sí                   | sí, con haz de linterna |
 | Oclusión ambiental              | no      | no                   | sí                      |
+| Eco                             | corto   | largo, estéreo       | largo, estéreo          |
 
 La luz fija (cielo y un rebote de los faroles) viene precalculada en las tres. El juego empieza en Baja y sugiere subir si la placa responde rápido.
 

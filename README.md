@@ -22,7 +22,7 @@ npm run bake     # recalcula la luz fija; correr si cambia el escenario
 - `src/rules/`: reglas, sorteos, textos y guardado. No conoce la imagen ni la interfaz.
 - `src/world/`: medidas del predio, choques, puntería y malla del escenario.
 - `src/render/`: imagen con Three.js y las tres calidades.
-- `src/audio/`: sonido, todo generado por código.
+- `src/audio/`: sonido. Las grabaciones de `public/assets/sonidos/` se arman con `scripts/sonidos.py` (Python y ffmpeg).
 - `src/ui/`: menú, papeles, mochila, panel, pizarra y final.
 - `docs/`: [diseño](docs/diseno.md), [decisiones](docs/decisions/), [verificación](docs/qa/mvp.md) y [créditos de assets](docs/creditos.md).
 
