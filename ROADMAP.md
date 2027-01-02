@@ -20,6 +20,10 @@ Rama `feature/nombre-y-dificultad`. El bosque escribe el nombre de quien juega e
 
 Rama `feature/ranking-local`, salida de `feature/nombre-y-dificultad` porque usa el nombre y la dificultad. Tabla de mejores tiempos en el navegador. Cristian lo aprobó el 2/1/2027. Verificación: [docs/qa/ranking-local.md](docs/qa/ranking-local.md).
 
+## Sonido y balance, en prueba
+
+Rama `feature/sonido-y-balance`. Volúmenes emparejados, eco y ambiente por lugar, pasos según el suelo, y una curva de dificultad con errores que pesan cada vez más. Falta que Cristian lo pruebe. Verificación: [docs/qa/sonido-y-balance.md](docs/qa/sonido-y-balance.md).
+
 ## Después del MVP
 
 - Papeles de quienes pasaron antes.
