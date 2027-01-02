@@ -23,6 +23,7 @@ npm run bake     # recalcula la luz fija; correr si cambia el escenario
 - `src/world/`: medidas del predio, choques, puntería y malla del escenario.
 - `src/render/`: imagen con Three.js y las tres calidades.
 - `src/audio/`: sonido. Las grabaciones de `public/assets/sonidos/` se arman con `scripts/sonidos.py` (Python y ffmpeg).
+- `api/` y `server/`: la función de Vercel del ranking online. Decisión y claves: [ADR-007](docs/decisions/007-ranking-online.md).
 - `src/ui/`: menú, papeles, mochila, panel, pizarra y final.
 - `docs/`: [diseño](docs/diseno.md), [decisiones](docs/decisions/), [verificación](docs/qa/mvp.md) y [créditos de assets](docs/creditos.md).
 

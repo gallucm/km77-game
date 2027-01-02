@@ -451,7 +451,8 @@ input#nombre {
 .error {
     color: #ffb08a;
 }
-.error:empty {
+.error:empty,
+.final-menu p:empty {
     display: none;
 }
 .teclas {
