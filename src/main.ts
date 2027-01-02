@@ -9,6 +9,7 @@ import { newNight } from './rules/rng.ts';
 import * as S from './rules/save.ts';
 import { breathe, fresh } from './rules/stamina.ts';
 import * as T from './rules/texts.ts';
+import * as O from './online.ts';
 import { loadSettings, openStore, saveSettings, type Settings } from './settings.ts';
 import { el } from './ui/dom.ts';
 import { playEnding, playIntro } from './ui/chalkboard.ts';
@@ -140,8 +141,10 @@ const screens = new Screens($('pantalla'), {
     },
     menu: () => showMenu(),
     ranking: () => ranking,
+    top: (d) => O.readTop(d),
     clearRanking() {
         K.clearRanking(store);
+        O.forgetPending(store);
         ranking = { entries: [], damaged: false };
     },
     suggestDone() {
@@ -451,9 +454,11 @@ async function finish() {
     S.rememberExit(store, hour, stays ? g.name : null);
     // Se anota al cruzar, por si alguien cierra durante el final. Se relee antes: puede haber otra pestaña abierta.
     const saved = K.loadRanking(store);
-    const { entries, result } = K.record(saved.entries, K.entryOf(g));
+    const entry = K.entryOf(g);
+    const { entries, result } = K.record(saved.entries, entry);
     ranking = { entries, damaged: ranking.damaged || saved.damaged };
     K.saveRanking(store, entries);
+    const sent = settings.publish === 'si' ? O.send(store, entry) : null;
     veil.classList.add('puesto');
     sound.gust();
     await new Promise((r) => setTimeout(r, 1900));
@@ -461,7 +466,7 @@ async function finish() {
     const root = $('pantalla');
     await playEnding(root, sound, T.logLines(g), T.exitLine(hour), stays ? T.stayed(g.name) : null);
     const book = root.firstElementChild;
-    screens.end(g, result);
+    screens.end(g, result, sent);
     if (book) root.prepend(book);
     game = null;
 }
@@ -742,6 +747,7 @@ async function boot() {
     }
     applySettings();
     showMenu();
+    if (settings.publish === 'si') void O.sendPending(store);
     last = performance.now();
     requestAnimationFrame(frame);
     assets.onProgress = (k) => (loaded = k * 0.95);

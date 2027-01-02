@@ -2,10 +2,12 @@
 import { ITEMS, type Difficulty, type ItemId } from '../rules/draw.ts';
 import { cleanName, NAME_MAX, NOBODY } from '../rules/forest.ts';
 import * as R from '../rules/game.ts';
+import { roundTime, SHOWN, type Row } from '../rules/online.ts';
 import { tableOf, type Entry, type Result } from '../rules/ranking.ts';
 import { NIGHT_LENGTH, parseNight } from '../rules/rng.ts';
 import { noteLine, postName, type PostId } from '../rules/round.ts';
 import * as T from '../rules/texts.ts';
+import type { Sent } from '../online.ts';
 import type { Settings } from '../settings.ts';
 import { symbolSvg } from '../symbols.ts';
 import type { Quality } from '../render/quality.ts';
@@ -37,6 +39,8 @@ export interface Handlers {
     menu(): void;
     suggestDone(): void;
     ranking(): { entries: readonly Entry[]; damaged: boolean };
+    /** La tabla online, o null si no se pudo leer. */
+    top(difficulty: Difficulty): Promise<Row[] | null>;
     clearRanking(): void;
 }
 
@@ -180,6 +184,7 @@ export class Screens {
             'data-focus': '',
             'aria-describedby': 'nombre-ayuda'
         });
+        const publish = el('input', { type: 'checkbox', id: 'publicar', checked: now.publish !== 'no' });
         let difficulty = now.difficulty;
         const about = el('p', { class: 'nota', id: 'nivel-ayuda' }, LEVEL[difficulty].about);
         const levels = el(
@@ -207,7 +212,7 @@ export class Screens {
                 error.textContent = `Ese código no es de una noche. Son ${NIGHT_LENGTH} letras y números.`;
                 return;
             }
-            this.on.settings({ name: cleanName(name.value) ?? '', difficulty });
+            this.on.settings({ name: cleanName(name.value) ?? '', difficulty, publish: publish.checked ? 'si' : 'no' });
             this.on.newGame(night);
         };
         this.page(
@@ -217,7 +222,9 @@ export class Screens {
             s.game && !s.game.escaped && el('p', {}, 'Se va a perder la partida que tenés empezada.'),
             el('label', { htmlFor: 'nombre' }, 'Tu nombre'),
             name,
-            el('p', { class: 'nota', id: 'nombre-ayuda' }, `Opcional, hasta ${NAME_MAX} letras. Queda guardado solo en este navegador.`),
+            el('p', { class: 'nota', id: 'nombre-ayuda' }, `Opcional, hasta ${NAME_MAX} letras. Puede ser un apodo.`),
+            el('div', { class: 'ajuste' }, el('label', { htmlFor: 'publicar' }, 'Publicar mi tiempo en el ranking online'), publish),
+            el('p', { class: 'nota' }, 'Si salís, cualquiera puede ver tu nombre, tu tiempo y la noche. Sin nombre no se publica.'),
             el('div', { class: 'ajuste' }, el('span', {}, 'Dificultad'), levels),
             about,
             el('button', { class: 'principal', onclick: go }, 'Empezar la noche'),
@@ -238,15 +245,15 @@ export class Screens {
         for (const i of [name, code]) i.addEventListener('keydown', (e) => e.key === 'Enter' && go());
     }
 
-    /** La tabla de este navegador. Resalta el nombre de quien juega. */
-    private ranking(back: () => void, difficulty: Difficulty) {
+    /** La tabla online o la de este navegador. Resalta los tiempos de quien juega. */
+    private ranking(back: () => void, difficulty: Difficulty, where: 'online' | 'local' = 'online') {
         const { entries, damaged } = this.on.ranking();
         const { out, stayed } = tableOf(entries, difficulty);
         const mine = cleanName(this.settingsNow().name) ?? NOBODY;
-        const row = (e: Entry, place: string) =>
+        const row = (e: Row, place: string, own = e.name === mine) =>
             el(
                 'tr',
-                e.name === mine ? { class: 'propio' } : {},
+                own ? { class: 'propio' } : {},
                 el('td', {}, place),
                 el('th', { scope: 'row' }, e.name),
                 el('td', {}, time(e.time)),
@@ -270,12 +277,48 @@ export class Screens {
                         role: 'radio',
                         'aria-checked': String(d === difficulty),
                         ...(d === difficulty ? { 'data-focus': '' } : {}),
-                        onclick: () => this.ranking(back, d)
+                        onclick: () => this.ranking(back, d, where)
                     },
                     LEVEL[d].name
                 )
             )
         );
+        const places = el(
+            'div',
+            { class: 'calidades', role: 'radiogroup', 'aria-label': 'Qué tabla' },
+            ...(['online', 'local'] as const).map((w) =>
+                el(
+                    'button',
+                    { role: 'radio', 'aria-checked': String(w === where), onclick: () => this.ranking(back, difficulty, w) },
+                    w === 'online' ? 'De todos' : 'De este navegador'
+                )
+            )
+        );
+        if (where === 'online') {
+            const box = el('div', { role: 'status' }, el('p', {}, 'Buscando los tiempos…'));
+            this.page('tiempos', 'Mejores tiempos', back, places, levels, box);
+            void this.on.top(difficulty).then((rows) => {
+                if (!rows) {
+                    box.replaceChildren(
+                        el('p', {}, 'No se pudo leer el ranking online. Tus tiempos siguen en «De este navegador».'),
+                        el('button', { class: 'suave', onclick: () => this.ranking(back, difficulty, where) }, 'Reintentar')
+                    );
+                    return;
+                }
+                // Dos personas pueden llamarse igual: es propio si coincide con la tabla de este navegador.
+                const own = (r: Row) => out.some((e) => e.name === r.name && e.night === r.night && roundTime(e.time) === r.time);
+                box.replaceChildren(
+                    rows.length
+                        ? table(
+                              'Salieron caminando',
+                              rows.map((r, i) => row(r, `${i + 1}.º`, own(r)))
+                          )
+                        : el('p', {}, 'Todavía no publicó nadie en esta dificultad.'),
+                    el('p', { class: 'nota' }, `Los ${SHOWN} mejores, con el mejor tiempo de cada persona.`)
+                );
+            });
+            return;
+        }
         let sure = false;
         const wipe = el(
             'button',
@@ -288,7 +331,7 @@ export class Screens {
                         return;
                     }
                     this.on.clearRanking();
-                    this.ranking(back, difficulty);
+                    this.ranking(back, difficulty, where);
                 }
             },
             'Borrar tiempos'
@@ -299,6 +342,7 @@ export class Screens {
             back,
             damaged &&
                 el('p', { class: 'aviso-fijo', role: 'alert' }, 'La tabla anterior estaba dañada. Guardamos una copia y empezamos otra.'),
+            places,
             levels,
             out.length > 0 &&
                 table(
@@ -614,7 +658,10 @@ export class Screens {
         paint();
     }
 
-    end(g: R.Game, result: Result) {
+    /** `sent` es null si se eligió no publicar. */
+    end(g: R.Game, result: Result, sent: Promise<Sent | null> | null) {
+        const online = el('p', { role: 'status' }, sent && !R.nameLearned(g) ? 'Publicando tu tiempo…' : '');
+        void sent?.then((s) => (online.textContent = R.nameLearned(g) ? '' : sentLine(s)));
         this.show(
             'final-menu',
             el(
@@ -623,11 +670,12 @@ export class Screens {
                 el('p', {}, `Estuviste ${time(g.time)} adentro. Noche ${g.night}, dificultad ${LEVEL[g.difficulty].name.toLowerCase()}.`),
                 el('p', {}, learnedLine(g)),
                 el('p', { class: 'puesto' }, placeLine(g, result)),
+                online,
                 el(
                     'nav',
                     {},
                     el('button', { class: 'principal', 'data-focus': '', onclick: () => this.on.newGame(null) }, 'Volver a subir al auto'),
-                    el('button', { onclick: () => this.ranking(() => this.end(g, result), g.difficulty) }, 'Mejores tiempos'),
+                    el('button', { onclick: () => this.ranking(() => this.end(g, result, sent), g.difficulty) }, 'Mejores tiempos'),
                     el('button', { onclick: () => this.on.menu() }, 'Volver al menú')
                 )
             )
@@ -662,7 +710,14 @@ function placeLine(g: R.Game, { place, before }: Result): string {
             ? 'Te quedaste: figurás en la tabla, sin puesto.'
             : `Te quedaste. Sigue en pie tu tiempo de ${time(before)}.`;
     if (place === null) return `Tu mejor tiempo en ${level} sigue siendo ${time(before ?? 0)}.`;
-    return `${before === null ? 'Quedaste' : 'Es tu mejor tiempo. Quedaste'} en el ${place}.º puesto de ${level}.`;
+    return `${before === null ? '' : 'Es tu mejor tiempo. '}En este navegador quedaste en el ${place}.º puesto de ${level}.`;
+}
+function sentLine(s: Sent | null): string {
+    if (!s) return 'Sin nombre no se publica en el ranking online.';
+    if (s.kind === 'pendiente') return 'No se pudo publicar en el ranking online. Se reintenta la próxima vez que abras el juego.';
+    if (s.kind === 'rechazado') return 'El ranking online no aceptó este tiempo. Queda en la tabla de este navegador.';
+    if (s.place === null) return 'Esta vez tu tiempo no entró en el ranking online.';
+    return `En el ranking online estás en el ${s.place}.º puesto, con ${time(s.best ?? 0)}.`;
 }
 function learnedLine(g: R.Game): string {
     const n = R.letters(g);
